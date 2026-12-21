@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gajkesari — Your Trusted Vedic Astrology &amp; Vastu Partner</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      /* Strict Single-Palette Monochromatic System:
+         Every element in the window uses ONLY shades from the active palette! */
+      --page-bg-1: #DFF3FA;
+      --page-bg-2: #BFE4F0;
+      --shell-bg-1: #F2FAFD;
+      --shell-bg-2: #D5EBF3;
+      --card-bg-1: #F9FDFF;
+      --card-bg-2: #E2F2F8;
+      --well-bg-1: #C2E0EC;
+      --well-bg-2: #EAF7FC;
+      --shadow-col: rgba(62, 122, 148, 0.34);
+      --border-col: rgba(255, 255, 255, 0.9);
+
+      /* Active Palette Accent Shades (Light, Mid, Deep) — ZERO mismatched colors */
+      --accent-light: #22A7D0;
+      --accent: #097294;
+      --accent-deep: #054E68;
+      --accent-soft: rgba(9, 114, 148, 0.14);
+      --accent-glow: rgba(34, 167, 208, 0.45);
+      --ink: #0F2630;
+      --ink-muted: #3E6372;
+
+      --sx: 6px;
+      --sy: 6px;
+      --glare-x: 35%;
+      --glare-y: 20%;
+
+      --font-display: "Palatino Linotype", "Book Antiqua", "Playfair Display", "Cormorant Garamond", "Georgia", serif;
+      --font-sans: "Segoe UI", "Optima", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, var(--page-bg-1) 0%, var(--page-bg-2) 100%);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.62;
+      letter-spacing: 0.01em;
+      transition: background 0.45s ease, color 0.35s ease;
+    }
+
+    body.mode-signature {
+      --font-display: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
+      --font-sans: "Segoe UI", -apple-system, Roboto, sans-serif;
+    }
+    body.mode-all-serif {
+      --font-display: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
+      --font-sans: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
+    }
+    body.mode-all-sans {
+      --font-display: "Segoe UI", -apple-system, Roboto, sans-serif;
+      --font-sans: "Segoe UI", -apple-system, Roboto, sans-serif;
+    }
+
+    .astro-serif {
+      font-family: var(--font-display);
+      letter-spacing: 0.015em;
+    }
+    .astro-brand-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      text-shadow: 0 1.5px 0 rgba(255, 255, 255, 0.96), 0 2px 5px rgba(0, 0, 0, 0.08);
+    }
+    .astro-subtitle {
+      font-family: var(--font-sans);
+      letter-spacing: 0.035em;
+      color: var(--ink-muted);
+    }
+
+    /* ==================== ANIMATIONS FROM https://share.gemini.google/gTKxTuKFiZAC ==================== */
+    @keyframes spinClockwise {
+      0%   { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes spinCounterClockwise {
+      0%   { transform: rotate(360deg); }
+      100% { transform: rotate(0deg); }
+    }
+    @keyframes auraPulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.35; }
+      50%      { transform: scale(1.12); opacity: 0.85; }
+    }
+    @keyframes starTwinkle {
+      0%, 100% { opacity: 0.25; transform: scale(0.85); }
+      50%      { opacity: 0.95; transform: scale(1.15); }
+    }
+    @keyframes mandalaSlow {
+      0%   { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .anim-spin-fast {
+      transform-origin: center;
+      animation: spinClockwise 2.6s linear infinite;
+    }
+    .anim-spin-med {
+      transform-origin: center;
+      animation: spinClockwise 9s linear infinite;
+    }
+    .anim-spin-slow {
+      transform-origin: center;
+      animation: spinCounterClockwise 28s linear infinite;
+    }
+    .anim-mandala-bg {
+      transform-origin: center;
+      animation: mandalaSlow 65s linear infinite;
+    }
+    .anim-aura-1 {
+      transform-origin: center;
+      animation: auraPulse 3.2s ease-in-out infinite;
+    }
+    .anim-aura-2 {
+      transform-origin: center;
+      animation: auraPulse 3.2s ease-in-out 1.6s infinite;
+    }
+    .anim-twinkle-1 { animation: starTwinkle 2.8s ease-in-out infinite; }
+    .anim-twinkle-2 { animation: starTwinkle 3.4s ease-in-out 1.1s infinite; }
+
+    /* Main Embossed Shell */
+    .embossed-app-shell {
+      background: linear-gradient(145deg, var(--shell-bg-1) 0%, var(--shell-bg-2) 100%);
+      box-shadow:
+        12px 12px 28px var(--shadow-col),
+        -10px -10px 24px rgba(255, 255, 255, 0.94),
+        inset 0 2px 3px rgba(255, 255, 255, 0.96);
+      border: 2px solid var(--border-col);
+      position: relative;
+      overflow: hidden;
+      transition: background 0.45s ease, box-shadow 0.45s ease;
+    }
+    .embossed-app-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at var(--glare-x) var(--glare-y), rgba(255,255,255,0.6) 0%, rgba(255,255,255,0) 55%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Raised Embossed Cards */
+    .embossed-card {
+      background: linear-gradient(145deg, var(--card-bg-1) 0%, var(--card-bg-2) 100%);
+      box-shadow:
+        var(--sx) var(--sy) 15px var(--shadow-col),
+        calc(var(--sx) * -0.75) calc(var(--sy) * -0.75) 14px rgba(255, 255, 255, 0.92),
+        inset 0 1.5px 2px rgba(255, 255, 255, 0.92);
+      border: 1.5px solid var(--border-col);
+      transition: background 0.4s ease, box-shadow 0.35s ease;
+    }
+
+    /* Carved / Debossed Inner Well */
+    .debossed-well {
+      background: linear-gradient(145deg, var(--well-bg-1) 0%, var(--well-bg-2) 100%);
+      box-shadow:
+        inset 5px 5px 10px var(--shadow-col),
+        inset -5px -5px 10px rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border-col);
+      transition: background 0.4s ease, box-shadow 0.35s ease;
+    }
+
+    /* ==================== SHINING GLOSSY BUTTONS (STRICTLY SAME PALETTE) ==================== */
+    .shining-btn {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(145deg, var(--card-bg-1), var(--card-bg-2));
+      box-shadow:
+        4px 4px 10px var(--shadow-col),
+        -3px -3px 9px rgba(255, 255, 255, 0.94),
+        inset 0 1.5px 2px rgba(255, 255, 255, 0.95);
+      border: 1.5px solid var(--border-col);
+      color: var(--accent-deep);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+      transition: all 0.22s ease;
+    }
+    .shining-btn::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 52%;
+      background: linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.1) 100%);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .shining-btn::after {
+      content: "";
+      position: absolute;
+      top: -50%;
+      left: -120%;
+      width: 65%;
+      height: 200%;
+      background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.72) 50%, rgba(255,255,255,0) 100%);
+      transform: rotate(25deg);
+      transition: left 0.55s ease;
+      pointer-events: none;
+    }
+    .shining-btn:hover::after {
+      left: 140%;
+    }
+    .shining-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Unified Active Shining State — Always Uses the Current Window's Palette! */
+    .shining-btn.is-active {
+      background: linear-gradient(160deg, var(--accent-light) 0%, var(--accent) 55%, var(--accent-deep) 100%) !important;
+      color: #FFFFFF !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+      box-shadow:
+        0 6px 15px var(--shadow-col),
+        inset 0 1.5px 2px rgba(255, 255, 255, 0.78) !important;
+      border-color: rgba(255, 255, 255, 0.85) !important;
+    }
+
+    .chiseled-heading {
+      font-family: var(--font-display);
+      color: var(--ink);
+      text-shadow: 0 1.5px 0 rgba(255, 255, 255, 0.92);
+    }
+    .chiseled-accent {
+      color: var(--accent);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .engraved-sub {
+      color: var(--ink-muted);
+    }
+  </style>
+</head>
+<body class="mode-signature min-h-screen antialiased p-4 sm:p-7 select-none">
+
+  <!-- Steady Embossed App Shell -->
+  <div id="appShell" class="embossed-app-shell max-w-2xl mx-auto rounded-[36px] flex flex-col">
+
+    <!-- Subtle Decorative Background Watermark Mandala & Zodiac Wheel (From the Video!) -->
+    <svg viewBox="0 0 200 200" class="anim-mandala-bg pointer-events-none absolute -right-20 top-48 w-72 h-72 opacity-10 z-0" fill="none" stroke="var(--accent)" stroke-width="1">
+      <circle cx="100" cy="100" r="90" />
+      <circle cx="100" cy="100" r="70" />
+      <circle cx="100" cy="100" r="50" />
+      <g>
+        <path d="M100 10 C115 40, 115 60, 100 90 C85 60, 85 40, 100 10 Z" />
+        <path d="M100 110 C115 140, 115 160, 100 190 C85 160, 85 140, 100 110 Z" />
+        <path d="M10 100 C40 115, 60 115, 90 100 C60 85, 40 85, 10 100 Z" />
+        <path d="M110 100 C140 115, 160 115, 190 100 C160 85, 140 85, 110 100 Z" />
+        <path d="M36 36 C65 50, 75 65, 92 92 C65 75, 50 65, 36 36 Z" />
+        <path d="M164 36 C135 50, 125 65, 108 92 C135 75, 150 65, 164 36 Z" />
+        <path d="M36 164 C65 150, 75 135, 92 108 C65 125, 50 135, 36 164 Z" />
+        <path d="M164 164 C135 150, 125 135, 108 108 C135 125, 150 135, 164 164 Z" />
+      </g>
+    </svg>
+
+    <!-- Sculpted Header with Animated Pulsing Guruji Medallion -->
+    <header class="relative z-10 px-6 pt-6 pb-4 border-b border-white/60 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-4">
+          <!-- Official Gajkesari Lion & Elephant Medallion Logo (https://share.gemini.google/PRcwxI1Ewrgg) -->
+          <div class="embossed-card relative w-16 h-16 rounded-2xl p-1 flex items-center justify-center overflow-hidden">
+            <img src="data:image/jpeg;base64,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" alt="Gajkesari Official Logo" class="w-full h-full object-cover rounded-xl" />
+          </div>
+          <div>
+            <h1 class="text-3xl astro-brand-title leading-tight">Gajkesari</h1>
+            <p class="text-xs font-semibold astro-subtitle">Your Trusted Vedic Astrology &amp; Vastu Partner</p>
+            <p id="activeThemeLabel" class="text-xs font-bold chiseled-accent mt-0.5">Sky Cyan Palette · Cohesive Single-Palette View</p>
+          </div>
+        </div>
+
+        <!-- Shining Register Switcher (Uses strictly the current window's palette!) -->
+        <div class="debossed-well p-1.5 rounded-2xl flex items-center gap-1.5">
+          <button id="btnSaral" class="shining-btn is-active px-4 py-1.5 rounded-xl text-sm font-bold">
+            Saral (Simple)
+          </button>
+          <button id="btnShastra" class="shining-btn px-4 py-1.5 rounded-xl text-sm font-bold">
+            Shastra (Guru)
+          </button>
+        </div>
+      </div>
+
+      <!-- Font Pairing Selector + Splash Animation Trigger -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/50 text-xs">
+        <div class="debossed-well p-1 rounded-xl flex items-center gap-1">
+          <button data-font="mode-signature" class="font-btn shining-btn is-active px-2.5 py-1 rounded-lg font-bold">
+            ✨ Signature Serif + Sans
+          </button>
+          <button data-font="mode-all-serif" class="font-btn shining-btn px-2.5 py-1 rounded-lg font-bold" style="font-family: 'Palatino Linotype', Georgia, serif;">
+            🏛️ All Serif
+          </button>
+          <button data-font="mode-all-sans" class="font-btn shining-btn px-2.5 py-1 rounded-lg font-bold">
+            🔤 All Sans
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btnToggleSound" class="shining-btn is-active px-3 py-1.5 rounded-xl font-bold" title="Toggle Sound &amp; Haptic Feedback">
+            🔊 Sound &amp; Haptics: ON
+          </button>
+          <button id="btnOpenLogin" class="shining-btn px-3.5 py-1.5 rounded-xl font-bold">
+            🔐 Login / Birth Profile
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== 1. LOGIN & BIRTH DETAILS ONBOARDING SCREEN (OPENS FIRST BY DEFAULT WHEN APP IS LAUNCHED!) ==================== -->
+    <div id="loginModalOverlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto" style="background: rgba(15, 38, 48, 0.45); backdrop-filter: blur(10px);">
+      <div class="embossed-app-shell w-full max-w-md rounded-[36px] p-6 space-y-4 relative z-10 text-center overflow-hidden">
+
+        <!-- Subtle Background Constellation Lines & Right Mandala Watermark (Exact Composition from share.gemini.google/wa4RWM7ISLC7) -->
+        <svg viewBox="0 0 200 200" class="anim-mandala-bg pointer-events-none absolute -right-24 top-32 w-60 h-60 opacity-12 z-0" fill="none" stroke="var(--accent)" stroke-width="1">
+          <circle cx="100" cy="100" r="90" /><circle cx="100" cy="100" r="70" /><circle cx="100" cy="100" r="50" />
+          <path d="M100 10 C115 40, 115 60, 100 90 C85 60, 85 40, 100 10 Z" />
+          <path d="M100 110 C115 140, 115 160, 100 190 C85 160, 85 140, 100 110 Z" />
+          <path d="M10 100 C40 115, 60 115, 90 100 C60 85, 40 85, 10 100 Z" />
+          <path d="M110 100 C140 115, 160 115, 190 100 C160 85, 140 85, 110 100 Z" />
+        </svg>
+
+        <!-- TOP EMBLEM: Official Gajkesari Lion & Elephant Medallion Logo (https://share.gemini.google/PRcwxI1Ewrgg) -->
+        <div class="relative z-10 flex flex-col items-center space-y-1.5">
+          <div class="embossed-card relative w-28 h-28 rounded-3xl p-1.5 flex items-center justify-center overflow-hidden">
+            <img src="data:image/jpeg;base64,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" alt="Gajkesari Official Logo" class="w-full h-full object-cover rounded-2xl" />
+          </div>
+          <h2 class="text-3xl astro-brand-title leading-tight">Gajkesari</h2>
+          <p class="text-xs font-semibold astro-subtitle">Your Trusted Vedic Astrology &amp; Vastu Partner</p>
+        </div>
+
+        <!-- CENTER EMBLEM: 3-Ring Animated Zodiac Wheel + Dotted Perimeter + Glowing Crescent Spinner -->
+        <div class="relative z-10 flex flex-col items-center space-y-1">
+          <div class="relative w-36 h-36 flex items-center justify-center">
+            <svg viewBox="0 0 240 240" class="w-36 h-36">
+              <circle cx="120" cy="120" r="108" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-dasharray="1.5 13.9" stroke-linecap="round" opacity="0.65" />
+              <g class="anim-spin-med">
+                <circle cx="120" cy="120" r="108" fill="none" stroke="var(--accent-light)" stroke-width="4" stroke-dasharray="145 540" stroke-linecap="round" />
+              </g>
+              <g class="anim-spin-slow">
+                <circle cx="120" cy="120" r="92" fill="none" stroke="var(--accent)" stroke-width="1.6" />
+                <circle cx="120" cy="120" r="64" fill="none" stroke="var(--accent)" stroke-width="1.6" />
+                <g stroke="var(--accent)" stroke-width="1.1" opacity="0.65">
+                  <line x1="120" y1="28" x2="120" y2="56" /><line x1="120" y1="184" x2="120" y2="212" />
+                  <line x1="28" y1="120" x2="56" y2="120" /><line x1="184" y1="120" x2="212" y2="120" />
+                  <line x1="55" y1="55" x2="75" y2="75" /><line x1="165" y1="165" x2="185" y2="185" />
+                  <line x1="185" y1="55" x2="165" y2="75" /><line x1="75" y1="165" x2="55" y2="185" />
+                </g>
+                <g font-size="14" font-weight="bold" fill="var(--accent-deep)" text-anchor="middle" dominant-baseline="middle">
+                  <text x="140" y="44">♐</text><text x="175" y="65">♏</text><text x="196" y="100">♎</text>
+                  <text x="196" y="140">♍</text><text x="175" y="175">♌</text><text x="140" y="196">♋</text>
+                  <text x="100" y="196">♊</text><text x="65" y="175">♉</text><text x="44" y="140">♈</text>
+                  <text x="44" y="100">♓</text><text x="65" y="65">♒</text><text x="100" y="44">♑</text>
+                </g>
+              </g>
+              <circle cx="120" cy="120" r="38" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-dasharray="1 18.8" stroke-linecap="round" opacity="0.45" />
+              <g class="anim-spin-fast">
+                <circle cx="120" cy="120" r="38" fill="none" stroke="var(--accent)" stroke-width="6.5" stroke-dasharray="120 120" stroke-linecap="round" />
+              </g>
+            </svg>
+          </div>
+          <div class="text-lg font-bold chiseled-heading">Unlocking your cosmic insights...</div>
+          <div class="text-xs font-semibold engraved-sub">Connecting you with expert Gurujis...</div>
+        </div>
+
+        <!-- Birth Profile Login Inputs -->
+        <form id="loginBirthForm" class="relative z-10 space-y-2.5 text-left pt-1">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">Your Name</label>
+              <input id="loginName" type="text" value="Vikramaditya" class="debossed-well w-full rounded-2xl px-3.5 py-2 text-sm font-semibold focus:outline-none" />
+            </div>
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">Place of Birth</label>
+              <input id="loginCity" type="text" value="Pathankot, Punjab" class="debossed-well w-full rounded-2xl px-3.5 py-2 text-sm font-semibold focus:outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">Birth Date</label>
+              <input id="loginDate" type="date" value="1984-10-17" class="debossed-well w-full rounded-2xl px-3.5 py-2 text-sm font-semibold focus:outline-none" />
+            </div>
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">Birth Time</label>
+              <input id="loginTime" type="time" value="16:45" class="debossed-well w-full rounded-2xl px-3.5 py-2 text-sm font-semibold focus:outline-none" />
+            </div>
+          </div>
+          <div class="pt-1.5 flex gap-2.5">
+            <button type="submit" class="shining-btn is-active w-full py-3 rounded-2xl font-bold text-base">
+              ✨ Enter Gajkesari &amp; Cast My Kundali
+            </button>
+          </div>
+        </form>
+        <div class="relative z-10 text-xs font-semibold engraved-sub">.: 🔒 Secure &amp; Confidential :.</div>
+      </div>
+    </div>
+
+    <!-- ==================== 2. TRANSIENT PROCESSING OVERLAY (Hidden by default; shown ONLY while processing data!) ==================== -->
+    <div id="processingOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(15, 38, 48, 0.45); backdrop-filter: blur(8px);">
+      <div class="embossed-card max-w-sm w-full rounded-[34px] p-7 flex flex-col items-center text-center space-y-4 relative overflow-hidden">
+        <!-- Twinkling Constellation Lines -->
+        <svg viewBox="0 0 300 70" class="w-full h-10 opacity-45 pointer-events-none" fill="none" stroke="var(--accent)" stroke-width="1">
+          <g class="anim-twinkle-1">
+            <polyline points="20,55 48,25 82,32 110,12" />
+            <circle cx="20" cy="55" r="2.2" fill="var(--accent)" />
+            <circle cx="48" cy="25" r="2.5" fill="var(--accent)" />
+            <circle cx="82" cy="32" r="2" fill="var(--accent)" />
+            <circle cx="110" cy="12" r="2.8" fill="var(--accent)" />
+          </g>
+          <g class="anim-twinkle-2">
+            <polyline points="195,18 225,38 260,14 280,45" />
+            <circle cx="195" cy="18" r="2.2" fill="var(--accent)" />
+            <circle cx="225" cy="38" r="2.8" fill="var(--accent)" />
+            <circle cx="260" cy="14" r="2.2" fill="var(--accent)" />
+            <circle cx="280" cy="45" r="2" fill="var(--accent)" />
+          </g>
+        </svg>
+
+        <!-- 3-Ring Animated Zodiac Wheel + Dotted Perimeter + Glowing Crescent Spinner -->
+        <div class="relative w-48 h-48 flex items-center justify-center">
+          <svg viewBox="0 0 240 240" class="w-48 h-48">
+            <defs>
+              <filter id="glowFilter" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+            </defs>
+            <circle cx="120" cy="120" r="108" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-dasharray="1.5 13.9" stroke-linecap="round" opacity="0.65" />
+            <g class="anim-spin-med">
+              <circle cx="120" cy="120" r="108" fill="none" stroke="var(--accent-light)" stroke-width="3.8" stroke-dasharray="145 540" stroke-linecap="round" filter="url(#glowFilter)" />
+            </g>
+            <g class="anim-spin-slow">
+              <circle cx="120" cy="120" r="94" fill="none" stroke="var(--accent)" stroke-width="1.6" />
+              <circle cx="120" cy="120" r="64" fill="none" stroke="var(--accent)" stroke-width="1.6" />
+              <g stroke="var(--accent)" stroke-width="1.1" opacity="0.7">
+                <line x1="120" y1="26" x2="120" y2="56" /><line x1="120" y1="184" x2="120" y2="214" />
+                <line x1="26" y1="120" x2="56" y2="120" /><line x1="184" y1="120" x2="214" y2="120" />
+                <line x1="73" y1="38.6" x2="88" y2="64.6" /><line x1="152" y1="175.4" x2="167" y2="201.4" />
+                <line x1="38.6" y1="73" x2="64.6" y2="88" /><line x1="175.4" y1="152" x2="201.4" y2="167" />
+                <line x1="38.6" y1="167" x2="64.6" y2="152" /><line x1="175.4" y1="88" x2="201.4" y2="73" />
+                <line x1="73" y1="201.4" x2="88" y2="175.4" /><line x1="152" y1="64.6" x2="167" y2="38.6" />
+              </g>
+              <g font-size="13.5" font-weight="bold" fill="var(--accent-deep)" text-anchor="middle" dominant-baseline="middle">
+                <text x="140" y="44">♐</text><text x="175" y="65">♏</text><text x="196" y="100">♎</text>
+                <text x="196" y="140">♍</text><text x="175" y="175">♌</text><text x="140" y="196">♋</text>
+                <text x="100" y="196">♊</text><text x="65" y="175">♉</text><text x="44" y="140">♈</text>
+                <text x="44" y="100">♓</text><text x="65" y="65">♒</text><text x="100" y="44">♑</text>
+              </g>
+            </g>
+            <circle cx="120" cy="120" r="38" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-dasharray="1 18.8" stroke-linecap="round" opacity="0.45" />
+            <g class="anim-spin-fast">
+              <circle cx="120" cy="120" r="38" fill="none" stroke="var(--accent)" stroke-width="6.5" stroke-dasharray="120 120" stroke-linecap="round" filter="url(#glowFilter)" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="space-y-1">
+          <h3 id="loaderHeadline" class="text-2xl font-bold chiseled-heading">Unlocking your cosmic insights...</h3>
+          <p id="loaderSubline" class="text-sm font-semibold engraved-sub">Computing Swiss Ephemeris &amp; 16 Shodasavargas...</p>
+        </div>
+        <div class="text-xs font-semibold engraved-sub">.: 🔒 Secure &amp; Confidential :.</div>
+      </div>
+    </div>
+
+    <!-- 7 Shining Tab Buttons (All harmonized to the active window's palette!) -->
+    <nav class="relative z-10 px-4 py-3.5 border-b border-white/60 grid grid-cols-4 sm:grid-cols-7 gap-2 text-center">
+      <button data-tab="today" class="nav-btn shining-btn is-active py-2 px-1.5 rounded-2xl font-bold text-xs sm:text-sm">
+        ☀️ Today
+      </button>
+      <button data-tab="muhurat" class="nav-btn shining-btn py-2 px-1.5 rounded-2xl font-bold text-xs sm:text-sm">
+        ⏰ Muhurat
+      </button>
+      <button data-tab="palm" class="nav-btn shining-btn py-2 px-1.5 rounded-2xl font-bold text-xs sm:text-sm">
+        ✋ Palm
+      </button>
+      <button data-tab="kundali" class="nav-btn shining-btn py-2 px-1.5 rounded-2xl font-bold text-xs sm:text-sm">
+        ❖ Kundali
+      </button>
+      <button data-tab="guruji" class="nav-btn shining-btn py-2 px-1.5 rounded-2xl font-bold text-xs sm:text-sm">
+        🕉️ Guru Ji
+      </button>
+      <button data-tab="vastu" class="nav-btn shining-btn py-2 px-1.5 rounded-2xl font-bold text-xs sm:text-sm">
+        🧭 Vastu
+      </button>
+      <button data-tab="acharyas" class="nav-btn shining-btn py-2 px-1.5 rounded-2xl font-bold text-xs sm:text-sm">
+        🎓 Acharyas
+      </button>
+    </nav>
+
+    <!-- MAIN CONTENT VIEWPORT (No permanent loader visible here!) -->
+    <main class="relative z-10 p-6 space-y-6">
+
+      <!-- ==================== TAB 1: TODAY ==================== -->
+      <section id="tab-today" class="space-y-6">
+        <div class="embossed-card rounded-3xl p-6 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-widest chiseled-accent">Aaj Ka Akash · Personal Sky</span>
+            <span class="debossed-well px-3 py-1 rounded-xl text-xs font-bold engraved-sub">Dasa: Mercury – Jupiter</span>
+          </div>
+          <p id="todayMessage" class="text-base font-medium leading-relaxed"></p>
+        </div>
+
+        <!-- 3 Sculpted Panchanga Tiles (All in the Same Monochromatic Palette!) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="embossed-card p-4 rounded-2xl text-center space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wide engraved-sub">Tithi</div>
+            <div class="text-xl font-bold astro-serif chiseled-accent">Krishna Ashtami</div>
+          </div>
+          <div class="embossed-card p-4 rounded-2xl text-center space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wide engraved-sub">Janma Star</div>
+            <div class="text-xl font-bold astro-serif chiseled-accent">Punarvasu (2)</div>
+          </div>
+          <div class="embossed-card p-4 rounded-2xl text-center space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wide engraved-sub">Abhijit Muhurta</div>
+            <div class="text-xl font-bold astro-serif chiseled-accent">11:48 – 12:36</div>
+          </div>
+        </div>
+
+        <div class="space-y-3.5">
+          <h2 class="text-2xl font-bold chiseled-heading">Active Planetary Influences</h2>
+          <div id="transitCards" class="space-y-3.5"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: KUNDALI ==================== -->
+      <section id="tab-kundali" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="debossed-well p-1.5 rounded-2xl flex items-center gap-1.5">
+            <button id="btnNorth" class="shining-btn is-active px-4 py-1.5 rounded-xl text-sm font-bold">North Style</button>
+            <button id="btnSouth" class="shining-btn px-4 py-1.5 rounded-xl text-sm font-bold">South Style</button>
+          </div>
+
+          <select id="vargaPicker" class="shining-btn rounded-2xl px-4 py-2 text-base font-bold cursor-pointer focus:outline-none">
+            <option value="D1">D1 · Birth Chart (Rasi)</option>
+            <option value="D9">D9 · Marriage & Dharma (Navamsa)</option>
+            <option value="D10">D10 · Career & Work (Dasamsa)</option>
+          </select>
+        </div>
+
+        <div class="embossed-card rounded-3xl p-5 flex flex-col items-center">
+          <div class="debossed-well p-3.5 rounded-2xl">
+            <div id="chartSvgBox" class="w-72 h-72 sm:w-80 sm:h-80"></div>
+          </div>
+          <p class="text-sm font-semibold engraved-sub mt-3">Tap any carved house above to read its meaning</p>
+        </div>
+
+        <div id="houseDetailCard" class="embossed-card p-5 rounded-3xl space-y-2"></div>
+
+        <div class="space-y-3.5">
+          <h3 class="text-2xl font-bold chiseled-heading">Verified Classical Yogas</h3>
+          <div id="yogaList" class="space-y-3.5"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: GURU JI AI ==================== -->
+      <section id="tab-guruji" class="hidden space-y-5">
+        <!-- All Topic Pills Harmonized in the Active Sapphire Blue Palette -->
+        <div class="flex flex-wrap gap-2.5">
+          <button data-q="overview" class="q-pill shining-btn is-active px-4 py-2 rounded-2xl text-sm font-bold">
+            ✨ Chart Summary
+          </button>
+          <button data-q="career" class="q-pill shining-btn px-4 py-2 rounded-2xl text-sm font-bold">
+            💼 Career & D10
+          </button>
+          <button data-q="marriage" class="q-pill shining-btn px-4 py-2 rounded-2xl text-sm font-bold">
+            💍 Relationships
+          </button>
+          <button data-q="vastu" class="q-pill shining-btn px-4 py-2 rounded-2xl text-sm font-bold">
+            🧭 Work Chair
+          </button>
+          <button data-q="lifespan" class="q-pill shining-btn px-4 py-2 rounded-2xl text-sm font-bold">
+            🛡 Honesty Boundary
+          </button>
+        </div>
+
+        <div id="guruAnswerCard" class="embossed-card p-6 rounded-3xl space-y-3"></div>
+
+        <form id="customAskForm" class="flex gap-3">
+          <input id="customAskInput" type="text" placeholder="Ask Guru Ji a question..." class="debossed-well flex-1 rounded-2xl px-4 py-3 text-base font-medium focus:outline-none" />
+          <button type="submit" class="shining-btn is-active px-6 py-3 rounded-2xl font-bold text-base">
+            Ask
+          </button>
+        </form>
+      </section>
+
+      <!-- ==================== TAB 4: VASTU COMPASS ==================== -->
+      <section id="tab-vastu" class="hidden space-y-5">
+        <div class="embossed-card p-6 rounded-3xl space-y-5">
+
+          <div class="space-y-2">
+            <label class="text-sm font-bold engraved-sub block">Select what you are placing or aligning (16-Zone &amp; 32-Pada Matrix):</label>
+            <select id="vastuItemPicker" class="shining-btn w-full rounded-2xl px-4 py-3 text-base font-bold cursor-pointer focus:outline-none">
+              <option value="work_chair">🪑 Work / Office Chair (Facing Direction)</option>
+              <option value="study_desk">📚 Student Study Desk &amp; Books (Vidya Zone)</option>
+              <option value="bed_head">🛏️ Bed Pillow / Headboard (Sleeping Direction)</option>
+              <option value="kitchen_stove">🔥 Kitchen Gas Stove / Hob (Agni Zone)</option>
+              <option value="meditation">🧘 Meditation &amp; Pooja Altar (Ishanya Zone)</option>
+              <option value="locker">🪙 Financial Safe or Cash Locker (Kubera Zone)</option>
+              <option value="main_door">🚪 Main Entrance Door (32-Pada Dvara Check)</option>
+              <option value="mirror">🪞 Dressing or Wall Mirror (Prakasha Zone)</option>
+              <option value="medicine_box">💊 Medicine Box &amp; First-Aid (Apaha Healing Zone)</option>
+              <option value="drinking_water">💧 Drinking Water Filter / Aquarium (Jala Zone)</option>
+              <option value="dining_table">🍽️ Dining Table (Varuna / Annapurna Zone)</option>
+              <option value="heavy_wardrobe">🗄️ Heavy Wardrobe / Almirah (Nairritya Anchor)</option>
+              <option value="wifi_router">📶 Wi-Fi Router, Inverter &amp; Electronics</option>
+              <option value="washing_machine">🧺 Washing Machine &amp; Laundry Setup</option>
+              <option value="shoe_rack">👞 Shoe Rack &amp; Entry Footwear Cabinet</option>
+              <option value="indoor_plants">🌿 Tulsi &amp; Indoor Living Plants</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col items-center space-y-4 py-2">
+            <div class="embossed-card relative w-64 h-64 rounded-full p-3.5 flex items-center justify-center">
+              <div class="absolute -top-3 z-30 filter drop-shadow">
+                <div class="w-0 h-0 border-l-[11px] border-r-[11px] border-b-[17px] border-l-transparent border-r-transparent border-b-[var(--accent)]"></div>
+              </div>
+
+              <div class="debossed-well w-full h-full rounded-full flex items-center justify-center relative overflow-hidden">
+                <svg id="compassWheel" viewBox="0 0 240 240" class="w-full h-full transition-transform duration-150 ease-out">
+                  <circle cx="120" cy="120" r="104" fill="none" stroke="var(--accent)" stroke-opacity="0.3" stroke-width="2" />
+                  <circle cx="120" cy="120" r="78" fill="none" stroke="var(--accent)" stroke-opacity="0.25" stroke-width="1.2" stroke-dasharray="4 4" />
+                  <g font-size="14" font-weight="bold" text-anchor="middle" fill="var(--ink)">
+                    <text x="120" y="28" fill="var(--accent)">N · 0°</text>
+                    <text x="184" y="56" font-size="12" fill="var(--accent)">NE · 45°</text>
+                    <text x="210" y="125" fill="var(--accent)">E · 90°</text>
+                    <text x="184" y="190" font-size="12">SE · 135°</text>
+                    <text x="120" y="216">S · 180°</text>
+                    <text x="56" y="190" font-size="12">SW · 225°</text>
+                    <text x="30" y="125">W · 270°</text>
+                    <text x="56" y="56" font-size="12">NW · 315°</text>
+                  </g>
+                </svg>
+
+                <div class="embossed-card absolute w-28 h-28 rounded-full flex flex-col items-center justify-center text-center">
+                  <div id="compassDegLabel" class="text-xl font-bold chiseled-heading">140° SE</div>
+                  <div id="compassPlanetLabel" class="text-xs font-bold engraved-sub">Venus · Fire</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="w-full space-y-2.5">
+              <div class="flex items-center justify-between text-sm font-bold engraved-sub">
+                <span>Rotate compass dial:</span>
+                <button id="btnSnapIdeal" class="shining-btn is-active px-4 py-1.5 rounded-xl text-sm font-bold">
+                  Align Ideal Direction ✓
+                </button>
+              </div>
+              <div class="debossed-well rounded-2xl px-4 py-2.5">
+                <input id="compassRange" type="range" min="0" max="359" value="140" class="w-full accent-[var(--accent)] cursor-pointer" />
+              </div>
+            </div>
+          </div>
+
+          <div class="debossed-well p-5 rounded-2xl space-y-1.5">
+            <div id="vastuVerdictTitle" class="text-xl font-bold astro-serif chiseled-accent"></div>
+            <p id="vastuVerdictText" class="text-base font-medium leading-relaxed"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: ACHARYAS LIVE ==================== -->
+      <section id="tab-acharyas" class="hidden space-y-5">
+        <div class="embossed-card p-5 rounded-3xl flex items-center justify-between">
+          <div>
+            <div class="text-xl font-bold chiseled-heading">Connecting You with Expert Gurujis</div>
+            <div class="text-sm font-semibold engraved-sub">Zero-Fear Charter · First 60 seconds free</div>
+          </div>
+          <div class="debossed-well px-4 py-2 rounded-2xl text-right">
+            <div class="text-xs font-bold engraved-sub">Wallet</div>
+            <div class="text-lg font-extrabold chiseled-accent">₹1,250</div>
+          </div>
+        </div>
+
+        <div id="activeCallBox" class="hidden embossed-card p-5 rounded-3xl space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-extrabold uppercase tracking-wider chiseled-accent">Live Session Active</span>
+              <h3 id="callAcharyaName" class="text-2xl font-bold chiseled-heading">Acharya Raghavendra Sharma</h3>
+            </div>
+            <button id="btnLeaveCall" class="shining-btn is-active px-4 py-1.5 rounded-xl text-sm font-bold">
+              End Call
+            </button>
+          </div>
+          <p id="callChannelInfo" class="text-sm font-bold chiseled-accent"></p>
+          <div class="debossed-well p-3.5 rounded-2xl text-sm font-medium">
+            <strong>Guru Ji AI Copilot Pre-Loaded:</strong> Your Pisces Lagna chart, Navamsa (D9), and running Mercury–Jupiter period are already synchronized on Acharyaji's screen.
+          </div>
+        </div>
+
+        <div id="acharyaCardsList" class="space-y-4"></div>
+      </section>
+
+      <!-- ==================== TAB 6: PANCHANG MUHURAT ==================== -->
+      <section id="tab-muhurat" class="hidden space-y-5">
+        <div class="embossed-card rounded-3xl p-5 space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold">Panchang Muhurat Finder</h2>
+              <p class="text-xs engraved-sub">Auspicious &amp; inauspicious daily windows anchored to true sunrise &amp; sunset</p>
+            </div>
+            <span id="muhuratPersonalBadge" class="debossed-well px-3 py-1 rounded-full text-xs font-bold">General Panchang</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">Activity Intent</label>
+              <select id="muhuratActivity" class="debossed-well w-full rounded-2xl px-3 py-2 text-sm font-semibold focus:outline-none">
+                <option value="general">General Auspicious Work</option>
+                <option value="buy_vehicle">Buying Vehicle or Machinery</option>
+                <option value="buy_goods">Buying Goods / Electronics / Gold</option>
+                <option value="meeting">Important Meeting / Negotiation</option>
+                <option value="travel">Travel or Journey</option>
+                <option value="financial">Financial Deal / Investment</option>
+                <option value="study">Starting Study / Creative Work</option>
+                <option value="property">Property / Foundation / Vastu</option>
+                <option value="medical">Medical Care / Surgery</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">City</label>
+              <input id="muhuratCity" type="text" value="Delhi" class="debossed-well w-full rounded-2xl px-3 py-2 text-sm font-semibold focus:outline-none" />
+            </div>
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">Date</label>
+              <input id="muhuratDate" type="date" class="debossed-well w-full rounded-2xl px-3 py-2 text-sm font-semibold focus:outline-none" />
+            </div>
+          </div>
+
+          <button id="btnCheckMuhurat" class="shining-btn is-active w-full py-2.5 rounded-2xl font-bold text-sm">
+            Find Best Time Windows
+          </button>
+        </div>
+
+        <div id="muhuratRightNowCard" class="embossed-card rounded-3xl p-5 space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wide engraved-sub">Right Now Status</div>
+          <div id="muhuratRightNowText" class="text-sm font-semibold">Tap "Find Best Time Windows" to compute live Panchang timings.</div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="embossed-card rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold">Top Recommended Windows</h3>
+            <div id="muhuratRecommendedList" class="space-y-2.5 text-sm"></div>
+          </div>
+          <div class="embossed-card rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold">Dosha Kala &amp; Key Timings</h3>
+            <div id="muhuratAvoidList" class="space-y-2.5 text-sm"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 7: PALM READING (HASTAREKHA) ==================== -->
+      <section id="tab-palm" class="hidden space-y-5">
+        <div class="embossed-card rounded-3xl p-5 space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold">Hastarekha Palm Scanner</h2>
+              <p class="text-xs engraved-sub">On-device guided capture · Raw photos never leave your device</p>
+            </div>
+            <label class="flex items-center gap-2 debossed-well px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer">
+              <input id="palmCombinedToggle" type="checkbox" class="accent-current" />
+              <span>Combined: Palm + Astrology</span>
+            </label>
+          </div>
+
+          <div class="relative debossed-well rounded-3xl overflow-hidden flex items-center justify-center min-h-[240px] bg-black/10">
+            <video id="palmVideo" autoplay playsinline muted class="hidden w-full max-h-[280px] object-cover"></video>
+            <canvas id="palmCanvas" class="hidden w-full max-h-[280px] object-contain"></canvas>
+            <div id="palmGuideOverlay" class="pointer-events-none flex flex-col items-center justify-center p-4 text-center">
+              <svg viewBox="0 0 120 150" class="w-28 h-36 opacity-45">
+                <path d="M35 135 L35 85 L22 65 C18 59 24 52 30 57 L40 68 L40 28 C40 21 50 21 50 28 L50 62 L55 18 C55 11 65 11 65 18 L65 62 L71 22 C71 15 81 15 81 22 L81 66 L88 38 C88 32 97 33 96 40 L90 90 C88 112 80 128 75 135 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="5,4"/>
+              </svg>
+              <span id="palmCamStatus" class="text-xs font-bold mt-2">Align open palm inside the guide (indirect daylight)</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="btnStartPalmCam" class="shining-btn is-active px-4 py-2 rounded-2xl text-xs font-bold">Start Hand Scan</button>
+            <button id="btnCapturePalm" class="shining-btn px-4 py-2 rounded-2xl text-xs font-bold hidden">Capture Snapshot</button>
+            <button id="btnStopPalmCam" class="shining-btn px-4 py-2 rounded-2xl text-xs font-bold hidden">Stop Camera</button>
+            <label class="shining-btn px-4 py-2 rounded-2xl text-xs font-bold cursor-pointer">
+              Upload Photo
+              <input id="palmFileInput" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">Hand Side</label>
+              <select id="palmSide" class="debossed-well w-full rounded-2xl px-3 py-2 text-xs font-semibold">
+                <option value="right">Right Hand</option>
+                <option value="left">Left Hand</option>
+                <option value="unknown">Unspecified</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">Tradition Mode</label>
+              <select id="palmMode" class="debossed-well w-full rounded-2xl px-3 py-2 text-xs font-semibold">
+                <option value="compare">Compare (Indian + Western)</option>
+                <option value="indian">Indian (Samudrika Shastra)</option>
+                <option value="western">Western (Cheiro / Benham)</option>
+                <option value="observe">Observe Only</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold engraved-sub block mb-1">Image Clarity</label>
+              <select id="palmQuality" class="debossed-well w-full rounded-2xl px-3 py-2 text-xs font-semibold">
+                <option value="ok">Clear (All 3 Main Creases Visible)</option>
+                <option value="partial">Partial (Some Regions Unclear)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-xs font-bold engraved-sub">Confirm Clearly Visible Palm Features (Strict Grounding)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <select id="palmHeadRule" class="debossed-well rounded-2xl px-3 py-2 font-semibold">
+                <option value="">Head Line: Not Confirmed</option>
+                <option value="straight_across">Head Line runs straight across centre</option>
+                <option value="descends_moon">Head Line descends toward Moon</option>
+                <option value="joined_life">Head &amp; Life share initial segment</option>
+                <option value="separated_life">Head &amp; Life begin separated</option>
+                <option value="clear_central">Clear central Matri Rekha</option>
+              </select>
+              <select id="palmHeartRule" class="debossed-well rounded-2xl px-3 py-2 font-semibold">
+                <option value="">Heart Line: Not Confirmed</option>
+                <option value="reaches_index">Heart Line reaches beneath Index</option>
+                <option value="clear_upper">Clear upper Heart crease</option>
+              </select>
+              <select id="palmFateRule" class="debossed-well rounded-2xl px-3 py-2 font-semibold">
+                <option value="">Fate / Sun Line: Not Confirmed</option>
+                <option value="rises_moon">Fate Line rises from Moon</option>
+                <option value="rises_life">Fate Line rises from Life arc</option>
+                <option value="clear_ring">Clear Sun track below Ring finger</option>
+              </select>
+              <select id="palmSignRule" class="debossed-well rounded-2xl px-3 py-2 font-semibold">
+                <option value="">Signs / Mounts: None Confirmed</option>
+                <option value="central_triangle">Closed central triangle (Plain of Mars)</option>
+                <option value="fish_closed">Closed Fish emblem</option>
+                <option value="inner_arc">Inner Mars arc inside Life line</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap gap-3 text-xs font-semibold pt-1">
+              <span>Prominent Mounts (for Combined mode):</span>
+              <label><input type="checkbox" class="palm-mount" value="jupiter" /> Jupiter</label>
+              <label><input type="checkbox" class="palm-mount" value="saturn" /> Saturn</label>
+              <label><input type="checkbox" class="palm-mount" value="apollo" /> Apollo (Sun)</label>
+              <label><input type="checkbox" class="palm-mount" value="mercury" /> Mercury</label>
+              <label><input type="checkbox" class="palm-mount" value="venus" /> Venus</label>
+              <label><input type="checkbox" class="palm-mount" value="moon" /> Moon</label>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="palmQuestion" type="text" placeholder="Ask about your palm or life direction..." class="debossed-well flex-1 rounded-2xl px-3.5 py-2 text-sm font-semibold focus:outline-none" />
+            <button id="btnAnalyzePalm" class="shining-btn is-active px-5 py-2 rounded-2xl text-sm font-bold">Analyze</button>
+          </div>
+        </div>
+
+        <div id="palmResultCard" class="embossed-card rounded-3xl p-5 space-y-3 hidden">
+          <div id="palmNoticeText" class="debossed-well p-3 rounded-2xl text-xs font-semibold"></div>
+          <div id="palmReadingsList" class="space-y-2 text-sm"></div>
+          <div id="palmCombinedBlock" class="space-y-2 pt-2 border-t border-white/40 hidden"></div>
+        </div>
+      </section>
+
+      <!-- Footer Trust Seal Matching Video -->
+      <footer class="pt-2 text-center text-xs font-semibold engraved-sub flex items-center justify-center gap-1.5">
+        <span>.: 🔒 Secure & Confidential · Shastra-Verified Calculations :.</span>
+      </footer>
+
+    </main>
+  </div>
+
+  <script>
+    let REGISTER = "saral";
+    let CHART_STYLE = "north";
+    let VARGA = "D1";
+    let SELECTED_HOUSE = 10;
+    let ACTIVE_TOPIC = "overview";
+
+    // Strict Single-Palette Monochromatic Themes per Tab
+    // Every button, card, well, border, and spinner in a window shares the SAME hue family!
+    const TAB_THEMES = {
+      today: {
+        label: "Sky Cyan Palette · Cohesive Single-Palette View",
+        p1: "#D9F3FA", p2: "#B8E3F0",
+        s1: "#F0FAFD", s2: "#D2EBF4",
+        c1: "#F9FDFF", c2: "#E1F3F9",
+        w1: "#C0DFEB", w2: "#E9F7FC",
+        shadow: "rgba(62, 122, 148, 0.34)",
+        border: "rgba(255, 255, 255, 0.9)",
+        accentLight: "#22A7D0", accent: "#097294", accentDeep: "#054E68",
+        ink: "#0F2630", muted: "#3E6372"
+      },
+      kundali: {
+        label: "Royal Mauve Palette · Cohesive Single-Palette View",
+        p1: "#EFE2F8", p2: "#DAC2EC",
+        s1: "#FAF4FE", s2: "#E6D6F2",
+        c1: "#FDFBFF", c2: "#EDE0F6",
+        w1: "#D3BEE3", w2: "#F5EEFB",
+        shadow: "rgba(110, 76, 138, 0.34)",
+        border: "rgba(255, 255, 255, 0.9)",
+        accentLight: "#A65ECE", accent: "#6E2E91", accentDeep: "#4A1B66",
+        ink: "#22132D", muted: "#5F4570"
+      },
+      guruji: {
+        label: "Sapphire Blue Palette · Cohesive Single-Palette View",
+        p1: "#DEEBFB", p2: "#C0D7F4",
+        s1: "#F3F8FE", s2: "#D7E6F9",
+        c1: "#FAFCFF", c2: "#E3EEFB",
+        w1: "#C3D6EC", w2: "#EEF5FD",
+        shadow: "rgba(72, 104, 150, 0.34)",
+        border: "rgba(255, 255, 255, 0.9)",
+        accentLight: "#3F83E6", accent: "#1B50A2", accentDeep: "#103570",
+        ink: "#122036", muted: "#435C7D"
+      },
+      vastu: {
+        label: "Emerald Mint Palette · Cohesive Single-Palette View",
+        p1: "#DCF5E9", p2: "#BCE6D2",
+        s1: "#F1FCF6", s2: "#D2EDE0",
+        c1: "#F9FEFC", c2: "#DFF3E9",
+        w1: "#BEE0CE", w2: "#EAF9F1",
+        shadow: "rgba(66, 128, 98, 0.34)",
+        border: "rgba(255, 255, 255, 0.9)",
+        accentLight: "#28B37B", accent: "#12734C", accentDeep: "#0A4D31",
+        ink: "#10281E", muted: "#3C6854"
+      },
+      acharyas: {
+        label: "Warm Gold-Saffron Palette · Cohesive Single-Palette View",
+        p1: "#FBF0E4", p2: "#EED6BE",
+        s1: "#FFF9F2", s2: "#F2E0CE",
+        c1: "#FFFDFA", c2: "#F6E7D8",
+        w1: "#E4CDB8", w2: "#FAF2EA",
+        shadow: "rgba(148, 108, 76, 0.34)",
+        border: "rgba(255, 255, 255, 0.9)",
+        accentLight: "#D97B3E", accent: "#A6531D", accentDeep: "#73350D",
+        ink: "#2A1A10", muted: "#6E503D"
+      },
+      muhurat: {
+        label: "Amber Sun Palette · Cohesive Single-Palette View",
+        p1: "#FDF3D7", p2: "#F2DC9F",
+        s1: "#FFFBEF", s2: "#F7E9C2",
+        c1: "#FFFEFA", c2: "#FAF0D4",
+        w1: "#E8D29B", w2: "#FDF7E6",
+        shadow: "rgba(146, 112, 42, 0.34)",
+        border: "rgba(255, 255, 255, 0.9)",
+        accentLight: "#D9931A", accent: "#9C6507", accentDeep: "#694102",
+        ink: "#2B2009", muted: "#6B5628"
+      },
+      palm: {
+        label: "Jade Teal Palette · Cohesive Single-Palette View",
+        p1: "#DCF4F1", p2: "#BBE5DF",
+        s1: "#F1FCF9", s2: "#D1EEE9",
+        c1: "#FAFFFE", c2: "#E0F5F1",
+        w1: "#BCDFD9", w2: "#EBF9F6",
+        shadow: "rgba(56, 122, 114, 0.34)",
+        border: "rgba(255, 255, 255, 0.9)",
+        accentLight: "#1FA698", accent: "#0E7066", accentDeep: "#074A43",
+        ink: "#0E2926", muted: "#3A6661"
+      }
+    };
+
+    function applyThemePalette(t) {
+      const r = document.documentElement.style;
+      r.setProperty("--page-bg-1", t.p1);
+      r.setProperty("--page-bg-2", t.p2);
+      r.setProperty("--shell-bg-1", t.s1);
+      r.setProperty("--shell-bg-2", t.s2);
+      r.setProperty("--card-bg-1", t.c1);
+      r.setProperty("--card-bg-2", t.c2);
+      r.setProperty("--well-bg-1", t.w1);
+      r.setProperty("--well-bg-2", t.w2);
+      r.setProperty("--shadow-col", t.shadow);
+      r.setProperty("--border-col", t.border);
+      r.setProperty("--accent-light", t.accentLight);
+      r.setProperty("--accent", t.accent);
+      r.setProperty("--accent-deep", t.accentDeep);
+      r.setProperty("--ink", t.ink);
+      r.setProperty("--ink-muted", t.muted);
+      document.getElementById("activeThemeLabel").textContent = t.label;
+    }
+
+    const SIGNS = ["Mesha","Vrishabha","Mithuna","Karkataka","Simha","Kanya","Thula","Vrischika","Dhanus","Makara","Kumbha","Meena"];
+    let ACHARYAS_CACHE = null;
+    let LAST_AGENT_RESP = null;
+
+    function renderToday() {
+      const msgEl = document.getElementById("todayMessage");
+      const trEl = document.getElementById("transitCards");
+      if (!ACTIVE_CHART) {
+        msgEl.textContent = "Loading live sidereal Panchang and Dasa insights...";
+        clearEl(trEl);
+        return;
+      }
+      const dasa = ACTIVE_CHART.active_dasa || {};
+      const gochara = ACTIVE_CHART.gochara || {};
+      msgEl.textContent = REGISTER === "saral"
+        ? `Active chapter: ${dasa.mahadasa || "—"} Mahadasa, ${dasa.antardasa || "—"} Antardasa. Moon is in ${gochara.natal_moon_sign || "your natal sign"} for today's transits.`
+        : `Vimshottari: ${dasa.mahadasa || "—"} -> ${dasa.antardasa || "—"} -> ${dasa.pratyantardasa || "—"}. Transit Gochara evaluated from Janma Rasi (${gochara.natal_moon_sign || "—"}).`;
+
+      const transits = gochara.transits || [];
+      clearEl(trEl);
+      transits.slice(0, 6).forEach(t => {
+        const card = document.createElement("div");
+        card.className = "embossed-card p-5 rounded-3xl space-y-1.5";
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2";
+        const title = document.createElement("span");
+        title.className = "font-bold text-base sm:text-lg chiseled-heading";
+        title.textContent = `${t.body || t.planet || ""} (${t.transit_sign || ""} · House ${t.house_from_moon || ""} from Moon)`;
+        const badge = document.createElement("span");
+        const isGood = t.tone === "Subha" || t.favourable;
+        badge.className = `shining-btn ${isGood ? "is-active" : ""} px-3.5 py-0.5 rounded-full text-xs font-bold`;
+        badge.textContent = t.tone === "Subha" ? "Subha ✓" : ((t.vedha_obstructors && t.vedha_obstructors.length) ? "Vedha Blocked" : (t.tone || "Steady Effort"));
+        row.appendChild(title);
+        row.appendChild(badge);
+        const body = document.createElement("p");
+        body.className = "text-sm sm:text-base leading-relaxed";
+        body.textContent = t.status || (REGISTER === "saral" ? (t.saral || t.summary || "") : (t.shastra || t.summary || ""));
+        card.appendChild(row);
+        card.appendChild(body);
+        trEl.appendChild(card);
+      });
+    }
+
+    function renderKundali() {
+      const box = document.getElementById("chartSvgBox");
+      if (!ACTIVE_CHART || !ACTIVE_CHART.vargas) {
+        box.textContent = "Cast a chart to view Kundali.";
+        return;
+      }
+      const vData = ACTIVE_CHART.vargas[VARGA] || ACTIVE_CHART.vargas.D1;
+      const lagnaIdx = vData.lagna.sign_idx;
+      const byHouse = { 1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[],9:[],10:[],11:[],12:[] };
+      Object.entries(vData.planets || {}).forEach(([pName, pObj]) => {
+        const h = pObj.house || (((pObj.sign_idx - lagnaIdx + 12) % 12) + 1);
+        byHouse[h].push(pName.slice(0, 2));
+      });
+
+      if (CHART_STYLE === "north") {
+        const polys = {
+          1:"150,150 75,75 150,0 225,75", 2:"75,75 150,0 0,0", 3:"75,75 0,0 0,150",
+          4:"150,150 75,75 0,150 75,225", 5:"75,225 0,150 0,300", 6:"75,225 0,300 150,300",
+          7:"150,150 75,225 150,300 225,225", 8:"225,225 150,300 300,300", 9:"225,225 300,300 300,150",
+          10:"150,150 225,225 300,150 225,75", 11:"225,75 300,150 300,0", 12:"225,75 300,0 150,0"
+        };
+        const centroids = {
+          1:[150,76], 2:[75,30], 3:[32,75], 4:[76,150], 5:[32,225], 6:[75,270],
+          7:[150,224], 8:[225,270], 9:[268,225], 10:[224,150], 11:[268,75], 12:[225,30]
+        };
+        const rasiPos = {
+          1:[150,122], 2:[75,56], 3:[56,75], 4:[118,150], 5:[56,225], 6:[75,244],
+          7:[150,178], 8:[225,244], 9:[244,225], 10:[182,150], 11:[244,75], 12:[225,56]
+        };
+
+        let svg = `<svg viewBox="0 0 300 300" class="w-full h-full">`;
+        for (let h = 1; h <= 12; h++) {
+          const isSel = (h === SELECTED_HOUSE);
+          const fill = isSel ? "rgba(110, 46, 145, 0.18)" : "rgba(255, 255, 255, 0.72)";
+          const rasiNum = ((lagnaIdx + h - 1) % 12) + 1;
+          const [cx, cy] = centroids[h];
+          const [rx, ry] = rasiPos[h];
+          const pls = byHouse[h] || [];
+          svg += `<g class="cursor-pointer" onclick="pickHouse(${h})">
+            <polygon points="${polys[h]}" fill="${fill}" stroke="var(--accent)" stroke-width="2" />
+            <text x="${rx}" y="${ry}" font-size="11" font-weight="bold" fill="var(--ink-muted)" text-anchor="middle" dominant-baseline="middle">${rasiNum}</text>
+            <text x="${cx}" y="${cy}" font-size="13.5" font-weight="bold" fill="var(--ink)" text-anchor="middle" dominant-baseline="middle">${pls.join(" ")}</text>
+          </g>`;
+        }
+        svg += `</svg>`;
+        box.innerHTML = svg;
+      } else {
+        const grid = { 11:[0,0],0:[1,0],1:[2,0],2:[3,0],3:[3,1],4:[3,2],5:[3,3],6:[2,3],7:[1,3],8:[0,3],9:[0,2],10:[0,1] };
+        let svg = `<svg viewBox="0 0 300 300" class="w-full h-full">
+          <rect x="75" y="75" width="150" height="150" fill="rgba(255, 255, 255, 0.65)" stroke="var(--accent)" stroke-width="1.8" />
+          <text x="150" y="142" font-size="18" font-weight="bold" fill="var(--accent)" text-anchor="middle">${VARGA}</text>
+          <text x="150" y="164" font-size="12.5" font-weight="bold" fill="var(--ink-muted)" text-anchor="middle">${SIGNS[lagnaIdx]} Lagna</text>`;
+        for (let s = 0; s < 12; s++) {
+          const [col, row] = grid[s];
+          const x0 = col * 75, y0 = row * 75;
+          const h = ((s - lagnaIdx + 12) % 12) + 1;
+          const isSel = (h === SELECTED_HOUSE);
+          const fill = isSel ? "rgba(110, 46, 145, 0.18)" : "rgba(255, 255, 255, 0.72)";
+          const pls = byHouse[h] || [];
+          svg += `<g class="cursor-pointer" onclick="pickHouse(${h})">
+            <rect x="${x0}" y="${y0}" width="75" height="75" fill="${fill}" stroke="var(--accent)" stroke-width="2" />
+            <text x="${x0+8}" y="${y0+18}" font-size="10.5" font-weight="bold" fill="var(--ink-muted)">${SIGNS[s].slice(0,3)} · H${h}</text>
+            <text x="${x0+37}" y="${y0+46}" font-size="13.5" font-weight="bold" fill="var(--ink)" text-anchor="middle">${pls.join(" ")}</text>
+          </g>`;
+        }
+        svg += `</svg>`;
+        box.innerHTML = svg;
+      }
+
+      const hCard = document.getElementById("houseDetailCard");
+      clearEl(hCard);
+      const rasiIdx = (lagnaIdx + SELECTED_HOUSE - 1) % 12;
+      const savList = ACTIVE_CHART.ashtakavarga && ACTIVE_CHART.ashtakavarga.sarvashtakavarga_by_sign_idx;
+      const savVal = savList ? savList[rasiIdx] : null;
+      const hTitle = document.createElement("div");
+      hTitle.className = "text-xl font-bold astro-serif chiseled-accent";
+      hTitle.textContent = `House ${SELECTED_HOUSE} · ${SIGNS[rasiIdx]} (${VARGA})`;
+      const hBody = document.createElement("p");
+      hBody.className = "text-base font-medium leading-relaxed";
+      const plsInHouse = (byHouse[SELECTED_HOUSE] || []).join(", ") || "Empty";
+      hBody.textContent = `Planets in ${VARGA} House ${SELECTED_HOUSE}: ${plsInHouse}.${savVal !== null ? ` SAV Strength: ${savVal} bindus.` : ""}`;
+      hCard.appendChild(hTitle);
+      hCard.appendChild(hBody);
+
+      const yList = document.getElementById("yogaList");
+      clearEl(yList);
+      (ACTIVE_CHART.yogas || []).forEach(y => {
+        const card = document.createElement("div");
+        card.className = "embossed-card p-5 rounded-3xl space-y-1";
+        const nm = document.createElement("div");
+        nm.className = "font-bold text-lg chiseled-heading";
+        nm.textContent = y.name;
+        const desc = document.createElement("p");
+        desc.className = "text-base leading-relaxed";
+        desc.textContent = REGISTER === "saral" ? (y.description_saral || y.note || "") : (y.description_shastra || y.source || "");
+        card.appendChild(nm);
+        card.appendChild(desc);
+        yList.appendChild(card);
+      });
+    }
+
+    window.pickHouse = function(h) {
+      SELECTED_HOUSE = h;
+      if (typeof playClickSound === "function") playClickSound(document.getElementById("chartSvgBox"));
+      renderKundali();
+    };
+
+    async function askServerAgent(questionText) {
+      const card = document.getElementById("guruAnswerCard");
+      clearEl(card);
+      const loading = document.createElement("div");
+      loading.className = "text-sm font-bold engraved-sub";
+      loading.textContent = "Server Agent invoking MCP tools...";
+      card.appendChild(loading);
+      try {
+        const resp = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: questionText,
+            register: REGISTER,
+            city: (document.getElementById("loginCity").value || "Pathankot").split(",")[0].trim(),
+            chart: ACTIVE_CHART
+          })
+        });
+        LAST_AGENT_RESP = await resp.json();
+        renderGuruJi();
+      } catch (_) {
+        loading.textContent = "Could not reach server agent.";
+      }
+    }
+
+    function renderGuruJi() {
+      const card = document.getElementById("guruAnswerCard");
+      clearEl(card);
+      if (!LAST_AGENT_RESP) {
+        const p = document.createElement("p");
+        p.className = "text-sm font-semibold";
+        p.textContent = "Select a topic or ask any question to invoke the server-side Guru Ji MCP Agent.";
+        card.appendChild(p);
+        return;
+      }
+      const hdr = document.createElement("div");
+      hdr.className = "flex items-center justify-between flex-wrap gap-2";
+      const h3 = document.createElement("h3");
+      h3.className = "text-xl font-bold astro-serif chiseled-accent";
+      h3.textContent = "🕉️ Guru Ji Agent Response";
+      const regBadge = document.createElement("span");
+      regBadge.className = "debossed-well px-3 py-1 rounded-full text-xs font-bold uppercase engraved-sub";
+      regBadge.textContent = `${REGISTER} · ${LAST_AGENT_RESP.backend || "mcp"}`;
+      hdr.appendChild(h3);
+      hdr.appendChild(regBadge);
+      card.appendChild(hdr);
+
+      const ans = document.createElement("p");
+      ans.className = "text-base font-medium leading-relaxed whitespace-pre-line";
+      ans.textContent = LAST_AGENT_RESP.answer || "";
+      card.appendChild(ans);
+
+      const tools = (LAST_AGENT_RESP.tools_used || []).map(t => t.tool).join(", ");
+      const cites = (LAST_AGENT_RESP.citations || []).join(" · ");
+      const meta = document.createElement("div");
+      meta.className = "pt-3 border-t border-white/60 text-xs font-bold engraved-sub";
+      meta.textContent = `${tools ? `MCP Tools: ${tools} · ` : ""}${cites ? `Sources: ${cites}` : ""}`;
+      card.appendChild(meta);
+    }
+
+    const VASTU_ITEMS = {
+      work_chair:      { targets:[45, 90, 0],     ideal:45,  name:"North-East (45°), East (90°), or North (0°)", saral:"Face North-East, East, or North while working so your mind stays clear and energized, with a solid wall behind your chair.", shastra:"Ishanya (NE, 45°) is ruled by your Swakshetra Lagnesha Guru (34 SAV bindus, 1st-house Dik-bala), Purva (E, 90°) by Ravi (10th-house Dik-bala), and Uttara (0°) by Budha." },
+      study_desk:      { targets:[45, 90, 248],   ideal:45,  name:"North-East (45°), East (90°), or WSW (248°)", saral:"Place the study desk in WSW (248°), NE (45°), or East (90°), and sit facing East or North-East for deep concentration and memory retention.", shastra:"Sugriva Pada (W3, WSW 247.5°) governs Vidya retention and scholarship, while facing Purva/Ishanya aligns with Ravi and Guru Dik-bala." },
+      bed_head:        { targets:[180, 90],       ideal:180, name:"South (180°) or East (90°)", saral:"Point your bed pillow toward the South (180°) for deep, restful sleep, or toward the East (90°). Avoid pointing your head directly North (0°).", shastra:"Mayamata and Sushruta Samhita prescribe Dakshina-Shayana (180°) for geomagnetic polarity alignment and Purva-Shayana (90°) for wisdom, avoiding Uttara (0°)." },
+      kitchen_stove:   { targets:[135, 90],       ideal:135, name:"South-East (135° · Agneya)", saral:"Place the stove in the South-East (135°) corner of the kitchen, positioned so the cook faces East (90°). Keep a wooden or green stone divider between sink and stove.", shastra:"Agneya (SE, 135°) is the seat of Agni Deva and Sukra in the 81-Pada Paramashayika Mandala; facing Purva (90°) aligns cooking with Aditya." },
+      meditation:      { targets:[45, 90],        ideal:45,  name:"North-East (45° · Ishanya)", saral:"Sit facing North-East (45°) or East (90°) in a quiet, uncluttered corner for meditation or prayer.", shastra:"Ishanya (NE, 45°, Guru/Ishana) is the sacred head of the Vastu Purusha (Apaha/Ishana Padas), carrying highest sattva guna." },
+      locker:          { targets:[0, 45],         ideal:0,   name:"Opening toward North (0° · Kubera)", saral:"Back your safe against a solid South-West or South wall so its door opens toward the North (0°) or North-East (45°).", shastra:"Uttara (North, 0°, Mukhya/Bhallata/Soma Padas) is governed by Budha and Dikpala Kubera (treasury), anchored by Prithvi in SW." },
+      main_door:       { targets:[0, 78, 260, 174], ideal:78, name:"East (E3/E4: 68°–90°), North (N3–N5: 338°–11°), West (W3–W5: 248°–281°), or South (S4: 169°–180°)", saral:"Auspicious main door zones are East (Jayanta/Indra, ~78°), North (Mukhya/Bhallata/Soma, ~0°), West (Sugriva/Pushpadanta, ~260°), and South-Central (Grihakshata, ~174°).", shastra:"Brihat Samhita (53.70–75) and Mayamata (Ch. 9) prescribe outer Padas N3–N5, E3–E4, W3–W5, and S4 for Mukhya Dvara prosperity." },
+      mirror:          { targets:[0, 90],         ideal:0,   name:"North (0°) or East (90°) Wall", saral:"Mount mirrors on the North (0°) or East (90°) wall so you face North or East while looking in. Never position an uncovered mirror directly facing a sleeping person.", shastra:"Jala and Prakasha reflections harmonize on Uttara (Budha) and Purva (Ravi) walls without disturbing Shayana-Shuddhi." },
+      medicine_box:    { targets:[23, 45],        ideal:23,  name:"North-North-East (22.5° · Apaha Zone)", saral:"Keep medicines and first-aid supplies in the North-North-East (22.5°) zone for speedy healing and vitality.", shastra:"NNE (11.25°–33.75°) is presided over by Apaha and Apavatsa in the 45-Deity Mandala, governing cellular healing and immunity." },
+      drinking_water:  { targets:[45, 23, 0],     ideal:45,  name:"North-East (45°), NNE (22.5°), or North (0°)", saral:"Keep your drinking water filter, earthen pitcher, or aquarium in North-East (45°), NNE (23°), or North (0°). Avoid water elements in the South-East.", shastra:"Ishanya (NE) and Uttara (N) form the pure Jala Tattva quadrant of the Vastu Purusha Mandala." },
+      dining_table:    { targets:[270, 90],       ideal:270, name:"West (270° · Varuna) or East (90°)", saral:"Place the dining table in the West (270°) or East (90°), and face East, North, or West during meals.", shastra:"Paschima (West, 270°, Varuna/Pushpadanta Pada) governs nourishment and steady gains; facing Purva (90°) supports Jatharagni (digestion)." },
+      heavy_wardrobe:  { targets:[225, 180, 270], ideal:225, name:"South-West (225° · Nairritya), South (180°), or West (270°)", saral:"Anchor heavy wardrobes and storage against the South-West (225°), South (180°), or West (270°) walls so they open toward North or East.", shastra:"Nairritya (SW, Prithvi Tattva) anchors structural weight, keeping Ishanya (NE) and Brahmasthana (Center, Akasha) unencumbered." },
+      wifi_router:     { targets:[135, 113],      ideal:135, name:"South-East (135° · Agneya) or ESE (112.5°)", saral:"Place your Wi-Fi router, inverter, and electrical panel in the South-East (135°) or East-South-East (112.5°).", shastra:"Electromagnetic and thermal equipment belong in the Agneya (SE, Agni/Sukra) and Bhrisha (ESE) zones." },
+      washing_machine: { targets:[113, 293, 315], ideal:113, name:"East-South-East (112.5°) or West-North-West (292.5°)", saral:"Place the washing machine in East-South-East (112.5°), West-North-West (292.5°), or North-West (315°).", shastra:"ESE (Bhrisha, churning) and WNW (Rudra/Shosha, cleansing & drainage) are the ideal 16-zone sectors for laundry." },
+      shoe_rack:       { targets:[270, 315, 225], ideal:270, name:"West (270°), North-West (315°), or South-West (225°)", saral:"Keep a closed shoe cabinet in the West (270°) or North-West (315°). Never place footwear in the North-East (45°) or directly blocking the main threshold.", shastra:"Protects the sacred Ishanya (NE) head of the Vastu Purusha and keeps the Mukhya Dvara padas unobstructed." },
+      indoor_plants:   { targets:[68, 90, 45, 0], ideal:68,  name:"East-North-East (67.5°), East (90°), or North-East (45°)", saral:"Place Tulsi and lush green indoor plants in East-North-East (68°), East (90°), North-East (45°), or North (0°).", shastra:"Living flora thrives in the Vayu/Jala/Aditya sectors (Apavatsa & Jayanta Padas, 45°–90°), circulating prana." }
+    };
+
+    const COMPASS_DIRS = [
+      { code:"N",   title:"North (Uttara)",          planet:"Mercury · Water · Kubera",    center:0 },
+      { code:"NNE", title:"North-North-East",        planet:"Jupiter · Water · Apaha",     center:22.5 },
+      { code:"NE",  title:"North-East (Ishanya)",    planet:"Jupiter · Water · Ishana",    center:45 },
+      { code:"ENE", title:"East-North-East",         planet:"Jupiter · Air · Apavatsa",    center:67.5 },
+      { code:"E",   title:"East (Purva)",            planet:"Sun · Air/Fire · Indra",      center:90 },
+      { code:"ESE", title:"East-South-East",         planet:"Venus · Fire · Bhrisha",      center:112.5 },
+      { code:"SE",  title:"South-East (Agneya)",     planet:"Venus · Fire · Agni",         center:135 },
+      { code:"SSE", title:"South-South-East",        planet:"Mars · Fire · Savitra",       center:157.5 },
+      { code:"S",   title:"South (Dakshina)",        planet:"Mars · Fire · Grihakshata",   center:180 },
+      { code:"SSW", title:"South-South-West",        planet:"Rahu · Earth · Bhringiraja",  center:202.5 },
+      { code:"SW",  title:"South-West (Nairritya)",  planet:"Rahu · Earth · Nirriti",      center:225 },
+      { code:"WSW", title:"West-South-West",         planet:"Saturn · Earth · Sugriva",    center:247.5 },
+      { code:"W",   title:"West (Paschima)",         planet:"Saturn · Water · Varuna",     center:270 },
+      { code:"WNW", title:"West-North-West",         planet:"Saturn · Air · Rudra",        center:292.5 },
+      { code:"NW",  title:"North-West (Vayavya)",    planet:"Moon · Air · Vayu",           center:315 },
+      { code:"NNW", title:"North-North-West",        planet:"Moon · Water · Mukhya",       center:337.5 }
+    ];
+
+    function angleDiff(a, b) {
+      const d = Math.abs(a - b) % 360;
+      return d > 180 ? 360 - d : d;
+    }
+
+    function renderVastu() {
+      const deg = parseInt(document.getElementById("compassRange").value, 10);
+      const key = document.getElementById("vastuItemPicker").value;
+      const rule = VASTU_ITEMS[key];
+
+      let nearest = COMPASS_DIRS[0], bestD = 999;
+      COMPASS_DIRS.forEach(d => {
+        const dist = angleDiff(deg, d.center);
+        if (dist < bestD) { bestD = dist; nearest = d; }
+      });
+
+      document.getElementById("compassWheel").style.transform = `rotate(${-deg}deg)`;
+      document.getElementById("compassDegLabel").textContent = `${deg}° ${nearest.code}`;
+      document.getElementById("compassPlanetLabel").textContent = nearest.planet;
+
+      let minTarget = 999;
+      rule.targets.forEach(t => {
+        const d = angleDiff(deg, t);
+        if (d < minTarget) minTarget = d;
+      });
+
+      const vTitle = document.getElementById("vastuVerdictTitle");
+      const vText = document.getElementById("vastuVerdictText");
+
+      if (minTarget <= 18) {
+        vTitle.textContent = `✓ Locked In! (${nearest.title} · ${deg}°)`;
+        if (!wasVastuAligned && typeof playVastuLockChime === "function") {
+          playVastuLockChime();
+        }
+        wasVastuAligned = true;
+      } else {
+        vTitle.textContent = `Turn ${minTarget}° toward ${rule.name}`;
+        wasVastuAligned = false;
+      }
+      vText.textContent = REGISTER === "saral" ? rule.saral : rule.shastra;
+    }
+
+    async function renderAcharyas() {
+      const listEl = document.getElementById("acharyaCardsList");
+      if (!ACHARYAS_CACHE) {
+        try {
+          const resp = await fetch("/api/acharyas");
+          const data = await resp.json();
+          ACHARYAS_CACHE = data.acharyas || [];
+        } catch (_) {
+          ACHARYAS_CACHE = [];
+        }
+      }
+      clearEl(listEl);
+      ACHARYAS_CACHE.forEach(a => {
+        const card = document.createElement("div");
+        card.className = "embossed-card p-5 rounded-3xl space-y-4";
+        const info = document.createElement("div");
+        const h3 = document.createElement("h3");
+        h3.className = "text-2xl font-bold chiseled-heading";
+        h3.textContent = a.name;
+        const role = document.createElement("div");
+        role.className = "text-sm font-bold chiseled-accent";
+        role.textContent = `${a.title || "Acharya"} · ${a.experience_yrs || a.experience_years || ""} yrs · ★ ${a.rating || "4.9"}`;
+        const desc = document.createElement("p");
+        desc.className = "text-base mt-1";
+        desc.textContent = a.specialty || (a.specialties || []).join(" · ");
+        info.appendChild(h3);
+        info.appendChild(role);
+        info.appendChild(desc);
+        card.appendChild(info);
+
+        const rates = a.rates || {};
+        const grid = document.createElement("div");
+        grid.className = "grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-sm";
+        [
+          ["💬 Chat", `Live Chat · ₹${rates.chat_per_min || 50}/min`, `₹${rates.chat_per_min || 50}/min`, false],
+          ["📞 Audio", `Audio Call · ₹${rates.audio_per_min || 75}/min`, `₹${rates.audio_per_min || 75}/min`, false],
+          ["🎥 Video", `Video + Shared Chart · ₹${rates.video_per_min || 110}/min`, `₹${rates.video_per_min || 110}/min`, true],
+          ["🏛 Visit", `In-Person · ₹${rates.in_person_60m || 5100}`, `₹${rates.in_person_60m || 5100}`, false],
+        ].forEach(([lbl, ch, sub, act]) => {
+          const b = document.createElement("button");
+          b.className = `shining-btn ${act ? "is-active" : ""} py-2.5 px-3 rounded-2xl font-bold`;
+          b.textContent = `${lbl} (${sub})`;
+          b.addEventListener("click", () => connectCall(a.name, ch));
+          grid.appendChild(b);
+        });
+        card.appendChild(grid);
+        listEl.appendChild(card);
+      });
+    }
+
+    // ==================== SOUND & HAPTIC FEEDBACK ENGINE (Web Audio API + Navigator Vibrate) ====================
+    let SOUND_HAPTICS_ENABLED = true;
+    let audioCtx = null;
+    let wasVastuAligned = false;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function triggerHaptic(pattern, el) {
+      if (!SOUND_HAPTICS_ENABLED) return;
+      if (navigator.vibrate) {
+        try { navigator.vibrate(pattern); } catch (_) {}
+      }
+      if (el && el.animate) {
+        el.animate([
+          { transform: "scale(1)" },
+          { transform: "scale(0.95)" },
+          { transform: "scale(1.02)" },
+          { transform: "scale(1)" }
+        ], { duration: 150, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      }
+    }
+
+    // 1. Subtle Tactile Button Click (Ultra-soft, 22ms low-passed wooden/capacitive micro-tick + 8ms light haptic tap)
+    function playClickSound(el) {
+      if (!SOUND_HAPTICS_ENABLED) return;
+      triggerHaptic(8, el);
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      // Very brief pitch drop for a physical capacitive tap without any tonal ring
+      osc.frequency.setValueAtTime(195, now);
+      osc.frequency.exponentialRampToValueAtTime(72, now + 0.022);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(340, now);
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.024);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.026);
+    }
+
+    // 2. Subtle Tab Switch (Soft muted air-drop tap, slightly deeper than a regular button click + 12ms haptic)
+    function playTabSound(el) {
+      if (!SOUND_HAPTICS_ENABLED) return;
+      triggerHaptic(12, el);
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(135, now + 0.032);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(420, now);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.035);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.038);
+    }
+
+    // 3. Distinct Subtle Login Sound (Gentle, warm Tibetan singing-bowl fifth shimmer with slow fade-in + double-pulse haptic)
+    function playLoginChime(el) {
+      if (!SOUND_HAPTICS_ENABLED) return;
+      triggerHaptic([16, 40, 28], el);
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(920, now);
+      filter.connect(ctx.destination);
+
+      // Warm, low-volume harmonic fifth (288 Hz & 432 Hz) with a slow 80ms attack so it never clicks
+      const partials = [
+        { freq: 288, amp: 0.042, attack: 0.07, dur: 0.95 },
+        { freq: 432, amp: 0.032, attack: 0.11, dur: 1.15 },
+        { freq: 576, amp: 0.016, attack: 0.15, dur: 0.85 }
+      ];
+      partials.forEach((p, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        const t0 = now + idx * 0.08;
+        osc.frequency.setValueAtTime(p.freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(p.amp, t0 + p.attack);
+        gain.gain.exponentialRampToValueAtTime(0.0004, t0 + p.dur);
+        osc.connect(gain);
+        gain.connect(filter);
+        osc.start(t0);
+        osc.stop(t0 + p.dur + 0.03);
+      });
+    }
+
+    // 4. Subtle Vastu Alignment Lock-In Whisper Chime
+    function playVastuLockChime() {
+      if (!SOUND_HAPTICS_ENABLED) return;
+      triggerHaptic([14, 30, 18]);
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [384, 512].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        const t0 = now + i * 0.075;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.035, t0 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.32);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.34);
+      });
+    }
+
+    // Global delegated listener: strictly separates Login submission from regular button clicks
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("button, select");
+      if (!btn) return;
+      if (btn.id === "btnToggleSound") return;
+      if (btn.closest("#loginBirthForm") && btn.type === "submit") {
+        playLoginChime(btn);
+      } else if (btn.classList.contains("nav-btn")) {
+        playTabSound(btn);
+      } else {
+        playClickSound(btn);
+      }
+    });
+
+    document.getElementById("btnToggleSound").addEventListener("click", (e) => {
+      SOUND_HAPTICS_ENABLED = !SOUND_HAPTICS_ENABLED;
+      const btn = e.currentTarget;
+      btn.textContent = SOUND_HAPTICS_ENABLED ? "🔊 Sound & Haptics: ON" : "🔇 Sound & Haptics: OFF";
+      btn.classList.toggle("is-active", SOUND_HAPTICS_ENABLED);
+      if (SOUND_HAPTICS_ENABLED) playTabSound(btn);
+    });
+
+    // Transient Cosmic Processing Loader Helper — Appears ONLY while processing data, then auto-hides!
+    let processingTimer = null;
+    function runWithCosmicProcessing(headline, subline, durationMs, onDone) {
+      const overlay = document.getElementById("processingOverlay");
+      document.getElementById("loaderHeadline").textContent = headline || "Unlocking your cosmic insights...";
+      document.getElementById("loaderSubline").textContent = subline || "Computing Swiss Ephemeris & 16 Shodasavargas...";
+      overlay.classList.remove("hidden");
+      if (processingTimer) clearTimeout(processingTimer);
+      processingTimer = setTimeout(() => {
+        overlay.classList.add("hidden");
+        if (typeof onDone === "function") onDone();
+      }, durationMs || 950);
+    }
+
+    window.connectCall = function(name, info) {
+      runWithCosmicProcessing(
+        "Connecting you with expert Gurujis...",
+        `Synchronizing Kundali Blackboard with ${name}...`,
+        1100,
+        () => {
+          document.getElementById("activeCallBox").classList.remove("hidden");
+          document.getElementById("callAcharyaName").textContent = name;
+          document.getElementById("callChannelInfo").textContent = info;
+        }
+      );
+    };
+
+    document.addEventListener("mousemove", (e) => {
+      const gx = Math.round((e.clientX / window.innerWidth) * 100) + "%";
+      const gy = Math.round((e.clientY / window.innerHeight) * 100) + "%";
+      document.documentElement.style.setProperty("--glare-x", gx);
+      document.documentElement.style.setProperty("--glare-y", gy);
+    });
+
+    function renderAll() {
+      renderToday();
+      renderKundali();
+      renderGuruJi();
+      renderVastu();
+      renderAcharyas();
+    }
+
+    let ACTIVE_CHART = null;
+    let MUHURAT_ABORT = null;
+    let PALM_STREAM = null;
+    let PALM_SESSION_ID = 0;
+
+    function stopPalmCamera() {
+      PALM_SESSION_ID += 1;
+      if (PALM_STREAM) {
+        PALM_STREAM.getTracks().forEach(t => t.stop());
+        PALM_STREAM = null;
+      }
+      const vid = document.getElementById("palmVideo");
+      if (vid) {
+        vid.srcObject = null;
+        vid.classList.add("hidden");
+      }
+      const btnCap = document.getElementById("btnCapturePalm");
+      const btnStop = document.getElementById("btnStopPalmCam");
+      if (btnCap) btnCap.classList.add("hidden");
+      if (btnStop) btnStop.classList.add("hidden");
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) stopPalmCamera();
+    });
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const tab = btn.getAttribute("data-tab");
+        if (tab !== "palm") stopPalmCamera();
+        applyThemePalette(TAB_THEMES[tab]);
+        ["today","muhurat","palm","kundali","guruji","vastu","acharyas"].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+        });
+        document.querySelectorAll(".nav-btn").forEach(b => {
+          b.classList.toggle("is-active", b === btn);
+        });
+        if (tab === "muhurat") fetchMuhurat();
+      });
+    });
+
+    document.querySelectorAll(".font-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const f = btn.getAttribute("data-font");
+        document.body.classList.remove("mode-signature", "mode-all-serif", "mode-all-sans");
+        document.body.classList.add(f);
+        document.querySelectorAll(".font-btn").forEach(b => {
+          b.classList.toggle("is-active", b === btn);
+        });
+      });
+    });
+
+    // Login / Birth Profile Modal Handlers (Opens first by default when app launches!)
+    document.getElementById("btnOpenLogin").addEventListener("click", () => {
+      document.getElementById("loginModalOverlay").classList.remove("hidden");
+    });
+    document.getElementById("loginBirthForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const userName = document.getElementById("loginName").value || "Seeker";
+      const userCityRaw = document.getElementById("loginCity").value || "Pathankot";
+      const userCity = userCityRaw.split(",")[0].trim() || "Pathankot";
+      const userDate = document.getElementById("loginDate").value || "1984-10-17";
+      const userTime = document.getElementById("loginTime").value || "16:45";
+      document.getElementById("loginModalOverlay").classList.add("hidden");
+      try {
+        const resp = await fetch("/api/chart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: userName, city: userCity, date: userDate, time: userTime, tz: 5.5 })
+        });
+        if (resp.ok) ACTIVE_CHART = await resp.json();
+      } catch (_) {}
+      runWithCosmicProcessing(
+        "Unlocking your cosmic insights...",
+        `Casting Sidereal Chart for ${userName} (${userCity})...`,
+        850,
+        () => {
+          renderAll();
+        }
+      );
+    });
+
+    // ---- Muhurat Module Logic ----
+    (function initMuhuratDate() {
+      const el = document.getElementById("muhuratDate");
+      if (el && !el.value) {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        el.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      }
+    })();
+
+    function clearEl(el) {
+      while (el.firstChild) el.removeChild(el.firstChild);
+    }
+
+    function makeWellItem(titleText, subText, badgeText) {
+      const box = document.createElement("div");
+      box.className = "debossed-well p-3 rounded-2xl space-y-1";
+      const top = document.createElement("div");
+      top.className = "flex items-center justify-between gap-2";
+      const strong = document.createElement("span");
+      strong.className = "font-extrabold text-xs sm:text-sm";
+      strong.textContent = titleText;
+      const badge = document.createElement("span");
+      badge.className = "px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/60";
+      badge.textContent = badgeText;
+      top.appendChild(strong);
+      top.appendChild(badge);
+      const sub = document.createElement("div");
+      sub.className = "text-xs engraved-sub";
+      sub.textContent = subText;
+      box.appendChild(top);
+      box.appendChild(sub);
+      return box;
+    }
+
+    async function fetchMuhurat() {
+      if (MUHURAT_ABORT) MUHURAT_ABORT.abort();
+      MUHURAT_ABORT = new AbortController();
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      const dateVal = document.getElementById("muhuratDate").value || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const timeVal = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const cityVal = document.getElementById("muhuratCity").value || "Delhi";
+      const actVal = document.getElementById("muhuratActivity").value || "general";
+      const moonPl = ACTIVE_CHART && ACTIVE_CHART.planets ? (Array.isArray(ACTIVE_CHART.planets) ? ACTIVE_CHART.planets.find(p => (p.body || p.name) === "Moon") : ACTIVE_CHART.planets.Moon) : null;
+      const natalMoonLon = moonPl && typeof moonPl.lon === "number" ? moonPl.lon : null;
+
+      try {
+        const resp = await fetch("/api/muhurta", {
+          method: "POST",
+          signal: MUHURAT_ABORT.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            date: dateVal,
+            time: timeVal,
+            tz: -now.getTimezoneOffset() / 60.0,
+            city: cityVal,
+            activity: actVal,
+            natal_moon_lon: natalMoonLon
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.status !== "ok") {
+          document.getElementById("muhuratRightNowText").textContent = data.reason || data.error || "Muhurat unavailable for this location.";
+          return;
+        }
+        document.getElementById("muhuratPersonalBadge").textContent = data.personalized ? "Personalized (Tarabala + Chandra)" : "General Panchang";
+        const rn = data.right_now;
+        document.getElementById("muhuratRightNowText").textContent =
+          `${rn.start}–${rn.end} (${rn.verdict.toUpperCase()}) · ${rn.hora_lord} Hora · ${rn.panchanga.tithi}, ${rn.panchanga.nakshatra} · Sunrise ${data.solar_events.sunrise} / Sunset ${data.solar_events.sunset}`;
+
+        const recList = document.getElementById("muhuratRecommendedList");
+        clearEl(recList);
+        if (!data.recommended_windows.length) {
+          recList.appendChild(makeWellItem("No remaining strong windows today", "Try tomorrow's date or check Abhijit Muhurta.", "Info"));
+        } else {
+          data.recommended_windows.forEach(w => {
+            const detail = [...w.reasons, ...w.cautions].join(" · ") || `${w.panchanga.tithi} · ${w.panchanga.nakshatra}`;
+            recList.appendChild(makeWellItem(`${w.start} – ${w.end} (${w.hora_lord} Hora)`, detail, w.verdict.toUpperCase()));
+          });
+        }
+
+        const avoidList = document.getElementById("muhuratAvoidList");
+        clearEl(avoidList);
+        const dk = data.dosha_kala_daytime;
+        avoidList.appendChild(makeWellItem("Rahu Kaal", `${dk.rahu_kaal.start} – ${dk.rahu_kaal.end}`, "Avoid"));
+        avoidList.appendChild(makeWellItem("Yamaganda", `${dk.yamaganda.start} – ${dk.yamaganda.end}`, "Avoid"));
+        avoidList.appendChild(makeWellItem("Gulika Kaal", `${dk.gulika_kaal.start} – ${dk.gulika_kaal.end}`, "Caution"));
+        avoidList.appendChild(makeWellItem("Abhijit Muhurta", `${data.abhijit_muhurta.start} – ${data.abhijit_muhurta.end}`, data.abhijit_muhurta.wednesday_caveat ? "Wed Caveat" : "Rescue"));
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          document.getElementById("muhuratRightNowText").textContent = "Could not load Muhurat windows. Ensure server is running.";
+        }
+      }
+    }
+
+    document.getElementById("btnCheckMuhurat").addEventListener("click", fetchMuhurat);
+
+    // ---- Palm Reading (Hastarekha) Module Logic ----
+    document.getElementById("btnStartPalmCam").addEventListener("click", async () => {
+      const sid = ++PALM_SESSION_ID;
+      const statusEl = document.getElementById("palmCamStatus");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = "Camera unavailable (use HTTPS or Upload Photo below).";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (sid !== PALM_SESSION_ID) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
+        PALM_STREAM = stream;
+        const vid = document.getElementById("palmVideo");
+        vid.srcObject = stream;
+        vid.classList.remove("hidden");
+        document.getElementById("palmCanvas").classList.add("hidden");
+        document.getElementById("btnCapturePalm").classList.remove("hidden");
+        document.getElementById("btnStopPalmCam").classList.remove("hidden");
+        statusEl.textContent = "Hold palm steady inside guide, then tap Capture Snapshot.";
+      } catch (_) {
+        statusEl.textContent = "Camera permission denied or unavailable. Use Upload Photo or confirm observations below.";
+      }
+    });
+
+    document.getElementById("btnStopPalmCam").addEventListener("click", stopPalmCamera);
+
+    document.getElementById("btnCapturePalm").addEventListener("click", () => {
+      const vid = document.getElementById("palmVideo");
+      const canvas = document.getElementById("palmCanvas");
+      if (!vid.videoWidth) return;
+      canvas.width = vid.videoWidth;
+      canvas.height = vid.videoHeight;
+      canvas.getContext("2d").drawImage(vid, 0, 0);
+      canvas.classList.remove("hidden");
+      stopPalmCamera();
+      document.getElementById("palmCamStatus").textContent = "Snapshot captured on-device (never uploaded). Confirm visible features below.";
+    });
+
+    document.getElementById("palmFileInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const canvas = document.getElementById("palmCanvas");
+        canvas.width = img.width;
+        canvas.height = img.height;
+        canvas.getContext("2d").drawImage(img, 0, 0);
+        canvas.classList.remove("hidden");
+        URL.revokeObjectURL(url);
+        document.getElementById("palmCamStatus").textContent = "Photo loaded on-device (never uploaded). Confirm visible features below.";
+      };
+      img.src = url;
+    });
+
+    document.getElementById("btnAnalyzePalm").addEventListener("click", async () => {
+      const findings = [];
+      const addFinding = (id, feat, tag) => {
+        if (tag) findings.push({ id, feature: feat, state: "visible", confidence: "high", evidence: `User-confirmed ${feat}: ${tag}`, tag });
+      };
+      addFinding("1a", "head", document.getElementById("palmHeadRule").value);
+      addFinding("1b", "heart", document.getElementById("palmHeartRule").value);
+      const fateVal = document.getElementById("palmFateRule").value;
+      if (fateVal === "clear_ring") addFinding("1c", "sun", fateVal);
+      else addFinding("1c", "fate", fateVal);
+      const signVal = document.getElementById("palmSignRule").value;
+      if (signVal === "inner_arc") addFinding("1d", "mars", signVal);
+      else addFinding("1d", "sign", signVal);
+
+      const mounts = Array.from(document.querySelectorAll(".palm-mount:checked")).map(c => c.value);
+      const combined = document.getElementById("palmCombinedToggle").checked;
+
+      const resp = await fetch("/api/palm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: document.getElementById("palmMode").value,
+          register: REGISTER,
+          question: document.getElementById("palmQuestion").value,
+          combined,
+          mounts,
+          chart: combined ? ACTIVE_CHART : null,
+          palms: [{
+            image_id: "1",
+            side: document.getElementById("palmSide").value,
+            quality: document.getElementById("palmQuality").value,
+            findings
+          }]
+        })
+      });
+      const data = await resp.json();
+      const card = document.getElementById("palmResultCard");
+      card.classList.remove("hidden");
+      document.getElementById("palmNoticeText").textContent = data.notice || data.error || "";
+
+      const list = document.getElementById("palmReadingsList");
+      clearEl(list);
+      const readings = (data.palms && data.palms[0] && data.palms[0].readings) || [];
+      if (!readings.length) {
+        list.appendChild(makeWellItem("Descriptive Observation Mode", data.summary || "Confirm at least one clear crease above to match classical rules.", "Observe"));
+      } else {
+        readings.forEach(r => {
+          list.appendChild(makeWellItem(`Rule ${r.rule}`, r.text, `Findings: ${r.finding_ids.join(", ")}`));
+        });
+      }
+
+      const combEl = document.getElementById("palmCombinedBlock");
+      clearEl(combEl);
+      if (data.combined_jyotisha) {
+        combEl.classList.remove("hidden");
+        const hdr = document.createElement("div");
+        hdr.className = "text-xs font-extrabold";
+        hdr.textContent = `Combined Jyotisha Lens · Lagna: ${data.combined_jyotisha.lagna || "—"} · Dasa: ${data.combined_jyotisha.active_dasa}`;
+        combEl.appendChild(hdr);
+        data.combined_jyotisha.parallel_correlations.forEach(c => {
+          combEl.appendChild(makeWellItem(`${c.mount} Mount ↔ ${c.graha}`, c.note, `House ${c.natal_house}`));
+        });
+        const hNote = document.createElement("div");
+        hNote.className = "text-[11px] engraved-sub";
+        hNote.textContent = data.combined_jyotisha.honesty_note;
+        combEl.appendChild(hNote);
+      } else {
+        combEl.classList.add("hidden");
+      }
+    });
+
+    document.getElementById("btnSaral").addEventListener("click", () => {
+      REGISTER = "saral";
+      document.getElementById("btnSaral").classList.add("is-active");
+      document.getElementById("btnShastra").classList.remove("is-active");
+      renderAll();
+    });
+    document.getElementById("btnShastra").addEventListener("click", () => {
+      REGISTER = "shastra";
+      document.getElementById("btnShastra").classList.add("is-active");
+      document.getElementById("btnSaral").classList.remove("is-active");
+      renderAll();
+    });
+
+    document.getElementById("btnNorth").addEventListener("click", () => {
+      CHART_STYLE = "north";
+      document.getElementById("btnNorth").classList.add("is-active");
+      document.getElementById("btnSouth").classList.remove("is-active");
+      renderKundali();
+    });
+    document.getElementById("btnSouth").addEventListener("click", () => {
+      CHART_STYLE = "south";
+      document.getElementById("btnSouth").classList.add("is-active");
+      document.getElementById("btnNorth").classList.remove("is-active");
+      renderKundali();
+    });
+    document.getElementById("vargaPicker").addEventListener("change", (e) => {
+      VARGA = e.target.value;
+      runWithCosmicProcessing(
+        "Computing Divisional Varga Chart...",
+        `Recalculating ${VARGA} longitudes & Vimsopaka Bala...`,
+        850,
+        () => renderKundali()
+      );
+    });
+
+    document.querySelectorAll(".q-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        ACTIVE_TOPIC = btn.getAttribute("data-q");
+        document.querySelectorAll(".q-pill").forEach(b => {
+          b.classList.toggle("is-active", b === btn);
+        });
+        askServerAgent(btn.textContent.trim());
+      });
+    });
+
+    document.getElementById("customAskForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = document.getElementById("customAskInput").value.trim();
+      if (!v) return;
+      document.getElementById("customAskInput").value = "";
+      askServerAgent(v);
+    });
+
+    document.getElementById("compassRange").addEventListener("input", renderVastu);
+    document.getElementById("vastuItemPicker").addEventListener("change", renderVastu);
+    document.getElementById("btnSnapIdeal").addEventListener("click", () => {
+      const k = document.getElementById("vastuItemPicker").value;
+      document.getElementById("compassRange").value = VASTU_ITEMS[k].ideal;
+      renderVastu();
+    });
+    document.getElementById("btnLeaveCall").addEventListener("click", () => {
+      document.getElementById("activeCallBox").classList.add("hidden");
+    });
+
+    applyThemePalette(TAB_THEMES.today);
+    (async function bootApp() {
+      try {
+        const resp = await fetch("/api/chart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: document.getElementById("loginName").value || "Seeker",
+            city: (document.getElementById("loginCity").value || "Pathankot").split(",")[0].trim(),
+            date: document.getElementById("loginDate").value || "1984-10-17",
+            time: document.getElementById("loginTime").value || "16:45",
+            tz: 5.5
+          })
+        });
+        if (resp.ok) ACTIVE_CHART = await resp.json();
+      } catch (_) {}
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

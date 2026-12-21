@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""
+mcp_server.py - Gajkesari Model Context Protocol (MCP) Server
+
+Exposes deterministic Jyotisha, Muhurat, Hastarekha, Vastu, and Shastra Reference tools
+using the Model Context Protocol (JSON-RPC 2.0) over both:
+  1. stdio transport (`python mcp_server.py`) for external MCP clients
+  2. in-process / HTTP (`POST /mcp` in `app.py`) for the server-side Agentic AI
+"""
+
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+import tempfile
+import urllib.parse
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ROOT_DIR, "scripts"))
+import cast_chart as cc  # noqa: E402
+
+MCP_PROTOCOL_VERSION = "2024-11-05"
+
+MCP_TOOLS = [
+    {
+        "name": "cast_chart",
+        "description": "Cast a deterministic sidereal (Nirayana) Jyotisha natal & Prashna chart with Shodasavarga, Ashtakavarga, Vimshottari/Yogini/Chara Dasa, Yogas, and Vastu compass.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "date": {"type": "string", "description": "Birth date YYYY-MM-DD"},
+                "time": {"type": "string", "description": "Birth time HH:MM (24h)"},
+                "city": {"type": "string", "description": "City name from gazetteer"},
+                "tz": {"type": "number", "description": "UTC offset in hours, e.g. 5.5"},
+                "lat": {"type": "number"},
+                "lon": {"type": "number"},
+                "name": {"type": "string"},
+                "ayanamsa": {"type": "string", "enum": ["lahiri", "raman", "kp"]},
+            },
+            "required": ["date", "time"],
+        },
+    },
+    {
+        "name": "compute_muhurta",
+        "description": "Compute Panchang-based auspicious and inauspicious daily time windows (Rahu Kaal, Yamaganda, Gulika Kaal, Abhijit Muhurta, 24 Planetary Horas, and Tarabala/Chandra Shuddhi) for a specific activity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "date": {"type": "string", "description": "Target date YYYY-MM-DD"},
+                "time": {"type": "string", "description": "Query time HH:MM"},
+                "city": {"type": "string", "description": "City name"},
+                "tz": {"type": "number"},
+                "lat": {"type": "number"},
+                "lon": {"type": "number"},
+                "activity": {
+                    "type": "string",
+                    "enum": ["general", "buy_vehicle", "buy_goods", "meeting", "travel", "financial", "study", "property", "medical"],
+                },
+                "natal_moon_lon": {"type": "number", "description": "Optional natal Moon sidereal longitude (0-360) for personal Tarabala and Chandra Shuddhi"},
+            },
+            "required": ["date"],
+        },
+    },
+    {
+        "name": "evaluate_palm",
+        "description": "Evaluate structured Hastarekha and Western Palmistry observations under references/hastarekha-samudrika.md (W1-W9, I1-I4) with optional Combined Jyotisha correlation. Never accepts raw images.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {"type": "string", "enum": ["observe", "western", "indian", "compare"]},
+                "register": {"type": "string", "enum": ["saral", "shastra"]},
+                "side": {"type": "string", "enum": ["left", "right", "unknown"]},
+                "quality": {"type": "string", "enum": ["ok", "partial", "retake"]},
+                "findings": {"type": "array", "items": {"type": "object"}},
+                "mounts": {"type": "array", "items": {"type": "string"}},
+                "combined": {"type": "boolean"},
+                "chart": {"type": "object"},
+                "question": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "search_references",
+        "description": "Search the 18 digested classical Jyotisha, Vastu, and Samudrika Shastra reference manuals in references/ for citations and rules.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Keyword or Sanskrit term to search"},
+                "max_results": {"type": "integer", "description": "Maximum matching snippets (default 5)"},
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "get_acharyas",
+        "description": "Return the verified human Acharya roster, specialties, ratings, and consultation tiers.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "compute_gochara",
+        "description": "Compute live planetary transits (Gochara) and Vedha against a natal chart's Moon sign.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "natal_chart": {"type": "object", "description": "Natal chart JSON from cast_chart"},
+                "transit_date": {"type": "string", "description": "Optional YYYY-MM-DD"},
+                "transit_time": {"type": "string", "description": "Optional HH:MM"},
+            },
+            "required": ["natal_chart"],
+        },
+    },
+    {
+        "name": "generate_pdf",
+        "description": "Generate an A4 North or South Indian Kundali PDF and return the download URL.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "date": {"type": "string"},
+                "time": {"type": "string"},
+                "city": {"type": "string"},
+                "tz": {"type": "number"},
+                "name": {"type": "string"},
+                "style": {"type": "string", "enum": ["north", "south"]},
+            },
+            "required": ["date", "time", "city"],
+        },
+    },
+]
+
+
+def _tool_cast_chart(args):
+    import app as app_mod
+    city_s = str(args.get("city") or "Pathankot")
+    lat_val = args.get("lat")
+    lon_val = args.get("lon")
+    if city_s.strip().lower() in cc.CITIES:
+        lat_val, lon_val = None, None
+    elif lat_val is None or lon_val is None:
+        city_s = "Delhi"
+    ns = argparse.Namespace(
+        date=str(args.get("date") or "1984-10-17"),
+        time=str(args.get("time") or "16:45"),
+        tz=float(args.get("tz", 5.5)),
+        lat=float(lat_val) if lat_val is not None else None,
+        lon=float(lon_val) if lon_val is not None else None,
+        city=city_s,
+        name=str(args.get("name") or "Seeker"),
+        ayanamsa=str(args.get("ayanamsa") or "lahiri"),
+        node="mean",
+        query_date=None,
+        prashna=True,
+        pdf=None,
+        style="north",
+    )
+    chart_data = cc.compute(ns)
+    chart_data["gochara"] = app_mod.compute_live_gochara(chart_data)
+    return chart_data
+
+
+def _tool_compute_muhurta(args):
+    now_local = dt.datetime.now()
+    return cc.compute_muhurta(
+        date_str=str(args.get("date") or now_local.strftime("%Y-%m-%d")),
+        time_str=str(args.get("time") or now_local.strftime("%H:%M")),
+        tz_hours=float(args.get("tz", 5.5)),
+        lat=float(args["lat"]) if args.get("lat") is not None else None,
+        lon=float(args["lon"]) if args.get("lon") is not None else None,
+        city=str(args.get("city") or "Delhi"),
+        activity=str(args.get("activity") or "general"),
+        ayanamsa=str(args.get("ayanamsa") or "lahiri"),
+        natal_moon_lon=float(args["natal_moon_lon"]) if args.get("natal_moon_lon") is not None else None,
+    )
+
+
+def _tool_evaluate_palm(args):
+    import app as app_mod
+    payload = dict(args)
+    if "palms" not in payload:
+        payload["palms"] = [{
+            "image_id": "1",
+            "side": args.get("side", "unknown"),
+            "quality": args.get("quality", "ok"),
+            "findings": args.get("findings") or [],
+        }]
+    return app_mod.evaluate_palm_reading(payload)
+
+
+def _tool_search_references(args):
+    query = str(args.get("query") or "").strip().lower()
+    max_res = min(int(args.get("max_results", 5)), 12)
+    ref_dir = os.path.join(ROOT_DIR, "references")
+    hits = []
+    if not query:
+        return {"query": query, "matches": []}
+    terms = [t for t in query.split() if len(t) >= 2]
+    for fname in sorted(os.listdir(ref_dir)):
+        if not fname.endswith(".md"):
+            continue
+        fpath = os.path.join(ref_dir, fname)
+        with open(fpath, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+        for idx, line in enumerate(lines):
+            low = line.lower()
+            if all(t in low for t in terms) or query in low:
+                start = max(0, idx - 1)
+                end = min(len(lines), idx + 3)
+                snippet = "".join(lines[start:end]).strip()
+                hits.append({"file": f"references/{fname}", "line": idx + 1, "snippet": snippet[:450]})
+                if len(hits) >= max_res:
+                    return {"query": query, "matches": hits}
+    return {"query": query, "matches": hits}
+
+
+def _tool_get_acharyas(_args):
+    import app as app_mod
+    return {"acharyas": app_mod.ACHARYAS_ROSTER}
+
+
+def _tool_compute_gochara(args):
+    import app as app_mod
+    natal = args.get("natal_chart") or {}
+    return app_mod.compute_live_gochara(
+        natal,
+        transit_date=args.get("transit_date"),
+        transit_time=args.get("transit_time") or "12:00",
+    )
+
+
+def _tool_generate_pdf(args):
+    if not args.get("date") or not args.get("time") or not args.get("city"):
+        raise ValueError("generate_pdf requires 'date', 'time', and 'city'.")
+    params = {
+        "date": str(args["date"]),
+        "time": str(args["time"]),
+        "city": str(args["city"]),
+        "tz": float(args.get("tz", 5.5)),
+        "name": str(args.get("name") or "Seeker"),
+        "style": str(args.get("style") or "north"),
+    }
+    url = "/api/pdf?" + urllib.parse.urlencode(params)
+    return {"status": "ready", "download_url": url, "style": params["style"]}
+
+
+TOOL_DISPATCH = {
+    "cast_chart": _tool_cast_chart,
+    "compute_muhurta": _tool_compute_muhurta,
+    "evaluate_palm": _tool_evaluate_palm,
+    "compute_gochara": _tool_compute_gochara,
+    "search_references": _tool_search_references,
+    "get_acharyas": _tool_get_acharyas,
+    "generate_pdf": _tool_generate_pdf,
+}
+
+
+def call_tool(name, arguments=None):
+    """Execute an MCP tool by name and return its structured JSON result."""
+    if name not in TOOL_DISPATCH:
+        raise ValueError(f"Unknown MCP tool: {name}")
+    return TOOL_DISPATCH[name](arguments or {})
+
+
+def list_resources():
+    ref_dir = os.path.join(ROOT_DIR, "references")
+    return [
+        {
+            "uri": f"gajkesari://references/{fname}",
+            "name": fname,
+            "mimeType": "text/markdown",
+        }
+        for fname in sorted(os.listdir(ref_dir))
+        if fname.endswith(".md")
+    ]
+
+
+def read_resource(uri):
+    prefix = "gajkesari://references/"
+    if not uri.startswith(prefix):
+        raise ValueError(f"Unsupported resource URI: {uri}")
+    fname = os.path.basename(uri[len(prefix):])
+    fpath = os.path.join(ROOT_DIR, "references", fname)
+    if not os.path.isfile(fpath):
+        raise ValueError(f"Resource not found: {uri}")
+    with open(fpath, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def handle_jsonrpc(req):
+    """Handle a single MCP JSON-RPC 2.0 request dict and return response dict (or None for notifications)."""
+    method = req.get("method", "")
+    req_id = req.get("id")
+    params = req.get("params") or {}
+
+    if method == "notifications/initialized":
+        return None
+
+    try:
+        if method == "initialize":
+            result = {
+                "protocolVersion": MCP_PROTOCOL_VERSION,
+                "capabilities": {"tools": {}, "resources": {}},
+                "serverInfo": {"name": "gajkesari-mcp", "version": "1.0.0"},
+            }
+        elif method == "tools/list":
+            result = {"tools": MCP_TOOLS}
+        elif method == "tools/call":
+            t_name = params.get("name")
+            t_args = params.get("arguments") or {}
+            out = call_tool(t_name, t_args)
+            result = {
+                "content": [{"type": "text", "text": json.dumps(out)}],
+                "structuredContent": out,
+                "isError": False,
+            }
+        elif method == "resources/list":
+            result = {"resources": list_resources()}
+        elif method == "resources/read":
+            uri = params.get("uri", "")
+            text = read_resource(uri)
+            result = {"contents": [{"uri": uri, "mimeType": "text/markdown", "text": text}]}
+        else:
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
+
+        return {"jsonrpc": "2.0", "id": req_id, "result": result}
+    except Exception as exc:
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": str(exc)}}
+
+
+def main():
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except json.JSONDecodeError:
+            resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+            sys.stdout.write(json.dumps(resp) + "\n")
+            sys.stdout.flush()
+            continue
+        resp = handle_jsonrpc(req)
+        if resp is not None:
+            sys.stdout.write(json.dumps(resp) + "\n")
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()
