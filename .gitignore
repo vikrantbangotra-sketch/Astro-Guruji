@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.env
+.env.*
+.DS_Store
+Thumbs.db
+Astrology/*.pdf
+Astrology/From a list of good books/
+Palmistry_Sources.zip
+
