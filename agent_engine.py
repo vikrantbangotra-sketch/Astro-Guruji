@@ -16,6 +16,8 @@ import urllib.request
 
 import mcp_server
 
+SOUL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SOUL.md")
+
 SYSTEM_PROMPT_TEMPLATE = """You are Guru Ji, the ethical Vedic Jyotisha, Vastu, Muhurat, and Hastarekha guide of Gajkesari.
 Register: {register} ({register_desc}).
 Rules:
@@ -24,6 +26,16 @@ Rules:
 3. For Muhurat queries, call `compute_muhurta` (passing `natal_moon_lon` if the user's chart is loaded).
 4. For Shastra citations, call `search_references`.
 5. Keep responses concise, warm, and grounded strictly in tool outputs."""
+
+
+def _build_system_prompt(register):
+    """Load SOUL.md from repo root when present and append the active register instruction."""
+    reg_desc = "warm everyday language, zero jargon" if register == "saral" else "classical Sanskrit terminology with Shastra citations"
+    if os.path.isfile(SOUL_PATH):
+        with open(SOUL_PATH, "r", encoding="utf-8") as f:
+            soul_text = f.read().strip()
+        return f"{soul_text}\n\nActive Register: {register} ({reg_desc})."
+    return SYSTEM_PROMPT_TEMPLATE.format(register=register, register_desc=reg_desc)
 
 BLOCKED_TOPICS_RE = re.compile(
     r"\b(die|death|lifespan|longevity|maraka|ayurdaya|when will i die|how long will i live|life expectancy|pass away|age at death|suicide|kill)\b",
@@ -63,8 +75,7 @@ def _call_openai_chat(messages, tools):
 def _call_gemini_chat(question, context_str, register, tools):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = os.environ.get("GAJKESARI_GEMINI_MODEL", "gemini-2.5-flash")
-    reg_desc = "warm everyday language, zero jargon" if register == "saral" else "classical Sanskrit terminology with Shastra citations"
-    sys_txt = SYSTEM_PROMPT_TEMPLATE.format(register=register, register_desc=reg_desc)
+    sys_txt = _build_system_prompt(register)
     fn_decls = [{"name": t["name"], "description": t["description"], "parameters": t["inputSchema"]} for t in tools]
     contents = [{"role": "user", "parts": [{"text": f"Context:\n{context_str}\n\nQuestion: {question}"}]}]
     tools_used = []
@@ -176,7 +187,7 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
     natal_moon_lon = moon_pl.get("lon") if moon_pl else None
 
     # 1. Muhurat Intent Detection (word-boundary regex so 'car' never matches 'career')
-    if re.search(r"\b(muhurat|muhrat|rahu kaal|abhijit|panchang|good time|time window|buy a car|buy car|vehicle)\b", q_low):
+    if re.search(r"\b(muhurat|muhrat|rahu kaal|abhijit|panchang|good time|best time|auspicious time|time window|buy a car|buy car|vehicle)\b", q_low):
         act = "general"
         if re.search(r"\b(car|vehicle|bike|machinery)\b", q_low):
             act = "buy_vehicle"
@@ -349,9 +360,8 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
 
     if openai_key:
         try:
-            reg_desc = "warm everyday language, zero jargon" if register == "saral" else "classical Sanskrit terminology with Shastra citations"
             messages = [
-                {"role": "system", "content": SYSTEM_PROMPT_TEMPLATE.format(register=register, register_desc=reg_desc)},
+                {"role": "system", "content": _build_system_prompt(register)},
                 {"role": "user", "content": f"Context: {ctx_summary}\n\nQuestion: {question}"},
             ]
             tools_used = []
