@@ -5,6 +5,9 @@ __pycache__/
 !.env.example
 data/
 WhatsApp Image*.jpeg
+mobile/node_modules/
+mobile/android/
+mobile/*.apk
 .DS_Store
 Thumbs.db
 Astrology/*.pdf

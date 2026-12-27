@@ -1,0 +1,18 @@
+{
+  "appId": "com.thegajakesari.app",
+  "appName": "Gajkesari",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://thegajakesari.com/app",
+    "cleartext": false,
+    "allowNavigation": [
+      "thegajakesari.com",
+      "*.thegajakesari.com"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#0B0E14",
+    "allowMixedContent": false
+  }
+}

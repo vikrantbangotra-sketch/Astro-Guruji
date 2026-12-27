@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gajkesari</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #0B0E14;
+      color: #F3EFE6;
+      font-family: system-ui, -apple-system, sans-serif;
+      text-align: center;
+    }
+    .card {
+      max-width: 340px;
+      width: 100%;
+      padding: 28px 22px;
+      border-radius: 20px;
+      background: #131926;
+      border: 1px solid rgba(229, 197, 123, 0.28);
+    }
+    .emblem {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 16px;
+      border-radius: 16px;
+      background: #0D1016;
+      border: 1px solid rgba(229, 197, 123, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; font-weight: 600; }
+    p { margin: 0 0 20px; font-size: 14px; line-height: 1.5; color: #94A0B4; }
+    button {
+      width: 100%;
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 12px;
+      background: #E5C57B;
+      color: #14110A;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="emblem">
+      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#E5C57B" stroke-width="1.35" stroke-linecap="round">
+        <circle cx="12" cy="12" r="4.2"/>
+        <circle cx="12" cy="12" r="1" fill="#E5C57B" stroke="none"/>
+        <path d="M12 2.4v2.3M12 19.3v2.3M2.4 12h2.3M19.3 12h2.3M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>
+      </svg>
+    </div>
+    <h1>Gajkesari</h1>
+    <p>Please check your internet connection to open thegajakesari.com.</p>
+    <button type="button" onclick="window.location.href='https://thegajakesari.com/app'">Retry Connection</button>
+  </div>
+</body>
+</html>

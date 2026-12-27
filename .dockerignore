@@ -12,6 +12,8 @@ Astrology/
 data/
 docs/
 tests/
+mobile/
+.github/
 *.jpeg
 *.jpg
 *.png
