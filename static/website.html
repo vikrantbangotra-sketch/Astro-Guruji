@@ -492,8 +492,58 @@
         </div>
       </section>
 
-      <!-- TAB: KUNDALI (Split Pane) -->
+      <!-- TAB: KUNDALI (Family Bar + Inline Form + Split Pane) -->
       <section id="wtab-kundali" class="hidden space-y-5">
+        <div id="wkFamilyCard" class="bento-card p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="text-xs uppercase tracking-wider gold font-medium">Family &amp; Close Ones</div>
+              <span id="wkFamilyCount" class="bento-well px-2.5 py-0.5 text-[11px] muted">0 of 5+ profiles</span>
+            </div>
+            <button type="button" id="wkBtnToggleForm" class="btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5">
+              <span data-sg="plus" data-sg-size="13"></span><span>Add Person</span>
+            </button>
+          </div>
+
+          <div id="wkFamilyChips" class="flex flex-wrap gap-2 text-xs"></div>
+
+          <div id="wkInlineFormWrap" class="hidden pt-2 border-t border-white/10">
+            <form id="wkInlineForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+              <div>
+                <label for="wkInName" class="block text-[11px] muted mb-1">Full Name</label>
+                <input id="wkInName" type="text" required placeholder="e.g. Aarav" class="field-input py-1.5 text-xs" />
+              </div>
+              <div>
+                <label for="wkInRel" class="block text-[11px] muted mb-1">Relation</label>
+                <select id="wkInRel" class="field-input py-1.5 text-xs">
+                  <option value="self">Self</option>
+                  <option value="spouse">Spouse</option>
+                  <option value="child">Child</option>
+                  <option value="parent">Parent</option>
+                  <option value="sibling">Sibling</option>
+                  <option value="close_one">Close One</option>
+                </select>
+              </div>
+              <div>
+                <label for="wkInDate" class="block text-[11px] muted mb-1">Birth Date</label>
+                <input id="wkInDate" type="date" required class="field-input py-1.5 text-xs" />
+              </div>
+              <div>
+                <label for="wkInTime" class="block text-[11px] muted mb-1">Birth Time</label>
+                <input id="wkInTime" type="time" required class="field-input py-1.5 text-xs" />
+              </div>
+              <div>
+                <label for="wkInCity" class="block text-[11px] muted mb-1">Birth City</label>
+                <input id="wkInCity" type="text" required placeholder="Delhi" class="field-input py-1.5 text-xs" />
+              </div>
+              <div class="flex gap-2">
+                <input id="wkInTz" type="number" step="0.5" value="5.5" title="UTC Offset (India = 5.5)" class="field-input py-1.5 text-xs w-16 shrink-0" />
+                <button type="submit" class="btn-gold px-3 py-1.5 text-xs flex-1 whitespace-nowrap">Cast Kundali</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div class="xl:col-span-6 bento-card p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -995,7 +1045,7 @@
       const phoneTarget = tab === "vastu" ? "/app#vastu" : "/app#palm";
       document.getElementById("rrPhoneTargetLabel").textContent = `Open ${phoneTarget}`;
       if (tab === "muhurat") fetchMuhurat();
-      if (tab === "kundali") renderWebKundali();
+      if (tab === "kundali") { renderWkFamilyBar(); renderWebKundali(); }
       if (tab === "vastu") { loadVastuCatalog().then(() => evaluateVastu()); renderHomeVastu(); }
       if (tab === "acharyas") fetchAcharyas();
       if (tab === "palm") renderSavedPalms();
@@ -1022,6 +1072,35 @@
       return { profiles: loadProfiles(), palms: loadPalms(), vastu_maps: vmaps };
     }
 
+    function renderWkFamilyBar() {
+      const chips = document.getElementById("wkFamilyChips");
+      const countEl = document.getElementById("wkFamilyCount");
+      const formWrap = document.getElementById("wkInlineFormWrap");
+      if (!chips) return;
+      clearEl(chips);
+      const list = (AUTH_STATE.authenticated && AUTH_STATE.profiles.length) ? AUTH_STATE.profiles : loadProfiles();
+      const activeId = localStorage.getItem(ACTIVE_PROFILE_KEY);
+      if (countEl) countEl.textContent = `${list.length} of 5+ profiles`;
+      if (!list.length) {
+        const msg = document.createElement("span");
+        msg.className = "muted";
+        msg.textContent = "Add your birth details below to cast your first Kundali (plus 4 or more family members and close ones).";
+        chips.appendChild(msg);
+        if (formWrap) formWrap.classList.remove("hidden");
+        return;
+      }
+      const relLabel = (r) => ({ self: "Self", spouse: "Spouse", child: "Child", parent: "Parent", sibling: "Sibling", close_one: "Close One", client: "Close One" }[r] || "Family");
+      list.forEach(p => {
+        const b = document.createElement("button");
+        b.type = "button";
+        const isAct = p.id === activeId;
+        b.className = `btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5 ${isAct ? "is-active" : ""}`;
+        b.innerHTML = `<span class="sg-icon">${sgMarkup("profile", 13)}</span><span>${escapeHtml(p.name)}</span><span class="muted">· ${relLabel(p.relation)}</span>`;
+        b.onclick = () => activateWebProfile(p);
+        chips.appendChild(b);
+      });
+    }
+
     function renderRailProfiles() {
       const wrap = document.getElementById("railProfilesList");
       clearEl(wrap);
@@ -1032,6 +1111,7 @@
         d.className = "muted px-2 py-1";
         d.textContent = "No saved profiles yet.";
         wrap.appendChild(d);
+        renderWkFamilyBar();
         return;
       }
       list.forEach(p => {
@@ -1043,6 +1123,7 @@
         b.onclick = () => activateWebProfile(p);
         wrap.appendChild(b);
       });
+      renderWkFamilyBar();
     }
 
     function escapeHtml(s) {
@@ -1870,6 +1951,25 @@
     });
 
     document.getElementById("webMuhuratForm").addEventListener("submit", (e) => { e.preventDefault(); fetchMuhurat(); });
+    document.getElementById("wkBtnToggleForm").addEventListener("click", () => {
+      document.getElementById("wkInlineFormWrap").classList.toggle("hidden");
+    });
+    document.getElementById("wkInlineForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("wkInName").value.trim();
+      const rel = document.getElementById("wkInRel").value;
+      const date = document.getElementById("wkInDate").value;
+      const time = document.getElementById("wkInTime").value;
+      const city = document.getElementById("wkInCity").value.trim();
+      const tz = Number(document.getElementById("wkInTz").value) || 5.5;
+      if (!name || !date || !time || !city) return;
+      const p = { id: `${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${date}_${time}`, name, relation: rel, date, time, city, tz };
+      await saveAndSyncProfile(p);
+      document.getElementById("wkInlineForm").reset();
+      document.getElementById("wkInTz").value = "5.5";
+      document.getElementById("wkInlineFormWrap").classList.add("hidden");
+      renderWkFamilyBar();
+    });
     document.getElementById("wkNorth").addEventListener("click", () => { WEB_STYLE = "north"; document.getElementById("wkNorth").classList.add("is-active"); document.getElementById("wkSouth").classList.remove("is-active"); renderWebKundali(); });
     document.getElementById("wkSouth").addEventListener("click", () => { WEB_STYLE = "south"; document.getElementById("wkSouth").classList.add("is-active"); document.getElementById("wkNorth").classList.remove("is-active"); renderWebKundali(); });
     document.getElementById("wkVarga").addEventListener("change", (e) => { WEB_VARGA = e.target.value; renderWebKundali(); });
