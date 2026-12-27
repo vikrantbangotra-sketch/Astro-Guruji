@@ -261,7 +261,15 @@ CITIES = {
     "jammu": (32.7266, 74.8570), "kanpur": (26.4499, 80.3319), "agra": (27.1767, 78.0081),
     "prayagraj": (25.4358, 81.8463), "allahabad": (25.4358, 81.8463), "ayodhya": (26.7922, 82.1998),
     "mathura": (27.4924, 77.6737), "jodhpur": (26.2389, 73.0243), "udaipur": (24.5854, 73.7125),
-    "kota": (25.2138, 75.8648), "raipur": (21.2514, 81.6296), "visakhapatnam": (17.6868, 83.2185),
+    "bikaner": (28.0229, 73.3119), "ajmer": (26.4499, 74.6399), "alwar": (27.5530, 76.6346),
+    "bharatpur": (27.2152, 77.5030), "patiala": (30.3398, 76.3869), "bathinda": (30.2110, 74.9455),
+    "gwalior": (26.2183, 78.1828), "jabalpur": (23.1815, 79.9864), "aurangabad": (19.8762, 75.3433),
+    "solapur": (17.6599, 75.9064), "kolhapur": (16.7050, 74.2433), "salem": (11.6643, 78.1460),
+    "trichy": (10.7905, 78.7047), "gandhinagar": (23.2156, 72.6369), "nainital": (29.3919, 79.4542),
+    "gangtok": (27.3389, 88.6065), "shillong": (25.5788, 91.8933), "imphal": (24.8170, 93.9368),
+    "dhanbad": (23.7957, 86.4304), "jamshedpur": (22.8046, 86.2029), "cuttack": (20.4625, 85.8830),
+    "gorakhpur": (26.7606, 83.3732), "meerut": (28.9845, 77.7064), "bareilly": (28.3670, 79.4304),
+    "jhansi": (25.4484, 78.5685), "kota": (25.2138, 75.8648), "raipur": (21.2514, 81.6296), "visakhapatnam": (17.6868, 83.2185),
     "vijayawada": (16.5062, 80.6480), "tirupati": (13.6288, 79.4192), "madurai": (9.9252, 78.1198),
     "coimbatore": (11.0168, 76.9558), "mysore": (12.2958, 76.6394), "mysuru": (12.2958, 76.6394),
     "mangalore": (12.9141, 74.8560), "kochi": (9.9312, 76.2673), "thiruvananthapuram": (8.5241, 76.9366),
@@ -1311,12 +1319,22 @@ def compute_vastu_compass(planets_list, lagna_sign, ashtakavarga, vimsopaka_summ
         },
     }
 
-    return {
-        "directional_zones": zones,
-        "zones_16": zones_16,
-        "auspicious_entrance_padas": auspicious_entrance_padas,
-        "placement_queries": placement_queries,
-    }
+    try:
+        import vastu_engine as _ve
+        return {
+            "directional_zones": zones,
+            "zones_16": _ve.ZONES_16,
+            "padas_32": _ve.PADAS_32,
+            "auspicious_entrance_padas": auspicious_entrance_padas,
+            "placement_queries": _ve.ITEMS_40,
+        }
+    except Exception:
+        return {
+            "directional_zones": zones,
+            "zones_16": zones_16,
+            "auspicious_entrance_padas": auspicious_entrance_padas,
+            "placement_queries": placement_queries,
+        }
 
 
 # ----------------------------- Deterministic Classical Yoga Engine -----------------------------

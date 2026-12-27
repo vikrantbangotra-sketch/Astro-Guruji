@@ -126,6 +126,19 @@ MCP_TOOLS = [
             "required": ["date", "time", "city"],
         },
     },
+    {
+        "name": "evaluate_vastu",
+        "description": "Evaluate any of the 40 everyday Vastu items, 16 compass zones (22.5 deg), 32 outer Mukhya Dvara Padas (11.25 deg), zero-demolition remedies, and Personal Astro-Vastu overlay.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "item": {"type": "string", "description": "One of the 40 item keys, e.g. work_chair, bed_head, main_door, kitchen_stove"},
+                "heading": {"type": "number", "description": "Measured compass bearing 0-359.9"},
+                "chart": {"type": "object", "description": "Optional natal chart JSON for Astro-Vastu overlay"},
+                "home_map": {"type": "array", "items": {"type": "object"}, "description": "Optional list of saved home placements to score"},
+            },
+        },
+    },
 ]
 
 
@@ -244,10 +257,22 @@ def _tool_generate_pdf(args):
     return {"status": "ready", "download_url": url, "style": params["style"]}
 
 
+def _tool_evaluate_vastu(args):
+    import vastu_engine as ve
+    if isinstance(args.get("home_map"), list):
+        return ve.evaluate_home_map(args["home_map"], chart_data=args.get("chart"))
+    return ve.evaluate_vastu_heading(
+        item_key=str(args.get("item") or "work_chair"),
+        heading_deg=float(args.get("heading", 0.0)),
+        chart_data=args.get("chart"),
+    )
+
+
 TOOL_DISPATCH = {
     "cast_chart": _tool_cast_chart,
     "compute_muhurta": _tool_compute_muhurta,
     "evaluate_palm": _tool_evaluate_palm,
+    "evaluate_vastu": _tool_evaluate_vastu,
     "compute_gochara": _tool_compute_gochara,
     "search_references": _tool_search_references,
     "get_acharyas": _tool_get_acharyas,

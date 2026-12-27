@@ -1,4 +1,4 @@
-﻿# Gajkesari — Feature & Implementation Plan (Multi-Agent Handoff)
+# Gajkesari — Feature & Implementation Plan (Multi-Agent Handoff)
 
 > Shared across Antigravity (Gemini), Claude Code (`delegate-claude`), and Codex (`delegate-codex`).
 
@@ -20,3 +20,10 @@
    - Build the interactive North/South Indian SVG Kundali Canvas (tappable houses/planets with instant **Saral** vs. **Shastra** toggle), Dasa timeline scrubber, Ashtakavarga & Sudarshana visualizers, and Guru Ji chat studio.
 3. **Phase 3 — Multi-Model Review & Verification:**
    - Use `delegate-claude` and `delegate-codex` for independent code and mathematical audits.
+
+## Agreed Adaptive Mobile UX Specification
+* **Onboarding Focus Selection:** Ask the user's primary goal during Birth Profile setup (**Daily Muhurat & Timing**, **Career & Life Chart**, **Palm Reading**, or **Vastu & Home Harmony**).
+* **Usage Based Adaptation:** Track module visits locally and automatically promote a frequently visited module (`3+` visits) to the Home Hero slot, with a manual Reset/Pin option in Profile.
+* **Calm Home Layout (`1 + 2` Rule):** Show **1 Hero Card** (top priority right now) plus **2 compact quick cards** on Home.
+* **4 Item Bottom Thumb Dock:** **Home** · **Top Focus** (dynamic) · **Guru Ji** · **More** (2 column icon grid of all remaining modules + Profile & Settings).
+* **Progressive Disclosure & Obsidian Dark Theme:** Show the single clearest result first inside each module with a **"See details"** toggle, styled in **Obsidian Dark** (`Inter` `400`/`500`, `1px` borders, warm gold primary CTA, `448px` mobile width).

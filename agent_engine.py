@@ -253,6 +253,28 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
                 sections.append(p_res.get("summary", "Palm observations recorded."))
             citations.append("references/hastarekha-samudrika.md")
 
+    # 2.5. Vastu Shastra Intent Detection (via evaluate_vastu MCP tool)
+    if re.search(r"\b(vastu|pada|dvara|main door|bed head|sleeping direction|kitchen stove|work chair|study desk|home map)\b", q_low):
+        v_item = "work_chair"
+        if re.search(r"\b(bed|sleep|pillow)\b", q_low):
+            v_item = "bed_head"
+        elif re.search(r"\b(door|entrance|dvara|pada)\b", q_low):
+            v_item = "main_door"
+        elif re.search(r"\b(stove|kitchen|cook)\b", q_low):
+            v_item = "kitchen_stove"
+        elif re.search(r"\b(desk|study)\b", q_low):
+            v_item = "study_desk"
+        elif re.search(r"\b(pooja|puja|meditat|altar)\b", q_low):
+            v_item = "meditation"
+        elif re.search(r"\b(locker|safe)\b", q_low):
+            v_item = "locker"
+        v_res = mcp_server.call_tool("evaluate_vastu", {"item": v_item, "heading": 45.0, "chart": chart_data if has_chart else None})
+        tools_used.append({"tool": "evaluate_vastu", "arguments": {"item": v_item}})
+        guidance = v_res.get("saral_guidance") if register == "saral" else f"{v_res.get('shastra_guidance')} Ideal zones: {', '.join(v_res.get('ideal_zones') or [])}."
+        rem = (v_res.get("remedies") or [{}])[0].get("action", "")
+        sections.append(f"{v_res['item_label']}: {guidance}" + (f" Practical adjustment: {rem}" if rem else ""))
+        citations.append("references/vastu-shastra-complete.md")
+
     # 3. Acharya / PDF / Reference Lookup Intents
     if any(k in q_low for k in ("acharya", "human", "call", "consult", "astrologer")):
         ach = mcp_server.call_tool("get_acharyas", {})

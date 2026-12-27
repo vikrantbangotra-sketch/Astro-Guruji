@@ -15,6 +15,7 @@ REST APIs backed by `scripts/cast_chart.py` and the 17 classical reference manua
 
 import argparse
 import datetime as dt
+import http.cookies
 import json
 import os
 import re
@@ -24,8 +25,31 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT_DIR)
 sys.path.insert(0, os.path.join(ROOT_DIR, "scripts"))
 import cast_chart as cc  # noqa: E402
+import db  # noqa: E402
+
+SESSION_COOKIE_NAME = "gajkesari_sid"
+DEFAULT_ALLOWED_ORIGINS = {
+    "https://thegajakesari.com",
+    "https://www.thegajakesari.com",
+    "capacitor://localhost",
+    "ionic://localhost",
+    "https://localhost",
+    "http://localhost",
+    "http://127.0.0.1:8765",
+}
+
+
+def _allowed_origins():
+    extra = os.environ.get("ALLOWED_ORIGINS") or ""
+    origins = set(DEFAULT_ALLOWED_ORIGINS)
+    for item in extra.split(","):
+        val = item.strip().rstrip("/")
+        if val:
+            origins.add(val)
+    return origins
 
 
 # ----------------------------- Transit (Gochara) & Vedha Engine -----------------------------
@@ -537,10 +561,12 @@ MOUNT_TO_GRAHA = {
 
 
 def evaluate_palm_reading(body):
-    """Evaluate structured palm observations under references/hastarekha-samudrika.md rules."""
+    """Evaluate structured palm observations under scripts/hastarekha_rules.py."""
     for forbidden in ("image", "image_base64", "photo", "data_url"):
         if forbidden in body and body[forbidden]:
-            raise ValueError("Raw palm images must stay on-device and are not accepted by /api/palm.")
+            raise ValueError("Raw palm images must stay on-device and are not accepted by /api/palm. Use /api/palm/scan for RAM-only detection.")
+
+    import hastarekha_rules as hr
 
     mode = body.get("mode", "compare")
     if mode not in ("observe", "western", "indian", "compare"):
@@ -548,12 +574,16 @@ def evaluate_palm_reading(body):
     register = body.get("register", "saral")
     if register not in ("saral", "shastra"):
         register = "saral"
+    dominant = body.get("dominant_hand", "right")
+    if dominant not in ("left", "right"):
+        dominant = "right"
 
     raw_palms = body.get("palms", [])
     if not isinstance(raw_palms, list) or not raw_palms:
         raise ValueError("Provide at least one structured palm entry in 'palms'.")
 
     out_palms = []
+    all_comparison = []
     for idx, p in enumerate(raw_palms[:2]):
         img_id = str(p.get("image_id") or (idx + 1))
         side = p.get("side", "unknown")
@@ -563,17 +593,18 @@ def evaluate_palm_reading(body):
         if quality not in ("ok", "partial", "retake"):
             quality = "partial"
 
-        issues = [str(x)[:120] for x in (p.get("issues") or [])][:6]
+        issues = [str(x)[:140] for x in (p.get("issues") or [])][:6]
         retake_advice = ""
         if quality != "ok":
             retake_advice = str(p.get("retake_advice") or "Use indirect daylight, keep the camera parallel to a relaxed open palm, and include fingertips through wrist.")
 
         findings = []
         readings = []
+        comp_rows = []
         raw_findings = p.get("findings") or []
 
         if quality != "retake":
-            for f_idx, f in enumerate(raw_findings[:12]):
+            for f_idx, f in enumerate(raw_findings[:18]):
                 fid = str(f.get("id") or f"{img_id}{chr(97 + (f_idx % 26))}")
                 feat = str(f.get("feature", "unclassified"))
                 state = f.get("state", "visible")
@@ -582,8 +613,9 @@ def evaluate_palm_reading(body):
                 conf = f.get("confidence", "medium")
                 if conf not in ("high", "medium", "low"):
                     conf = "low"
-                evidence = str(f.get("evidence", ""))[:240]
+                evidence = str(f.get("evidence", ""))[:260]
                 tag = str(f.get("tag", ""))
+                source_kind = str(f.get("source", "auto_cv"))
                 findings.append({
                     "id": fid,
                     "feature": feat,
@@ -591,29 +623,12 @@ def evaluate_palm_reading(body):
                     "confidence": conf,
                     "evidence": evidence,
                     "tag": tag,
+                    "source": source_kind,
                 })
 
             if mode != "observe":
-                for rule_id, trad, r_feat, r_tag, r_text in PALM_RULES:
-                    if len(readings) >= 3:
-                        break
-                    if mode == "western" and trad != "western":
-                        continue
-                    if mode == "indian" and trad != "indian":
-                        continue
-                    matched = [
-                        f for f in findings
-                        if f["confidence"] == "high"
-                        and f["state"] == "visible"
-                        and f["feature"] == r_feat
-                        and f["tag"] == r_tag
-                    ]
-                    if matched:
-                        readings.append({
-                            "rule": rule_id,
-                            "finding_ids": [m["id"] for m in matched],
-                            "text": r_text,
-                        })
+                readings, comp_rows = hr.evaluate_findings_rules(findings, mode=mode, register=register, side=side)
+                all_comparison.extend(comp_rows)
 
         out_palms.append({
             "image_id": img_id,
@@ -623,63 +638,119 @@ def evaluate_palm_reading(body):
             "retake_advice": retake_advice,
             "findings": findings,
             "readings": readings,
+            "comparison": comp_rows,
         })
 
-    # Optional Combined Hastarekha + Jyotisha synthesis (parallel, no invented scores)
+    # Optional Dual-Hand Comparison (Left vs Right)
+    dual_hand_notes = None
+    left_p = next((p for p in out_palms if p["side"] == "left"), None)
+    right_p = next((p for p in out_palms if p["side"] == "right"), None)
+    if left_p and right_p:
+        dual_hand_notes = hr.compare_dual_hands(left_p, right_p, dominant=dominant)
+
+    # Optional Combined Hastarekha + Jyotisha synthesis (never hides silently)
     combined = None
+    combined_status = "disabled"
     chart_data = body.get("chart")
     selected_mounts = [str(m).lower() for m in (body.get("mounts") or []) if str(m).lower() in MOUNT_TO_GRAHA]
-    if body.get("combined") and isinstance(chart_data, dict) and chart_data.get("planets"):
-        raw_planets = chart_data["planets"]
-        p_map = raw_planets if isinstance(raw_planets, dict) else {(pl.get("body") or pl.get("name")): pl for pl in raw_planets if isinstance(pl, dict) and (pl.get("body") or pl.get("name"))}
-        dasa = chart_data.get("active_dasa", {})
-        md = dasa.get("mahadasa")
-        ad = dasa.get("antardasa")
-        md_lbl = md.get("lord", "?") if isinstance(md, dict) else (str(md) if md else "?")
-        ad_lbl = ad.get("lord", "?") if isinstance(ad, dict) else (str(ad) if ad else "?")
-        parallel_notes = []
-        for m_key in selected_mounts[:4]:
-            graha = MOUNT_TO_GRAHA[m_key]
-            pl = p_map.get(graha)
-            if pl:
-                parallel_notes.append({
-                    "mount": m_key.title(),
-                    "graha": graha,
-                    "natal_house": pl.get("house"),
-                    "natal_sign": pl.get("sign"),
-                    "dignity": pl.get("dignity_detail"),
-                    "vimsopaka_bala": pl.get("vimsopaka_bala"),
-                    "note": (
-                        f"{m_key.title()} Mount observed alongside Natal {graha} in House {pl.get('house')} "
-                        f"({pl.get('sign')}, {pl.get('dignity_detail')}). Presented as parallel symbolism without quantitative equivalence."
-                    ),
-                })
-        combined = {
-            "active_dasa": f"{md_lbl} / {ad_lbl}" if (md or ad) else "Not available",
-            "lagna": chart_data.get("lagna", {}).get("sign"),
-            "parallel_correlations": parallel_notes,
-            "honesty_note": "Hastarekha and Jyotisha are presented as parallel traditional lenses; palm observations do not alter natal Graha strength.",
-        }
+    if body.get("combined"):
+        if isinstance(chart_data, dict) and chart_data.get("planets"):
+            combined_status = "ok"
+            raw_planets = chart_data["planets"]
+            p_map = raw_planets if isinstance(raw_planets, dict) else {
+                (pl.get("body") or pl.get("name")): pl
+                for pl in raw_planets
+                if isinstance(pl, dict) and (pl.get("body") or pl.get("name"))
+            }
+            dasa = chart_data.get("active_dasa", {})
+            md = dasa.get("mahadasa")
+            ad = dasa.get("antardasa")
+            md_lbl = md.get("lord", "?") if isinstance(md, dict) else (str(md) if md else "?")
+            ad_lbl = ad.get("lord", "?") if isinstance(ad, dict) else (str(ad) if ad else "?")
+            parallel_notes = []
+            for m_key in selected_mounts[:4]:
+                graha = MOUNT_TO_GRAHA[m_key]
+                pl = p_map.get(graha)
+                if pl:
+                    parallel_notes.append({
+                        "mount": m_key.title(),
+                        "graha": graha,
+                        "natal_house": pl.get("house"),
+                        "natal_sign": pl.get("sign"),
+                        "dignity": pl.get("dignity_detail"),
+                        "vimsopaka_bala": pl.get("vimsopaka_bala"),
+                        "note": (
+                            f"{m_key.title()} Mount observed alongside Natal {graha} in House {pl.get('house')} "
+                            f"({pl.get('sign')}, {pl.get('dignity_detail')}). Presented as parallel symbolism."
+                        ),
+                    })
+            combined = {
+                "active_dasa": f"{md_lbl} / {ad_lbl}" if (md or ad) else "Not available",
+                "lagna": chart_data.get("lagna", {}).get("sign"),
+                "parallel_correlations": parallel_notes,
+                "honesty_note": "Hastarekha and Jyotisha are presented as parallel traditional lenses; palm observations never alter natal Graha strength.",
+            }
+        else:
+            combined_status = "needs_birth_chart"
+            combined = {
+                "message": "Add or select a birth profile to view your natal Lagna, Dasa, and planet correlations alongside your palm lines.",
+            }
 
+    # Build real Saral vs Shastra summary & answer the user's question directly
+    first_readings = out_palms[0]["readings"] if out_palms else []
     question = str(body.get("question", "")).strip()
+    question_answer = ""
+    if question:
+        q_low = question.lower()
+        blocked_re = re.compile(r"\b(die|death|lifespan|longevity|maraka|ayurdaya|when will i die|medical|diagnos|cancer|disease|cure|fertil|pregnan)\b", re.I)
+        if blocked_re.search(q_low):
+            question_answer = (
+                "Under our Honesty Charter, palm reading is never used to judge lifespan, death, medical conditions, or fertility. "
+                "Ask instead about practical thinking style, creativity, communication, or everyday balance."
+            )
+        elif first_readings:
+            if any(k in q_low for k in ("career", "job", "work", "money", "finance", "business", "success")):
+                relevant = [r for r in first_readings if any(w in (r["name"] + " " + r["text"]).lower() for w in ("fate", "sun", "head", "career", "practical", "initiative", "effort", "peer"))] or first_readings[:2]
+                lead = "Looking strictly at the lines actually detected on your palm: " if register == "saral" else "Shastra synthesis grounded in confirmed palm landmarks for vocation and initiative: "
+                question_answer = lead + " ".join(r["text"] for r in relevant[:2])
+                if combined_status == "ok":
+                    question_answer += f" In parallel, your chart is running {combined['active_dasa']} Dasa from {combined.get('lagna') or 'your'} Lagna."
+            elif any(k in q_low for k in ("love", "marriage", "partner", "relationship", "heart", "family")):
+                relevant = [r for r in first_readings if any(w in (r["name"] + " " + r["text"]).lower() for w in ("heart", "affection", "ideal", "life", "family", "emotion"))] or first_readings[:2]
+                lead = "For relationships and emotional tendencies based on confirmed creases: " if register == "saral" else "Traditional Hridaya and associated crease synthesis: "
+                question_answer = lead + " ".join(r["text"] for r in relevant[:2])
+            else:
+                question_answer = "Based on the high-confidence creases detected on your palm: " + " ".join(r["text"] for r in first_readings[:2])
+        else:
+            question_answer = (
+                "I cannot answer that from your palm yet because no high-confidence creases were confirmed. "
+                "Capture or upload a clear, well-lit open palm photo (or confirm visible creases manually) first."
+            )
+
     if register == "saral":
         summary = (
-            "Here is what is clearly visible on your palm today. Traditional palmistry offers reflective symbolism rather than fixed predictions."
+            f"Found {len(first_readings)} grounded theme(s) from the clearly visible lines on your palm."
+            if first_readings
+            else "No high-confidence palm lines were confirmed yet. Capture a sharp, well-lit photo of your open palm to trace real creases."
         )
     else:
         summary = (
-            "Evaluation follows the Samudrika Shastra and Western Palmistry lookup in references/hastarekha-samudrika.md, "
-            "filtering rules strictly to high-confidence visible findings."
+            f"Rule engine v{hr.RULE_VERSION} matched {len(first_readings)} classical rule(s) strictly from high-confidence visible findings (Cheiro, Benham, Dale, and K. C. Sen)."
+            if first_readings
+            else f"Rule engine v{hr.RULE_VERSION} withheld all interpretive rules because no high-confidence visible creases met the evidence threshold."
         )
 
     return {
-        "version": "1.0",
+        "version": hr.RULE_VERSION,
         "mode": mode,
         "register": register,
         "question": question,
-        "notice": "Traditional symbolism for entertainment and reflection. Palm lines cannot reliably establish personality, health, lifespan, or predict events.",
+        "question_answer": question_answer,
+        "notice": "Traditional cultural symbolism for reflection and entertainment. Palm lines cannot establish personality, health, lifespan, or predict future events.",
         "palms": out_palms,
-        "comparison": [],
+        "comparison": all_comparison,
+        "dual_hand_comparison": dual_hand_notes,
+        "combined_status": combined_status,
         "combined_jyotisha": combined,
         "summary": summary,
     }
@@ -691,25 +762,140 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def _send_json(self, obj, status=200):
+    def _is_https_request(self):
+        proto = (self.headers.get("X-Forwarded-Proto") or "").lower()
+        return proto == "https" or bool(os.environ.get("FORCE_SECURE_COOKIES"))
+
+    def _cors_headers(self):
+        origin = (self.headers.get("Origin") or "").strip().rstrip("/")
+        if origin and origin in _allowed_origins():
+            return [
+                ("Access-Control-Allow-Origin", origin),
+                ("Access-Control-Allow-Credentials", "true"),
+                ("Vary", "Origin"),
+            ]
+        return []
+
+    def _get_session_token(self):
+        auth_hdr = (self.headers.get("Authorization") or "").strip()
+        if auth_hdr.lower().startswith("bearer "):
+            tok = auth_hdr[7:].strip()
+            if tok:
+                return tok
+        cookie_hdr = self.headers.get("Cookie")
+        if not cookie_hdr:
+            return None
+        jar = http.cookies.SimpleCookie()
+        try:
+            jar.load(cookie_hdr)
+        except http.cookies.CookieError:
+            return None
+        morsel = jar.get(SESSION_COOKIE_NAME)
+        return morsel.value if morsel else None
+
+    def _current_user(self):
+        return db.get_user_by_session(self._get_session_token())
+
+    def _build_session_cookie(self, token, max_age=2592000):
+        parts = [
+            f"{SESSION_COOKIE_NAME}={token}",
+            "Path=/",
+            "HttpOnly",
+            "SameSite=Lax",
+            f"Max-Age={max_age}",
+        ]
+        if self._is_https_request():
+            parts.append("Secure")
+        return "; ".join(parts)
+
+    def _send_json(self, obj, status=200, extra_headers=None, download_name=None):
         raw = json.dumps(obj).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        if download_name:
+            self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
+        for k, v in self._cors_headers():
+            self.send_header(k, v)
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(raw)
 
+    def _read_json_body(self, max_bytes=524288):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_json({"error": "Invalid Content-Length header."}, status=400)
+            return None
+        if length < 0 or length > max_bytes:
+            self._send_json({"error": f"Payload exceeds {max_bytes} byte limit."}, status=413)
+            return None
+        try:
+            raw_body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+            body = json.loads(raw_body) if raw_body.strip() else {}
+        except Exception:
+            self._send_json({"error": "Malformed JSON body."}, status=400)
+            return None
+        if not isinstance(body, dict):
+            self._send_json({"error": "JSON body must be an object."}, status=400)
+            return None
+        return body
+
     def do_OPTIONS(self):
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        for k, v in self._cors_headers():
+            self.send_header(k, v)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.end_headers()
+
+    def do_DELETE(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        user = self._current_user()
+        if not user:
+            self._send_json({"error": "Sign in required."}, status=401)
+            return
+
+        if path == "/api/account":
+            db.delete_user_account(user["id"])
+            clear_hdr = [("Set-Cookie", self._build_session_cookie("", max_age=0))]
+            self._send_json({"deleted": True}, extra_headers=clear_hdr)
+            return
+
+        if path.startswith("/api/profiles/"):
+            pid = urllib.parse.unquote(path[len("/api/profiles/"):]).strip()
+            ok = db.delete_profile(user["id"], pid)
+            self._send_json({"deleted": ok, "profiles": db.list_profiles(user["id"])}, status=200 if ok else 404)
+            return
+
+        if path.startswith("/api/palms/"):
+            rec_id = urllib.parse.unquote(path[len("/api/palms/"):]).strip()
+            ok = db.delete_palm_record(user["id"], rec_id)
+            self._send_json({"deleted": ok, "palm_records": db.list_palm_records(user["id"])}, status=200 if ok else 404)
+            return
+
+        if path.startswith("/api/vastu/maps/"):
+            map_id = urllib.parse.unquote(path[len("/api/vastu/maps/"):]).strip()
+            ok = db.delete_vastu_map(user["id"], map_id)
+            self._send_json({"deleted": ok, "vastu_maps": db.list_vastu_maps(user["id"])}, status=200 if ok else 404)
+            return
+
+        self.send_error(404, "Not Found")
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+
+        if path == "/health":
+            self._send_json({
+                "status": "ok",
+                "db": db.get_backend_name(),
+                "domain": os.environ.get("APP_DOMAIN", "https://thegajakesari.com"),
+            })
+            return
 
         if path in ("/", "/index.html"):
             index_path = os.path.join(ROOT_DIR, "static", "index.html")
@@ -720,6 +906,45 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
             self.wfile.write(content)
+            return
+
+        if path == "/favicon.ico":
+            svg_icon = (
+                b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+                b'<rect width="64" height="64" rx="16" fill="#0D1016"/>'
+                b'<circle cx="32" cy="32" r="11" fill="none" stroke="#E5C57B" stroke-width="2.6"/>'
+                b'<circle cx="32" cy="32" r="2.5" fill="#E5C57B"/>'
+                b'<path d="M32 7v7M32 50v7M7 32h7M50 32h7M14.3 14.3l5 5M44.7 44.7l5 5M49.7 14.3l-5 5M19.3 44.7l-5 5" '
+                b'fill="none" stroke="#E5C57B" stroke-width="2.4" stroke-linecap="round"/></svg>'
+            )
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Length", str(len(svg_icon)))
+            self.end_headers()
+            self.wfile.write(svg_icon)
+            return
+
+        if path == "/api/auth/me":
+            user = self._current_user()
+            if not user:
+                self._send_json({"authenticated": False})
+                return
+            state = db.get_full_user_state(user["id"])
+            self._send_json(state or {"authenticated": False})
+            return
+
+        if path == "/api/account/export":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Sign in required."}, status=401)
+                return
+            payload = db.export_user_data(user["id"])
+            self._send_json(payload, download_name="gajkesari_account_export.json")
+            return
+
+        if path == "/api/vastu/items":
+            import vastu_engine as ve
+            self._send_json(ve.get_vastu_catalog())
             return
 
         if path == "/api/acharyas":
@@ -775,23 +1000,100 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
-        MAX_POST_BYTES = 524288
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            self._send_json({"error": "Invalid Content-Length header."}, status=400)
+        MAX_POST_BYTES = 6291456 if parsed.path == "/api/palm/scan" else 524288
+        body = self._read_json_body(max_bytes=MAX_POST_BYTES)
+        if body is None:
             return
-        if length < 0 or length > MAX_POST_BYTES:
-            self._send_json({"error": f"Payload exceeds {MAX_POST_BYTES} byte limit."}, status=413)
+
+        if parsed.path == "/api/auth/register":
+            try:
+                user = db.create_user(
+                    email=body.get("email"),
+                    password=body.get("password"),
+                    display_name=body.get("display_name") or body.get("name") or "",
+                )
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, status=400)
+                return
+            imported = None
+            if isinstance(body.get("guest_bundle"), dict):
+                try:
+                    imported = db.import_guest_bundle(user["id"], body["guest_bundle"])
+                except ValueError:
+                    imported = {"profiles": 0, "palms": 0, "vastu_maps": 0}
+            token, exp = db.create_session(user["id"])
+            state = db.get_full_user_state(user["id"])
+            state["access_token"] = token
+            state["token_type"] = "Bearer"
+            state["expires_at"] = exp
+            if imported is not None:
+                state["imported"] = imported
+            self._send_json(state, extra_headers=[("Set-Cookie", self._build_session_cookie(token))])
             return
-        try:
-            raw_body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
-            body = json.loads(raw_body) if raw_body.strip() else {}
-        except Exception:
-            self._send_json({"error": "Malformed JSON body."}, status=400)
+
+        if parsed.path == "/api/auth/login":
+            user = db.authenticate_user(body.get("email"), body.get("password"))
+            if not user:
+                self._send_json({"error": "Invalid email or password."}, status=401)
+                return
+            imported = None
+            if isinstance(body.get("guest_bundle"), dict):
+                try:
+                    imported = db.import_guest_bundle(user["id"], body["guest_bundle"])
+                except ValueError:
+                    imported = {"profiles": 0, "palms": 0, "vastu_maps": 0}
+            token, exp = db.create_session(user["id"])
+            state = db.get_full_user_state(user["id"])
+            state["access_token"] = token
+            state["token_type"] = "Bearer"
+            state["expires_at"] = exp
+            if imported is not None:
+                state["imported"] = imported
+            self._send_json(state, extra_headers=[("Set-Cookie", self._build_session_cookie(token))])
             return
-        if not isinstance(body, dict):
-            self._send_json({"error": "JSON body must be an object."}, status=400)
+
+        if parsed.path == "/api/auth/logout":
+            db.revoke_session(self._get_session_token())
+            self._send_json({"authenticated": False}, extra_headers=[("Set-Cookie", self._build_session_cookie("", max_age=0))])
+            return
+
+        if parsed.path == "/api/profiles":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Sign in required to save profiles to server."}, status=401)
+                return
+            try:
+                saved = db.upsert_profile(user["id"], body)
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, status=400)
+                return
+            self._send_json({"profile": saved, "profiles": db.list_profiles(user["id"])})
+            return
+
+        if parsed.path == "/api/palms/sync":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Sign in required to sync Palm Memory."}, status=401)
+                return
+            try:
+                saved = db.upsert_palm_record(user["id"], body)
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, status=400)
+                return
+            self._send_json({"record": saved, "palm_records": db.list_palm_records(user["id"])})
+            return
+
+        if parsed.path == "/api/vastu/maps":
+            user = self._current_user()
+            if not user:
+                self._send_json({"error": "Sign in required to sync Home Vastu maps."}, status=401)
+                return
+            try:
+                saved = db.upsert_vastu_map(user["id"], body)
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, status=400)
+                return
+            self._send_json({"map": saved, "vastu_maps": db.list_vastu_maps(user["id"])})
             return
 
         if parsed.path == "/api/chart":
@@ -804,9 +1106,14 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
             city_s = body.get("city") or "Delhi"
             lat_val = body.get("lat")
             lon_val = body.get("lon")
-            if city_s and city_s.strip().lower() in cc.CITIES:
+            city_raw = (city_s or "").strip()
+            city_resolved = True
+            city_warning = ""
+            if city_raw and city_raw.lower() in cc.CITIES:
                 lat_val, lon_val = None, None
             elif lat_val is None or lon_val is None:
+                city_resolved = False
+                city_warning = f"City '{city_raw}' was not found in the offline gazetteer; fell back to Delhi coordinates."
                 city_s = "Delhi"
             args = argparse.Namespace(
                 date=date_s, time=time_s, tz=tz_val,
@@ -819,6 +1126,9 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
                 prashna=True, pdf=None, style=body.get("style", "north")
             )
             chart_data = cc.compute(args)
+            chart_data["city_resolved"] = city_resolved
+            if city_warning:
+                chart_data["city_warning"] = city_warning
             chart_data["gochara"] = compute_live_gochara(chart_data)
             self._send_json(chart_data)
             return
@@ -901,6 +1211,47 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
             self._send_json(res)
             return
 
+        if parsed.path == "/api/palm/scan":
+            import palm_vision as pv
+            image_b64 = body.get("image") or body.get("data_url") or ""
+            frames_b64 = body.get("frames") if isinstance(body.get("frames"), list) else None
+            try:
+                res = pv.analyze_palm_image(
+                    image_b64=image_b64,
+                    side=str(body.get("side") or "unknown"),
+                    existing_palms=body.get("existing_palms") or [],
+                    return_enhanced=bool(body.get("return_enhanced", True)),
+                    frames_b64=frames_b64,
+                )
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, status=400)
+                return
+            except Exception as exc:
+                self._send_json({"error": f"Palm image analysis error: {exc}"}, status=500)
+                return
+            self._send_json(res)
+            return
+
+        if parsed.path == "/api/vastu":
+            import vastu_engine as ve
+            if isinstance(body.get("home_map"), list):
+                self._send_json(ve.evaluate_home_map(body["home_map"], chart_data=body.get("chart")))
+                return
+            item_key = str(body.get("item") or "work_chair")
+            try:
+                heading_val = float(body.get("heading", 0.0))
+            except (TypeError, ValueError):
+                self._send_json({"error": "Invalid 'heading' degrees value."}, status=400)
+                return
+            res = ve.evaluate_vastu_heading(
+                item_key=item_key,
+                heading_deg=heading_val,
+                chart_data=body.get("chart"),
+                mode=str(body.get("mode") or "facing"),
+            )
+            self._send_json(res)
+            return
+
         if parsed.path == "/api/palm":
             try:
                 res = evaluate_palm_reading(body)
@@ -914,12 +1265,16 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Run the Gajkesari Prototype Server.")
-    ap.add_argument("--port", type=int, default=8765)
-    ap.add_argument("--host", default="127.0.0.1")
+    env_port = os.environ.get("PORT")
+    default_port = int(env_port) if env_port and env_port.isdigit() else 8765
+    default_host = "0.0.0.0" if env_port else "127.0.0.1"
+    ap = argparse.ArgumentParser(description="Run the Gajkesari Server.")
+    ap.add_argument("--port", type=int, default=default_port)
+    ap.add_argument("--host", default=default_host)
     args = ap.parse_args()
+    db.init_db()
     server = ThreadingHTTPServer((args.host, args.port), AstroGuruJiHandler)
-    print(f"Gajkesari Prototype Server running at http://{args.host}:{args.port}")
+    print(f"Gajkesari Server running at http://{args.host}:{args.port} (db={db.get_backend_name()})")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
