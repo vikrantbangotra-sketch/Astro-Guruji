@@ -12,6 +12,8 @@ import datetime as dt
 import json
 import os
 import re
+import sys
+import urllib.error
 import urllib.request
 
 import mcp_server
@@ -72,41 +74,168 @@ def _call_openai_chat(messages, tools):
     return data["choices"][0]["message"], model
 
 
-def _call_gemini_chat(question, context_str, register, tools):
+def _sanitize_gemini_schema(schema):
+    """Strip JSON Schema keys unsupported by Gemini REST function_declarations."""
+    if not isinstance(schema, dict):
+        return schema
+    drop_keys = {"default", "additionalProperties", "$schema", "title", "examples"}
+    out = {}
+    for k, v in schema.items():
+        if k in drop_keys:
+            continue
+        if k == "properties" and isinstance(v, dict):
+            out[k] = {pk: _sanitize_gemini_schema(pv) for pk, pv in v.items()}
+        elif k == "items" and isinstance(v, dict):
+            out[k] = _sanitize_gemini_schema(v)
+        elif k == "type" and isinstance(v, list):
+            non_null = [t for t in v if t != "null"]
+            out[k] = non_null[0] if non_null else "string"
+        else:
+            out[k] = v
+    if out.get("type") == "array" and "items" not in out:
+        out["items"] = {"type": "string"}
+    if out.get("type") == "object" and not out.get("properties"):
+        out["properties"] = {"_unused": {"type": "string", "description": "Unused placeholder"}}
+        out.pop("required", None)
+    return out
+
+
+def _build_gemini_fn_decls(tools):
+    decls = []
+    for t in tools:
+        entry = {"name": t["name"], "description": t["description"]}
+        raw_schema = t.get("inputSchema") or {}
+        if raw_schema.get("properties"):
+            entry["parameters"] = _sanitize_gemini_schema(raw_schema)
+        decls.append(entry)
+    return decls
+
+
+def _extract_birth_details(text):
+    """Parse natural-language DOB, TOB, and birth city from a user message."""
+    if not text:
+        return None
+    s = str(text)
+    months = {
+        "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+        "jul": 7, "aug": 8, "sep": 9, "oct": 10, "oc": 10, "nov": 11, "dec": 12,
+    }
+    date_iso = None
+    # Pattern 1: 1990-05-14
+    m = re.search(r"\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b", s)
+    if m:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if 1900 <= y <= 2100 and 1 <= mo <= 12 and 1 <= d <= 31:
+            date_iso = f"{y:04d}-{mo:02d}-{d:02d}"
+    # Pattern 2: 14th may 1990 / 14 oct 1990 / 14 oc 1990
+    if not date_iso:
+        m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{2,9})\.?,?\s+(\d{4})\b", s, re.I)
+        if m:
+            d, mon_raw, y = int(m.group(1)), m.group(2).lower(), int(m.group(3))
+            mo = months.get(mon_raw[:3]) or months.get(mon_raw[:2])
+            if mo and 1900 <= y <= 2100 and 1 <= d <= 31:
+                date_iso = f"{y:04d}-{mo:02d}-{d:02d}"
+    # Pattern 3: 14/05/1990 or 14-05-1990
+    if not date_iso:
+        m = re.search(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b", s)
+        if m:
+            d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            if 1900 <= y <= 2100 and 1 <= mo <= 12 and 1 <= d <= 31:
+                date_iso = f"{y:04d}-{mo:02d}-{d:02d}"
+    if not date_iso:
+        return None
+
+    time_24 = None
+    mt = re.search(r"\b(\d{1,2}):(\d{2})\s*(am|pm)?\b", s, re.I)
+    if mt:
+        hh, mm = int(mt.group(1)), int(mt.group(2))
+        ap = (mt.group(3) or "").lower()
+        if ap == "pm" and hh < 12:
+            hh += 12
+        elif ap == "am" and hh == 12:
+            hh = 0
+        if 0 <= hh <= 23 and 0 <= mm <= 59:
+            time_24 = f"{hh:02d}:{mm:02d}"
+    if not time_24:
+        time_24 = "12:00"
+
+    city_val = None
+    mc = re.search(r"(?:place\s+of\s+birth|birth\s+place|born\s+in|birth\s+city|city)\s*(?:is|:|-)?\s*([A-Za-z][A-Za-z\s]{1,30}?)(?:\s+(?:and|at|on|time|tob|dob)\b|[,.]|$)", s, re.I)
+    if mc:
+        city_val = mc.group(1).strip().title()
+    return {"date": date_iso, "time": time_24, "city": city_val or "Delhi"}
+
+
+def _call_gemini_chat(question, context_str, register, tools, history=None):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = os.environ.get("GAJKESARI_GEMINI_MODEL", "gemini-2.5-flash")
     sys_txt = _build_system_prompt(register)
-    fn_decls = [{"name": t["name"], "description": t["description"], "parameters": t["inputSchema"]} for t in tools]
-    contents = [{"role": "user", "parts": [{"text": f"Context:\n{context_str}\n\nQuestion: {question}"}]}]
-    tools_used = []
+    fn_decls = _build_gemini_fn_decls(tools)
 
+    contents = []
+    for h in (history or [])[-6:]:
+        role = "model" if h.get("role") in ("assistant", "model") else "user"
+        txt = str(h.get("content") or "").strip()
+        if txt:
+            contents.append({"role": role, "parts": [{"text": txt}]})
+    contents.append({"role": "user", "parts": [{"text": f"Context:\n{context_str}\n\nQuestion: {question}"}]})
+
+    tools_used = []
+    casted_chart = None
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+
+    def _post_gemini(body_obj):
+        req = urllib.request.Request(url, data=json.dumps(body_obj).encode("utf-8"), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    use_tools = True
     for _ in range(4):
         payload = {
             "system_instruction": {"parts": [{"text": sys_txt}]},
             "contents": contents,
-            "tools": [{"function_declarations": fn_decls}],
         }
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        if use_tools and fn_decls:
+            payload["tools"] = [{"function_declarations": fn_decls}]
+        try:
+            data = _post_gemini(payload)
+        except urllib.error.HTTPError as he:
+            err_body = he.read().decode("utf-8", errors="replace")[:500]
+            print(f"[agent_engine] Gemini HTTP {he.code}: {err_body}", file=sys.stderr, flush=True)
+            if use_tools and he.code == 400 and not tools_used:
+                use_tools = False
+                data = _post_gemini({
+                    "system_instruction": {"parts": [{"text": sys_txt}]},
+                    "contents": contents,
+                })
+            else:
+                raise
         cand = data["candidates"][0]["content"]
         contents.append(cand)
         parts = cand.get("parts", [])
         calls = [p["functionCall"] for p in parts if "functionCall" in p]
         if not calls:
             text_out = "\n".join(p.get("text", "") for p in parts if "text" in p).strip()
-            return {"answer": text_out, "tools_used": tools_used, "backend": f"gemini:{model}"}
+            out = {"answer": text_out, "tools_used": tools_used, "backend": f"gemini:{model}"}
+            if casted_chart is not None:
+                out["casted_chart"] = casted_chart
+            return out
         fn_responses = []
         for fc in calls:
             t_name = fc["name"]
             t_args = fc.get("args") or {}
-            t_out = _compact_tool_result(mcp_server.call_tool(t_name, t_args))
+            raw_out = mcp_server.call_tool(t_name, t_args)
+            if t_name == "cast_chart" and isinstance(raw_out, dict) and "planets" in raw_out:
+                casted_chart = raw_out
+            t_out = _compact_tool_result(raw_out)
             tools_used.append({"tool": t_name, "arguments": t_args})
             fn_responses.append({"functionResponse": {"name": t_name, "response": {"result": t_out}}})
         contents.append({"role": "user", "parts": fn_responses})
 
-    return {"answer": "Completed tool analysis.", "tools_used": tools_used, "backend": f"gemini:{model}"}
+    out = {"answer": "Completed tool analysis.", "tools_used": tools_used, "backend": f"gemini:{model}"}
+    if casted_chart is not None:
+        out["casted_chart"] = casted_chart
+    return out
 
 
 def _build_interactive_extras(question, tools_used, chart_data, city, extra_actions=None):
@@ -177,8 +306,40 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
     sections = []
     citations = []
     extra_actions = []
+    casted_chart = None
 
     has_chart = isinstance(chart_data, dict) and "planets" in chart_data
+
+    # 0. Auto-cast chart when the user shares DOB / TOB / Place in plain English chat
+    parsed_birth = _extract_birth_details(question)
+    if parsed_birth:
+        c_args = {"date": parsed_birth["date"], "time": parsed_birth["time"], "city": parsed_birth["city"], "tz": 5.5, "name": "Seeker"}
+        try:
+            c_out = mcp_server.call_tool("cast_chart", c_args)
+            if isinstance(c_out, dict) and "planets" in c_out:
+                chart_data = c_out
+                casted_chart = c_out
+                has_chart = True
+                tools_used.append({"tool": "cast_chart", "arguments": c_args})
+                lg = c_out.get("lagna") or {}
+                jn = c_out.get("janma_nakshatra") or {}
+                ad = c_out.get("active_dasa") or {}
+                md_raw = ad.get("mahadasa")
+                ad_raw = ad.get("antardasa")
+                md_lord = md_raw.get("lord", "—") if isinstance(md_raw, dict) else (str(md_raw) if md_raw else "—")
+                ad_lord = ad_raw.get("lord", "—") if isinstance(ad_raw, dict) else (str(ad_raw) if ad_raw else "—")
+                nak_name = jn.get("nakshatra") or jn.get("name") or ""
+                sections.append(
+                    f"I have cast your sidereal birth chart for {parsed_birth['date']} at {parsed_birth['time']} ({parsed_birth['city']}): "
+                    f"{lg.get('sign', '')} Lagna ({lg.get('sign_en', '')}), Janma Nakshatra {nak_name} (Pada {jn.get('pada', '')}), "
+                    f"and active chapter {md_lord} Mahadasa with {ad_lord} Antardasa. "
+                    f"You can now ask about your career, relationships, daily Muhurat, or Vastu, and open the Kundali tab to inspect your chart."
+                )
+                extra_actions.append({"type": "open_kundali", "varga": "D1", "house": 1, "label": "View Kundali Chart"})
+                citations.append("scripts/cast_chart.py")
+        except Exception as exc:
+            print(f"[agent_engine] auto cast_chart failed: {exc}", file=sys.stderr, flush=True)
+
     planets = chart_data.get("planets", []) if has_chart else []
     if isinstance(planets, dict):
         moon_pl = planets.get("Moon")
@@ -307,7 +468,26 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
             sections.append(base_ans["answer"])
             citations.extend(base_ans.get("citations") or [])
         elif not sections:
-            sections.append("No natal chart is loaded yet. Submit your birth details to personalize chart readings, or ask about today's Muhurat or classical Shastra topics.")
+            kw_cand = next((w for w in re.findall(r"[a-zA-Z]{4,}", question or "") if w.lower() not in ("what", "when", "where", "which", "about", "today", "should", "tell", "please", "with", "from", "have", "your", "name", "place", "birth", "time")), None)
+            ref_snip = ""
+            if kw_cand:
+                try:
+                    rr = mcp_server.call_tool("search_references", {"query": kw_cand, "max_results": 1})
+                    matches = rr.get("matches") or []
+                    if matches:
+                        tools_used.append({"tool": "search_references", "arguments": {"query": kw_cand}})
+                        ref_snip = f"From {matches[0]['file']}: {matches[0].get('snippet', '').strip()[:260]}"
+                        citations.append(f"{matches[0]['file']}#L{matches[0]['line']}")
+                except Exception:
+                    pass
+            if ref_snip:
+                sections.append(ref_snip)
+            else:
+                sections.append(
+                    "I am ready to help with your Kundali, daily Muhurat, Palm Reading, or Vastu. "
+                    "To cast your chart right here in chat, share your birth date, time, and city (for example: 14 May 1992, 9:15 AM, Jaipur), "
+                    "or ask a question like 'Is today good for a meeting?' or 'Where should my work desk face?'."
+                )
 
     # Search references for an explicit shastra snippet if in Shastra mode
     if register == "shastra" and question:
@@ -319,7 +499,7 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
 
     ui_actions, followups = _build_interactive_extras(question, tools_used, chart_data, city, extra_actions)
 
-    return {
+    out = {
         "answer": "\n\n".join(sections),
         "register": register,
         "tools_used": tools_used,
@@ -328,6 +508,9 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
         "suggested_followups": followups,
         "backend": "deterministic_mcp_agent",
     }
+    if casted_chart is not None:
+        out["casted_chart"] = casted_chart
+    return out
 
 
 def run_server_agent(question, register="saral", chart_data=None, city="Delhi", palm_payload=None, history=None):
@@ -371,14 +554,14 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
 
     if gemini_key:
         try:
-            res = _call_gemini_chat(question, ctx_summary, register, mcp_server.MCP_TOOLS)
+            res = _call_gemini_chat(question, ctx_summary, register, mcp_server.MCP_TOOLS, history=history)
             res["register"] = register
-            ui_actions, followups = _build_interactive_extras(question, res.get("tools_used", []), chart_data, city)
+            ui_actions, followups = _build_interactive_extras(question, res.get("tools_used", []), res.get("casted_chart") or chart_data, city)
             res["ui_actions"] = ui_actions
             res["suggested_followups"] = followups
             return res
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[agent_engine] Gemini fallback triggered: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
 
     if openai_key:
         try:
@@ -387,13 +570,14 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
                 {"role": "user", "content": f"Context: {ctx_summary}\n\nQuestion: {question}"},
             ]
             tools_used = []
+            casted_chart = None
             for _ in range(4):
                 msg, model_name = _call_openai_chat(messages, mcp_server.MCP_TOOLS)
                 messages.append(msg)
                 t_calls = msg.get("tool_calls") or []
                 if not t_calls:
-                    ui_actions, followups = _build_interactive_extras(question, tools_used, chart_data, city)
-                    return {
+                    ui_actions, followups = _build_interactive_extras(question, tools_used, casted_chart or chart_data, city)
+                    out = {
                         "answer": msg.get("content", ""),
                         "register": register,
                         "tools_used": tools_used,
@@ -401,13 +585,19 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
                         "suggested_followups": followups,
                         "backend": f"openai:{model_name}",
                     }
+                    if casted_chart is not None:
+                        out["casted_chart"] = casted_chart
+                    return out
                 for tc in t_calls:
                     fn = tc["function"]["name"]
                     f_args = json.loads(tc["function"].get("arguments") or "{}")
-                    t_out = _compact_tool_result(mcp_server.call_tool(fn, f_args))
+                    raw_out = mcp_server.call_tool(fn, f_args)
+                    if fn == "cast_chart" and isinstance(raw_out, dict) and "planets" in raw_out:
+                        casted_chart = raw_out
+                    t_out = _compact_tool_result(raw_out)
                     tools_used.append({"tool": fn, "arguments": f_args})
                     messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(t_out)})
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[agent_engine] OpenAI fallback triggered: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
 
     return _deterministic_mcp_agent(question, register, chart_data, city, palm_payload, history=history)

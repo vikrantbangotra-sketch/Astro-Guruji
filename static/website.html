@@ -1432,8 +1432,8 @@
     function renderTodayFromChart() {
       if (!ACTIVE_CHART) return;
       const ad = ACTIVE_CHART.active_dasa || {};
-      const md = ad.mahadasa ? ad.mahadasa.lord : "—";
-      const adl = ad.antardasa ? ad.antardasa.lord : "—";
+      const md = typeof ad.mahadasa === "string" ? ad.mahadasa : (ad.mahadasa ? ad.mahadasa.lord : "—");
+      const adl = typeof ad.antardasa === "string" ? ad.antardasa : (ad.antardasa ? ad.antardasa.lord : "—");
       document.getElementById("webDasaBadge").textContent = `Dasa: ${md} / ${adl}`;
       const lg = ACTIVE_CHART.lagna || {};
       document.getElementById("webTodaySummary").textContent =
@@ -1976,9 +1976,11 @@
     }
 
     // ==================== GURU JI & ACHARYAS ====================
+    const WEB_CHAT_HISTORY = [];
     async function askGuru(question, intoCompanion = false) {
       if (!question) return;
-      const showReply = (ans, isError = false) => {
+      const showReply = (ans, isError = false, backendTag = "") => {
+        const engineLabel = backendTag.startsWith("gemini:") ? "Gemini AI" : (backendTag.startsWith("openai:") ? "OpenAI" : "Shastra Engine");
         if (intoCompanion) {
           const log = document.getElementById("rrChatLog");
           const u = document.createElement("div");
@@ -1989,14 +1991,15 @@
           const a = document.createElement("div");
           a.className = "bento-well p-2.5 leading-snug";
           if (isError) a.style.color = "var(--warn)";
-          a.textContent = ans;
+          a.textContent = isError ? ans : `[${engineLabel}] ${ans}`;
           log.appendChild(u);
           log.appendChild(a);
           log.scrollTop = log.scrollHeight;
         } else {
+          const badgeTxt = isError ? "Error" : `${WEB_REGISTER} · ${engineLabel}`;
           document.getElementById("wgAnswerBox").innerHTML = `
-            <div class="text-xs gold font-medium flex items-center gap-1.5"><span class="sg-icon">${sgMarkup("guru", 15)}</span><span>Guru Ji (${WEB_REGISTER})</span></div>
-            <div class="text-sm leading-relaxed" style="${isError ? "color: var(--warn);" : ""}">${escapeHtml(ans)}</div>
+            <div class="text-xs gold font-medium flex items-center gap-1.5"><span class="sg-icon">${sgMarkup("guru", 15)}</span><span>Guru Ji (${escapeHtml(badgeTxt)})</span></div>
+            <div class="text-sm leading-relaxed" style="white-space: pre-line; ${isError ? "color: var(--warn);" : ""}">${escapeHtml(ans)}</div>
           `;
         }
       };
@@ -2004,15 +2007,31 @@
         const resp = await fetch("/api/agent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question, register: WEB_REGISTER, chart: ACTIVE_CHART, city: document.getElementById("wmCity").value || "Delhi" })
+          body: JSON.stringify({
+            question,
+            register: WEB_REGISTER,
+            chart: ACTIVE_CHART,
+            city: document.getElementById("wmCity").value || "Delhi",
+            history: WEB_CHAT_HISTORY.slice(-8)
+          })
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) {
           showReply(data.error || `Request failed (HTTP ${resp.status}). Please try again.`, true);
           return;
         }
+        if (data.casted_chart && data.casted_chart.planets) {
+          ACTIVE_CHART = data.casted_chart;
+          const inp = ACTIVE_CHART.input || {};
+          if (inp.name) document.getElementById("webActivePersonName").textContent = inp.name;
+          renderTodayFromChart();
+          renderWebKundali();
+        }
         const ans = data.answer || data.reply || "Could not generate an answer right now.";
-        showReply(ans, false);
+        WEB_CHAT_HISTORY.push({ role: "user", content: question });
+        WEB_CHAT_HISTORY.push({ role: "assistant", content: ans.slice(0, 600) });
+        if (WEB_CHAT_HISTORY.length > 10) WEB_CHAT_HISTORY.splice(0, WEB_CHAT_HISTORY.length - 10);
+        showReply(ans, false, String(data.backend || ""));
       } catch (_) {
         showReply("Could not reach the server. Please check your connection and try again.", true);
       }
