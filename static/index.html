@@ -790,13 +790,16 @@
 
           <div id="syncStatsLine" class="text-xs engraved-sub">0 palms synced · 0 home maps synced</div>
 
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <a id="btnExportAccountData" href="/api/account/export" class="shining-btn py-2 rounded-xl text-xs text-center flex items-center justify-center gap-1">Export JSON</a>
-            <button type="button" id="btnAuthLogout" class="shining-btn py-2 rounded-xl text-xs flex items-center justify-center gap-1">
-              <span data-sg="logout" data-sg-size="13"></span>Sign Out
-            </button>
-          </div>
-          <button type="button" id="btnDeleteAccount" class="w-full py-1.5 text-xs rounded-lg opacity-75 hover:opacity-100" style="color:#F8A5A5;">Delete Account Permanently</button>
+          <button type="button" id="btnAuthLogout" class="shining-btn w-full py-2 rounded-xl text-xs flex items-center justify-center gap-1.5">
+            <span data-sg="logout" data-sg-size="13"></span>Sign Out
+          </button>
+          <details class="debossed-well rounded-xl px-3 py-2 text-xs">
+            <summary class="cursor-pointer engraved-sub font-medium">Privacy &amp; Data</summary>
+            <div class="pt-2.5 pb-1 space-y-2">
+              <a id="btnExportAccountData" href="/api/account/export" class="shining-btn w-full py-2 rounded-xl text-xs text-center block">Download My Data</a>
+              <button type="button" id="btnDeleteAccount" class="w-full py-1.5 text-xs rounded-lg opacity-80 hover:opacity-100" style="color:#F8A5A5;">Delete Account Permanently</button>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -1304,7 +1307,7 @@
             <div id="vastuSimResult" class="hidden rounded-xl px-3 py-2 border border-emerald-400/30 bg-emerald-400/5 text-xs"></div>
             <div class="flex flex-wrap gap-2 pt-1">
               <button type="button" id="btnSimulateVastu" class="shining-btn px-3 py-1.5 rounded-lg text-xs">Simulate Before / After</button>
-              <button type="button" id="btnExportHomeVastu" class="shining-btn px-3 py-1.5 rounded-lg text-xs">Export Map JSON</button>
+              <button type="button" id="btnExportHomeVastu" class="shining-btn px-3 py-1.5 rounded-lg text-xs">Save Backup</button>
               <label for="vastuFloorPlanInput" class="shining-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer">
                 Upload Floor Plan
                 <input id="vastuFloorPlanInput" type="file" accept="image/*" class="hidden" />
@@ -1517,7 +1520,7 @@
             <div class="flex items-center justify-between gap-2">
               <span class="font-medium chiseled-heading">Palm Memory (Local Device)</span>
               <div class="flex items-center gap-2">
-                <button type="button" id="btnExportPalms" class="shining-btn px-2 py-1 rounded-lg text-[11px]">Export JSON</button>
+                <button type="button" id="btnExportPalms" class="shining-btn px-2 py-1 rounded-lg text-[11px]">Save Backup</button>
                 <label for="palmSaveConsent" class="flex items-center gap-1.5 cursor-pointer engraved-sub">
                   <input id="palmSaveConsent" type="checkbox" checked class="accent-current" />
                   <span>Allow saving</span>
