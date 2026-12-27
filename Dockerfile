@@ -18,7 +18,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
-COPY app.py db.py agent_engine.py mcp_server.py SOUL.md SKILL.md ./
+COPY app.py db.py llm_proxy.py agent_engine.py mcp_server.py SOUL.md SKILL.md ./
 COPY scripts/ ./scripts/
 COPY references/ ./references/
 COPY static/ ./static/

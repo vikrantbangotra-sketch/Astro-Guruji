@@ -16,6 +16,7 @@ import sys
 import urllib.error
 import urllib.request
 
+import llm_proxy
 import mcp_server
 
 SOUL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SOUL.md")
@@ -291,7 +292,46 @@ def _build_interactive_extras(question, tools_used, chart_data, city, extra_acti
     return actions[:3], followups[:3]
 
 
-def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload, history=None):
+def select_tools_for_intent(question, ui_context=None, has_auth_user=False):
+    """Selective MCP tool loader: injects only 2 to 4 relevant tool schemas per turn."""
+    q_low = (question or "").lower()
+    active_tab = ((ui_context or {}).get("active_tab") or "").lower()
+    chosen = []
+
+    def _add(name):
+        if name not in chosen and len(chosen) < 4:
+            chosen.append(name)
+
+    if re.search(r"\b(dob|born|birth|cast|kundali|chart|lagna|dasa|dasha|yoga|career|marriage|d9|d10|transit|gochara|spouse|wife|husband|child|family)\b", q_low):
+        _add("cast_chart")
+        if re.search(r"\b(transit|gochara|today|this month|saturn|jupiter)\b", q_low):
+            _add("compute_gochara")
+    if re.search(r"\b(muhurat|muhrat|rahu|abhijit|panchang|good time|best time|auspicious|buy|car|vehicle|meeting|travel|tomorrow|today)\b", q_low) or active_tab == "muhurat":
+        _add("compute_muhurta")
+    if re.search(r"\b(vastu|direction|door|pada|dvara|bed|desk|chair|kitchen|stove|room|home map|house|office)\b", q_low) or active_tab == "vastu":
+        _add("evaluate_vastu")
+    if re.search(r"\b(palm|hand|hastarekha|line|mount|heart line|head line|life line|fate line)\b", q_low) or active_tab == "palm":
+        _add("evaluate_palm")
+    if re.search(r"\b(pdf|download|print)\b", q_low):
+        _add("generate_pdf")
+    if re.search(r"\b(acharya|astrologer|human|consult|call|book)\b", q_low):
+        _add("get_acharyas")
+    if has_auth_user and re.search(r"\b(my |saved|family|spouse|wife|husband|child|parent|profile|home map|compare)\b", q_low):
+        _add("get_user_context")
+
+    # Ensure search_references is available for classical grounding when space remains
+    if not chosen:
+        _add("search_references")
+        _add("cast_chart")
+        _add("compute_muhurta")
+    else:
+        _add("search_references")
+
+    tool_map = {t["name"]: t for t in mcp_server.MCP_TOOLS}
+    return [tool_map[n] for n in chosen if n in tool_map]
+
+
+def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload, history=None, ui_context=None, auth_user_id=None):
     """Zero-key server-side agent that selects and invokes MCP tools deterministically."""
     import app as app_mod
 
@@ -461,6 +501,25 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
         else:
             sections.append("Please cast your birth chart first before generating a Kundali PDF.")
 
+    # 3.5. Server-Authorized User Context (family profiles & saved home maps)
+    if auth_user_id and re.search(r"\b(saved|family|spouse|wife|husband|child|parent|my profiles|home map|my account)\b", q_low):
+        u_ctx = mcp_server.call_tool("get_user_context", {"include": "all"}, auth_user_id=auth_user_id)
+        tools_used.append({"tool": "get_user_context", "arguments": {"include": "all"}})
+        if u_ctx.get("authenticated"):
+            profs = u_ctx.get("profiles") or []
+            maps = u_ctx.get("vastu_maps") or []
+            palms = u_ctx.get("palm_records") or []
+            parts_txt = []
+            if profs:
+                p_list = ", ".join(f"{p['name']} ({p['relation']})" for p in profs[:5])
+                parts_txt.append(f"Saved profiles: {p_list}")
+            if palms:
+                parts_txt.append(f"Saved palm descriptors: {len(palms)}")
+            if maps:
+                parts_txt.append(f"Saved Vastu maps: {', '.join(m['property_name'] for m in maps[:3])}")
+            if parts_txt:
+                sections.append("Your account context — " + " · ".join(parts_txt) + ".")
+
     # 4. Classical Chart & Reference Grounding
     if not sections or re.search(r"\b(chart|kundali|career|marriage|dasa|dasha|vastu|transit|gochara|yoga|overview)\b", q_low):
         if has_chart:
@@ -513,8 +572,8 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
     return out
 
 
-def run_server_agent(question, register="saral", chart_data=None, city="Delhi", palm_payload=None, history=None):
-    """Execute the server-side Agentic AI over MCP tools."""
+def run_server_agent(question, register="saral", chart_data=None, city="Delhi", palm_payload=None, history=None, ui_context=None, auth_user_id=None):
+    """Execute the server-side Agentic AI over selectively loaded MCP tools."""
     if register not in ("saral", "shastra"):
         register = "saral"
 
@@ -535,13 +594,16 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
             "backend": "honesty_guardrail",
         }
 
-    # Try Cloud LLM with MCP Tool Calling if an API key is configured
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    # Build compact UI & chart context (never include raw images or full chart dumps)
     planets = (chart_data or {}).get("planets", [])
     moon_pl = planets.get("Moon") if isinstance(planets, dict) else (
         next((p for p in planets if (p.get("body") or p.get("name")) == "Moon"), None) if isinstance(planets, list) else None
     )
+    compact_ui = {}
+    if isinstance(ui_context, dict):
+        for k in ("active_tab", "varga", "selected_house", "vastu_item", "vastu_heading", "active_profile_id"):
+            if ui_context.get(k) not in (None, ""):
+                compact_ui[k] = ui_context[k]
     ctx_summary = json.dumps({
         "city": city,
         "has_natal_chart": bool(chart_data and "planets" in chart_data),
@@ -549,55 +611,37 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
         "natal_moon_lon": moon_pl.get("lon") if moon_pl else None,
         "active_dasa": (chart_data or {}).get("active_dasa"),
         "has_palm_payload": bool(palm_payload),
-        "recent_history": (history or [])[-4:],
+        "signed_in": bool(auth_user_id),
+        "ui_context": compact_ui,
     })
 
-    if gemini_key:
-        try:
-            res = _call_gemini_chat(question, ctx_summary, register, mcp_server.MCP_TOOLS, history=history)
-            res["register"] = register
-            ui_actions, followups = _build_interactive_extras(question, res.get("tools_used", []), res.get("casted_chart") or chart_data, city)
-            res["ui_actions"] = ui_actions
-            res["suggested_followups"] = followups
-            return res
-        except Exception as exc:
-            print(f"[agent_engine] Gemini fallback triggered: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+    # Selective MCP tool loading: inject only 2 to 4 relevant tool schemas
+    selected_tools = select_tools_for_intent(question, ui_context=compact_ui, has_auth_user=bool(auth_user_id))
 
-    if openai_key:
-        try:
-            messages = [
-                {"role": "system", "content": _build_system_prompt(register)},
-                {"role": "user", "content": f"Context: {ctx_summary}\n\nQuestion: {question}"},
-            ]
-            tools_used = []
-            casted_chart = None
-            for _ in range(4):
-                msg, model_name = _call_openai_chat(messages, mcp_server.MCP_TOOLS)
-                messages.append(msg)
-                t_calls = msg.get("tool_calls") or []
-                if not t_calls:
-                    ui_actions, followups = _build_interactive_extras(question, tools_used, casted_chart or chart_data, city)
-                    out = {
-                        "answer": msg.get("content", ""),
-                        "register": register,
-                        "tools_used": tools_used,
-                        "ui_actions": ui_actions,
-                        "suggested_followups": followups,
-                        "backend": f"openai:{model_name}",
-                    }
-                    if casted_chart is not None:
-                        out["casted_chart"] = casted_chart
-                    return out
-                for tc in t_calls:
-                    fn = tc["function"]["name"]
-                    f_args = json.loads(tc["function"].get("arguments") or "{}")
-                    raw_out = mcp_server.call_tool(fn, f_args)
-                    if fn == "cast_chart" and isinstance(raw_out, dict) and "planets" in raw_out:
-                        casted_chart = raw_out
-                    t_out = _compact_tool_result(raw_out)
-                    tools_used.append({"tool": fn, "arguments": f_args})
-                    messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(t_out)})
-        except Exception as exc:
-            print(f"[agent_engine] OpenAI fallback triggered: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+    def _scoped_exec(t_name, t_args):
+        return mcp_server.call_tool(t_name, t_args, auth_user_id=auth_user_id)
 
-    return _deterministic_mcp_agent(question, register, chart_data, city, palm_payload, history=history)
+    llm_res = llm_proxy.run_tool_loop(
+        system_prompt=_build_system_prompt(register),
+        question=question,
+        context_str=ctx_summary,
+        tools=selected_tools,
+        history=history,
+        tool_executor=_scoped_exec,
+    )
+    if llm_res is not None:
+        llm_res["register"] = register
+        llm_res["selected_tools"] = [t["name"] for t in selected_tools]
+        ui_actions, followups = _build_interactive_extras(
+            question, llm_res.get("tools_used", []), llm_res.get("casted_chart") or chart_data, city
+        )
+        llm_res["ui_actions"] = ui_actions
+        llm_res["suggested_followups"] = followups
+        return llm_res
+
+    det = _deterministic_mcp_agent(
+        question, register, chart_data, city, palm_payload,
+        history=history, ui_context=compact_ui, auth_user_id=auth_user_id,
+    )
+    det["selected_tools"] = [t["name"] for t in selected_tools]
+    return det

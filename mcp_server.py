@@ -139,6 +139,20 @@ MCP_TOOLS = [
             },
         },
     },
+    {
+        "name": "get_user_context",
+        "description": "Read the currently signed-in user's own saved profiles (self, spouse, family), consented Palm Memory summaries (no raw photos), and saved Home Vastu maps. Strictly scoped to the authenticated session user.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "include": {
+                    "type": "string",
+                    "enum": ["all", "profiles", "palms", "vastu_maps"],
+                    "description": "Optional subset to return",
+                },
+            },
+        },
+    },
 ]
 
 
@@ -268,6 +282,43 @@ def _tool_evaluate_vastu(args):
     )
 
 
+def _tool_get_user_context(args, auth_user_id=None):
+    # Strictly ignore any client/LLM-supplied user_id; trust ONLY server-injected auth_user_id
+    if not auth_user_id:
+        return {"authenticated": False, "message": "Guest mode active. Sign in to let Guru Ji read saved family profiles or Home Vastu maps."}
+    import db
+    state = db.get_full_user_state(auth_user_id)
+    if not state:
+        return {"authenticated": False, "message": "No account records found for this session."}
+    include = str((args or {}).get("include") or "all").lower()
+    out = {"authenticated": True, "user_name": state["user"]["display_name"]}
+    if include in ("all", "profiles"):
+        out["profiles"] = [
+            {
+                "id": p["id"], "name": p["name"], "relation": p["relation"],
+                "date": p["date"], "time": p["time"], "city": p["city"], "tz": p["tz"],
+            }
+            for p in state.get("profiles") or []
+        ]
+    if include in ("all", "palms"):
+        out["palm_records"] = [
+            {
+                "palm_id": r["palm_id"], "label": r["label"], "side": r["side"],
+                "findings": (r.get("features") or {}).get("findings") or [],
+            }
+            for r in state.get("palm_records") or []
+        ]
+    if include in ("all", "vastu_maps"):
+        out["vastu_maps"] = [
+            {
+                "property_name": m["property_name"], "property_type": m["property_type"],
+                "floor_label": m["floor_label"], "items": m.get("items") or [],
+            }
+            for m in state.get("vastu_maps") or []
+        ]
+    return out
+
+
 TOOL_DISPATCH = {
     "cast_chart": _tool_cast_chart,
     "compute_muhurta": _tool_compute_muhurta,
@@ -277,14 +328,19 @@ TOOL_DISPATCH = {
     "search_references": _tool_search_references,
     "get_acharyas": _tool_get_acharyas,
     "generate_pdf": _tool_generate_pdf,
+    "get_user_context": _tool_get_user_context,
 }
 
 
-def call_tool(name, arguments=None):
+def call_tool(name, arguments=None, auth_user_id=None):
     """Execute an MCP tool by name and return its structured JSON result."""
     if name not in TOOL_DISPATCH:
         raise ValueError(f"Unknown MCP tool: {name}")
-    return TOOL_DISPATCH[name](arguments or {})
+    safe_args = dict(arguments or {})
+    if name == "get_user_context":
+        safe_args.pop("user_id", None)
+        return _tool_get_user_context(safe_args, auth_user_id=auth_user_id)
+    return TOOL_DISPATCH[name](safe_args)
 
 
 def list_resources():

@@ -2181,18 +2181,33 @@
       loading.textContent = "Server Agent invoking MCP tools...";
       card.appendChild(loading);
       try {
+        const vi = document.getElementById("vastuItemPicker");
+        const cr = document.getElementById("compassRange");
         const resp = await fetch("/api/agent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
           body: JSON.stringify({
             question: questionText,
             register: REGISTER,
             city: (document.getElementById("loginCity").value || "Delhi").split(",")[0].trim(),
             chart: ACTIVE_CHART,
-            history: AGENT_HISTORY.slice(-6)
+            history: AGENT_HISTORY.slice(-8),
+            ui_context: {
+              active_tab: "guruji",
+              varga: VARGA,
+              selected_house: SELECTED_HOUSE,
+              vastu_item: vi ? vi.value : "",
+              vastu_heading: cr ? Number(cr.value) : 0,
+              active_profile_id: localStorage.getItem(ACTIVE_PROFILE_KEY) || ""
+            }
           })
         });
         LAST_AGENT_RESP = await resp.json();
+        if (LAST_AGENT_RESP.casted_chart && LAST_AGENT_RESP.casted_chart.planets) {
+          ACTIVE_CHART = LAST_AGENT_RESP.casted_chart;
+          renderAll();
+        }
         AGENT_HISTORY.push({ role: "user", content: questionText });
         AGENT_HISTORY.push({ role: "assistant", content: LAST_AGENT_RESP.answer || "" });
         if (AGENT_HISTORY.length > 10) AGENT_HISTORY = AGENT_HISTORY.slice(-10);

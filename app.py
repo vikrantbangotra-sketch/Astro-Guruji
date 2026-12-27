@@ -903,10 +903,12 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
         path = parsed.path
 
         if path == "/health":
+            import llm_proxy
             self._send_json({
                 "status": "ok",
                 "db": db.get_backend_name(),
                 "domain": os.environ.get("APP_DOMAIN", "https://thegajakesari.com"),
+                "llm_providers": llm_proxy.get_provider_status(),
             })
             return
 
@@ -1183,6 +1185,7 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
         if parsed.path in ("/api/ask", "/api/agent"):
             import agent_engine
             chart_data = body.get("chart")
+            auth_user = self._current_user()
             resp = agent_engine.run_server_agent(
                 question=body.get("question", ""),
                 register=body.get("register", "saral"),
@@ -1190,6 +1193,8 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
                 city=body.get("city", "Delhi"),
                 palm_payload=body.get("palm"),
                 history=body.get("history"),
+                ui_context=body.get("ui_context"),
+                auth_user_id=auth_user["id"] if auth_user else None,
             )
             self._send_json(resp)
             return

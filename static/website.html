@@ -1977,10 +1977,57 @@
 
     // ==================== GURU JI & ACHARYAS ====================
     const WEB_CHAT_HISTORY = [];
+    function getWebUiContext() {
+      const vi = document.getElementById("wvItem");
+      const vr = document.getElementById("wvRange");
+      return {
+        active_tab: WEB_TAB,
+        varga: WEB_VARGA,
+        selected_house: WEB_SELECTED_HOUSE,
+        vastu_item: vi ? vi.value : "",
+        vastu_heading: vr ? Number(vr.value) : 0,
+        active_profile_id: localStorage.getItem(ACTIVE_PROFILE_KEY) || ""
+      };
+    }
+
+    function executeWebUiAction(act) {
+      if (!act || !act.type) return;
+      if (act.type === "open_muhurta") {
+        if (act.activity && document.getElementById("wmActivity")) document.getElementById("wmActivity").value = act.activity;
+        if (act.city && document.getElementById("wmCity")) document.getElementById("wmCity").value = act.city;
+        setWebTab("muhurat");
+      } else if (act.type === "open_kundali") {
+        if (act.varga) {
+          WEB_VARGA = act.varga;
+          const vs = document.getElementById("wkVarga");
+          if (vs) vs.value = act.varga;
+        }
+        if (act.house) WEB_SELECTED_HOUSE = Number(act.house) || 1;
+        setWebTab("kundali");
+      } else if (act.type === "open_vastu") {
+        setWebTab("vastu");
+      } else if (act.type === "switch_tab" && act.tab) {
+        setWebTab(act.tab);
+      } else if (act.type === "download_pdf" && act.url) {
+        window.open(act.url, "_blank", "noopener");
+      }
+    }
+
+    function labelForBackend(backendTag) {
+      const b = String(backendTag || "");
+      if (b.startsWith("gemini:")) return "Gemini AI";
+      if (b.startsWith("groq:")) return "Groq AI";
+      if (b.startsWith("openrouter:")) return "OpenRouter AI";
+      if (b.startsWith("anthropic:")) return "Claude AI";
+      if (b.startsWith("openai:")) return "OpenAI";
+      if (b === "honesty_guardrail") return "Honesty Charter";
+      return "Shastra Engine";
+    }
+
     async function askGuru(question, intoCompanion = false) {
       if (!question) return;
-      const showReply = (ans, isError = false, backendTag = "") => {
-        const engineLabel = backendTag.startsWith("gemini:") ? "Gemini AI" : (backendTag.startsWith("openai:") ? "OpenAI" : "Shastra Engine");
+      const showReply = (ans, isError = false, backendTag = "", uiActions = []) => {
+        const engineLabel = labelForBackend(backendTag);
         if (intoCompanion) {
           const log = document.getElementById("rrChatLog");
           const u = document.createElement("div");
@@ -1989,30 +2036,61 @@
           u.style.color = "var(--gold)";
           u.textContent = question;
           const a = document.createElement("div");
-          a.className = "bento-well p-2.5 leading-snug";
-          if (isError) a.style.color = "var(--warn)";
-          a.textContent = isError ? ans : `[${engineLabel}] ${ans}`;
+          a.className = "bento-well p-2.5 leading-snug space-y-2";
+          const txtDiv = document.createElement("div");
+          if (isError) txtDiv.style.color = "var(--warn)";
+          txtDiv.textContent = isError ? ans : `[${engineLabel}] ${ans}`;
+          a.appendChild(txtDiv);
+          if (!isError && Array.isArray(uiActions) && uiActions.length) {
+            const chipRow = document.createElement("div");
+            chipRow.className = "flex flex-wrap gap-1.5 pt-1";
+            uiActions.forEach(act => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "btn-ghost px-2 py-1 text-[11px] gold";
+              btn.textContent = act.label || "Open";
+              btn.onclick = () => executeWebUiAction(act);
+              chipRow.appendChild(btn);
+            });
+            a.appendChild(chipRow);
+          }
           log.appendChild(u);
           log.appendChild(a);
           log.scrollTop = log.scrollHeight;
         } else {
+          const box = document.getElementById("wgAnswerBox");
           const badgeTxt = isError ? "Error" : `${WEB_REGISTER} · ${engineLabel}`;
-          document.getElementById("wgAnswerBox").innerHTML = `
+          box.innerHTML = `
             <div class="text-xs gold font-medium flex items-center gap-1.5"><span class="sg-icon">${sgMarkup("guru", 15)}</span><span>Guru Ji (${escapeHtml(badgeTxt)})</span></div>
             <div class="text-sm leading-relaxed" style="white-space: pre-line; ${isError ? "color: var(--warn);" : ""}">${escapeHtml(ans)}</div>
           `;
+          if (!isError && Array.isArray(uiActions) && uiActions.length) {
+            const chipRow = document.createElement("div");
+            chipRow.className = "flex flex-wrap gap-2 pt-2";
+            uiActions.forEach(act => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "btn-ghost px-3 py-1.5 text-xs gold";
+              btn.textContent = act.label || "Open";
+              btn.onclick = () => executeWebUiAction(act);
+              chipRow.appendChild(btn);
+            });
+            box.appendChild(chipRow);
+          }
         }
       };
       try {
         const resp = await fetch("/api/agent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
           body: JSON.stringify({
             question,
             register: WEB_REGISTER,
             chart: ACTIVE_CHART,
             city: document.getElementById("wmCity").value || "Delhi",
-            history: WEB_CHAT_HISTORY.slice(-8)
+            history: WEB_CHAT_HISTORY.slice(-8),
+            ui_context: getWebUiContext()
           })
         });
         const data = await resp.json().catch(() => ({}));
@@ -2031,7 +2109,7 @@
         WEB_CHAT_HISTORY.push({ role: "user", content: question });
         WEB_CHAT_HISTORY.push({ role: "assistant", content: ans.slice(0, 600) });
         if (WEB_CHAT_HISTORY.length > 10) WEB_CHAT_HISTORY.splice(0, WEB_CHAT_HISTORY.length - 10);
-        showReply(ans, false, String(data.backend || ""));
+        showReply(ans, false, String(data.backend || ""), data.ui_actions || []);
       } catch (_) {
         showReply("Could not reach the server. Please check your connection and try again.", true);
       }
