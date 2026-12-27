@@ -31,6 +31,7 @@ import cast_chart as cc  # noqa: E402
 import db  # noqa: E402
 
 SESSION_COOKIE_NAME = "gajkesari_sid"
+MOBILE_UA_RE = re.compile(r"(android|iphone|ipad|ipod|mobile|opera mini|iemobile)", re.I)
 DEFAULT_ALLOWED_ORIGINS = {
     "https://thegajakesari.com",
     "https://www.thegajakesari.com",
@@ -897,13 +898,36 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
             })
             return
 
-        if path in ("/", "/index.html"):
-            index_path = os.path.join(ROOT_DIR, "static", "index.html")
-            with open(index_path, "rb") as f:
+        if path in ("/app", "/app/", "/mobile", "/gajkesari.html"):
+            app_path = os.path.join(ROOT_DIR, "static", "index.html")
+            with open(app_path, "rb") as f:
                 content = f.read()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+            return
+
+        if path in ("/", "/index.html", "/website"):
+            qs = urllib.parse.parse_qs(parsed.query)
+            view_pref = (qs.get("view", [""])[0] or "").lower()
+            ua = self.headers.get("User-Agent") or ""
+            if path != "/website" and (view_pref == "app" or (view_pref != "desktop" and MOBILE_UA_RE.search(ua))):
+                self.send_response(302)
+                self.send_header("Location", "/app")
+                self.send_header("Vary", "User-Agent")
+                self.end_headers()
+                return
+            web_path = os.path.join(ROOT_DIR, "static", "website.html")
+            if not os.path.exists(web_path):
+                web_path = os.path.join(ROOT_DIR, "static", "index.html")
+            with open(web_path, "rb") as f:
+                content = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Vary", "User-Agent")
             self.end_headers()
             self.wfile.write(content)
             return

@@ -1,0 +1,1994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gajkesari · thegajakesari.com</title>
+  <meta name="description" content="Gajkesari desktop workspace for Vedic Astrology, Panchang Muhurat, Hastarekha Palmistry, and Vastu Shastra." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #0B0E14;
+      --bg-elevated: #101520;
+      --bg-card: #131926;
+      --bg-well: #0E131D;
+      --border-hairline: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(229, 197, 123, 0.36);
+      --ink: #F3EFE6;
+      --ink-muted: #94A0B4;
+      --gold: #E5C57B;
+      --gold-soft: rgba(229, 197, 123, 0.12);
+      --ok: #5BD39A;
+      --warn: #F08A8A;
+      --amber: #E5B96B;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(960px 560px at 14% -8%, rgba(229, 197, 123, 0.07), transparent 62%),
+        radial-gradient(760px 460px at 92% 4%, rgba(92, 120, 170, 0.08), transparent 60%),
+        var(--bg-canvas);
+      color: var(--ink);
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .bento-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+    }
+    .bento-well {
+      background: var(--bg-well);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+    }
+    .btn-gold {
+      background: var(--gold);
+      color: #14110A;
+      border: 1px solid var(--gold);
+      border-radius: 10px;
+      font-weight: 500;
+      transition: opacity 140ms ease, transform 120ms ease;
+      cursor: pointer;
+    }
+    .btn-gold:hover { opacity: 0.92; }
+    .btn-gold:active { transform: translateY(1px); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ink);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      font-weight: 500;
+      transition: background 140ms ease, border-color 140ms ease;
+      cursor: pointer;
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+    .btn-ghost.is-active {
+      background: var(--gold-soft);
+      border-color: var(--border-strong);
+      color: var(--gold);
+    }
+    .field-input {
+      background: var(--bg-well);
+      color: var(--ink);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 8px 12px;
+      width: 100%;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 140ms ease;
+    }
+    .field-input:focus {
+      border-color: var(--border-strong);
+    }
+    .field-input option {
+      background: #0F141F;
+      color: var(--ink);
+    }
+    .sg-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .sg-icon svg { display: block; }
+    .nav-rail-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      color: var(--ink-muted);
+      font-size: 13px;
+      font-weight: 500;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      transition: all 140ms ease;
+    }
+    .nav-rail-btn:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .nav-rail-btn.is-active {
+      color: var(--gold);
+      background: var(--gold-soft);
+      border-color: rgba(229, 197, 123, 0.25);
+    }
+    .web-grid {
+      display: grid;
+      grid-template-columns: 236px minmax(0, 1fr) 304px;
+      gap: 20px;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      align-items: start;
+    }
+    .web-grid.right-collapsed {
+      grid-template-columns: 236px minmax(0, 1fr);
+    }
+    .web-grid.right-collapsed #rightCompanionRail {
+      display: none;
+    }
+    .sticky-rail {
+      position: sticky;
+      top: 84px;
+    }
+    .muted { color: var(--ink-muted); }
+    .gold { color: var(--gold); }
+    @media (max-width: 1120px) {
+      .web-grid, .web-grid.right-collapsed {
+        grid-template-columns: 210px minmax(0, 1fr);
+      }
+      #rightCompanionRail { display: none; }
+    }
+    @media (max-width: 820px) {
+      .web-grid, .web-grid.right-collapsed {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 12px 16px 32px;
+      }
+      #leftNavRail { position: static; }
+      #mobileSwitchBanner { display: flex; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Narrow viewport helper banner -->
+  <div id="mobileSwitchBanner" class="hidden items-center justify-between gap-3 px-4 py-2 text-xs" style="background: rgba(229,197,123,0.12); border-bottom: 1px solid rgba(229,197,123,0.28);">
+    <span>Viewing desktop layout on a smaller screen.</span>
+    <a href="/app" class="btn-gold px-3 py-1 text-xs whitespace-nowrap">Open Mobile App</a>
+  </div>
+
+  <!-- ==================== 1. SPLIT GATEWAY (Facebook style first visit entry) ==================== -->
+  <section id="gatewayView" class="min-h-screen flex items-center justify-center px-6 py-10">
+    <div class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <!-- Left Editorial Column -->
+      <div class="lg:col-span-7 space-y-6">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl flex items-center justify-center" style="background: #0D1016; border: 1px solid rgba(229,197,123,0.4);">
+            <span data-sg="home" data-sg-size="24" class="gold"></span>
+          </div>
+          <div>
+            <div class="text-xl font-semibold tracking-tight">Gajkesari</div>
+            <div class="text-xs muted">thegajakesari.com · Classical Jyotisha, Hastarekha &amp; Vastu</div>
+          </div>
+        </div>
+
+        <div class="space-y-3 max-w-xl">
+          <h1 class="text-3xl sm:text-4xl font-semibold leading-tight tracking-tight">
+            Calm, deterministic Vedic wisdom built for everyday clarity.
+          </h1>
+          <p class="text-sm sm:text-base muted leading-relaxed">
+            Cast sidereal birth charts, discover daily Panchang Muhurat windows, inspect actual palm creases, and map your home directions with zero fear tactics and full classical reasoning.
+          </p>
+        </div>
+
+        <!-- Live Panchang & Muhurat Teaser -->
+        <div class="bento-card p-5 space-y-3 max-w-xl">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-medium gold">
+              <span data-sg="muhurat" data-sg-size="16"></span>
+              <span>Live Today's Panchang · Delhi</span>
+            </div>
+            <span id="gwRightNowBadge" class="text-xs px-2.5 py-0.5 rounded-full bento-well muted">Loading</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="bento-well p-3">
+              <div class="muted">Tithi</div>
+              <div id="gwTithi" class="font-medium mt-0.5">Loading</div>
+            </div>
+            <div class="bento-well p-3">
+              <div class="muted">Nakshatra</div>
+              <div id="gwStar" class="font-medium mt-0.5">Loading</div>
+            </div>
+            <div class="bento-well p-3">
+              <div class="muted">Abhijit</div>
+              <div id="gwAbhijit" class="font-medium mt-0.5 gold">Loading</div>
+            </div>
+            <div class="bento-well p-3">
+              <div class="muted">Rahu Kaal</div>
+              <div id="gwRahu" class="font-medium mt-0.5" style="color: var(--warn);">Loading</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Compact Feature Pillars -->
+        <div class="grid grid-cols-2 gap-3 max-w-xl text-xs">
+          <div class="bento-well p-3.5 flex items-start gap-2.5">
+            <span data-sg="kundali" data-sg-size="18" class="gold mt-0.5"></span>
+            <div>
+              <div class="font-medium">Dual Register Charts</div>
+              <div class="muted mt-0.5">Switch between Saral clarity and Shastra proof anytime.</div>
+            </div>
+          </div>
+          <div class="bento-well p-3.5 flex items-start gap-2.5">
+            <span data-sg="palm" data-sg-size="18" class="gold mt-0.5"></span>
+            <div>
+              <div class="font-medium">Real Crease Analysis</div>
+              <div class="muted mt-0.5">Transient RAM vision tracing with optional Palm Memory.</div>
+            </div>
+          </div>
+          <div class="bento-well p-3.5 flex items-start gap-2.5">
+            <span data-sg="vastu" data-sg-size="18" class="gold mt-0.5"></span>
+            <div>
+              <div class="font-medium">16 Zone &amp; 32 Pada Vastu</div>
+              <div class="muted mt-0.5">40 everyday items with zero demolition remedies.</div>
+            </div>
+          </div>
+          <div class="bento-well p-3.5 flex items-start gap-2.5">
+            <span data-sg="lock" data-sg-size="18" class="gold mt-0.5"></span>
+            <div>
+              <div class="font-medium">Zero Fear Charter</div>
+              <div class="muted mt-0.5">No death timing, medical verdicts, or upsell scares.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Entry Card -->
+      <div class="lg:col-span-5">
+        <div class="bento-card p-6 space-y-5">
+          <div class="bento-well p-1 grid grid-cols-3 gap-1 text-xs">
+            <button type="button" data-gw-tab="login" class="gw-tab-btn btn-ghost is-active py-2 rounded-lg text-center">Sign In</button>
+            <button type="button" data-gw-tab="register" class="gw-tab-btn btn-ghost py-2 rounded-lg text-center">Create Account</button>
+            <button type="button" data-gw-tab="guest" class="gw-tab-btn btn-ghost py-2 rounded-lg text-center">Quick Chart</button>
+          </div>
+
+          <!-- Gateway Sign In / Register -->
+          <form id="gwAuthForm" class="space-y-3">
+            <div id="gwNameWrap" class="hidden">
+              <label for="gwName" class="block text-xs muted mb-1">Display Name</label>
+              <input id="gwName" type="text" placeholder="e.g. Aarav Sharma" class="field-input" />
+            </div>
+            <div>
+              <label for="gwEmail" class="block text-xs muted mb-1">Email</label>
+              <input id="gwEmail" type="email" required placeholder="you@thegajakesari.com" class="field-input" />
+            </div>
+            <div>
+              <label for="gwPassword" class="block text-xs muted mb-1">Password</label>
+              <input id="gwPassword" type="password" required minlength="8" placeholder="At least 8 characters" class="field-input" />
+            </div>
+            <div id="gwAuthErr" class="hidden text-xs px-3 py-2 rounded-lg" style="background: rgba(240,138,138,0.12); color: var(--warn); border: 1px solid rgba(240,138,138,0.3);"></div>
+            <button type="submit" id="gwAuthSubmit" class="btn-gold w-full py-2.5 text-sm">Sign In to Workspace</button>
+          </form>
+
+          <!-- Gateway Quick Guest Birth Chart -->
+          <form id="gwGuestForm" class="hidden space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="gwGuestName" class="block text-xs muted mb-1">Your Name</label>
+                <input id="gwGuestName" type="text" required placeholder="Aarav" class="field-input" />
+              </div>
+              <div>
+                <label for="gwGuestCity" class="block text-xs muted mb-1">Birth City</label>
+                <input id="gwGuestCity" type="text" required placeholder="Delhi" class="field-input" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="gwGuestDate" class="block text-xs muted mb-1">Birth Date</label>
+                <input id="gwGuestDate" type="date" required class="field-input" />
+              </div>
+              <div>
+                <label for="gwGuestTime" class="block text-xs muted mb-1">Birth Time</label>
+                <input id="gwGuestTime" type="time" required class="field-input" />
+              </div>
+            </div>
+            <button type="submit" class="btn-gold w-full py-2.5 text-sm">Cast Kundali &amp; Enter</button>
+          </form>
+
+          <div class="border-t border-white/10 pt-4 space-y-2.5">
+            <button type="button" id="btnGwSkip" class="btn-ghost w-full py-2.5 text-xs">Skip &amp; Explore Workspace as Guest</button>
+            <div class="flex items-center justify-between text-xs muted">
+              <span class="flex items-center gap-1.5"><span data-sg="lock" data-sg-size="13"></span><span>Synced with mobile app</span></span>
+              <a href="/app" class="gold hover:underline">Open Mobile App</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. STICKY THREE ZONE TOP BAR ==================== -->
+  <header id="webTopBar" class="hidden sticky top-0 z-40 h-16 px-6 flex items-center justify-between gap-4" style="background: rgba(11, 14, 20, 0.86); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border-hairline);">
+    <!-- Left Brand -->
+    <button type="button" onclick="setWebTab('today')" class="flex items-center gap-2.5 shrink-0 bg-transparent border-0 text-left cursor-pointer" style="color: var(--ink);">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: #101520; border: 1px solid rgba(229,197,123,0.35);">
+        <span data-sg="home" data-sg-size="19" class="gold"></span>
+      </div>
+      <div>
+        <div class="text-sm font-semibold leading-tight">Gajkesari</div>
+        <div class="text-[11px] muted leading-tight">thegajakesari.com</div>
+      </div>
+    </button>
+
+    <!-- Center Quick Ask / Jump Bar -->
+    <form id="webQuickSearchForm" class="flex-1 max-w-md hidden sm:flex items-center gap-2 px-3 h-10 rounded-xl" style="background: var(--bg-well); border: 1px solid var(--border-hairline);">
+      <span data-sg="sparkles" data-sg-size="15" class="gold"></span>
+      <input id="webQuickSearch" type="text" placeholder="Jump to Kundali, Vastu, Palm, or ask Guru Ji..." class="w-full bg-transparent text-xs focus:outline-none" style="color: var(--ink);" />
+      <button type="submit" class="text-xs gold font-medium shrink-0 bg-transparent border-0 cursor-pointer">Go</button>
+    </form>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="bento-well p-1 flex items-center gap-1 text-xs">
+        <button type="button" id="webBtnSaral" class="btn-ghost is-active px-2.5 py-1 rounded-lg text-xs">Saral</button>
+        <button type="button" id="webBtnShastra" class="btn-ghost px-2.5 py-1 rounded-lg text-xs">Shastra</button>
+      </div>
+      <button type="button" id="webActivePersonPill" onclick="openWebAccountModal()" class="btn-ghost hidden md:flex items-center gap-1.5 px-3 h-9 text-xs">
+        <span data-sg="profile" data-sg-size="15"></span>
+        <span id="webActivePersonName">No Profile</span>
+      </button>
+      <button type="button" id="webAccountBtn" onclick="openWebAccountModal()" class="btn-ghost flex items-center gap-1.5 px-3 h-9 text-xs">
+        <span data-sg="cloud" data-sg-size="15" class="gold"></span>
+        <span id="webAccountLabel">Guest</span>
+      </button>
+      <button type="button" id="btnToggleRightRail" class="btn-ghost hidden lg:flex items-center justify-center w-9 h-9" title="Toggle Companion Rail">
+        <span data-sg="panel" data-sg-size="16"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 3. THREE COLUMN DESKTOP WORKSPACE ==================== -->
+  <div id="workspaceShell" class="hidden web-grid">
+    <!-- Left Sticky Navigation & Family Profiles Rail -->
+    <aside id="leftNavRail" class="sticky-rail space-y-4">
+      <nav class="bento-card p-3 space-y-1">
+        <div class="px-2.5 pt-1 pb-2 text-[11px] uppercase tracking-wider muted">Workspace</div>
+        <button type="button" data-wtab="today" class="nav-rail-btn is-active"><span data-sg="home" data-sg-size="17"></span><span>Today</span></button>
+        <button type="button" data-wtab="muhurat" class="nav-rail-btn"><span data-sg="muhurat" data-sg-size="17"></span><span>Muhurat</span></button>
+        <button type="button" data-wtab="kundali" class="nav-rail-btn"><span data-sg="kundali" data-sg-size="17"></span><span>Kundali</span></button>
+        <button type="button" data-wtab="palm" class="nav-rail-btn"><span data-sg="palm" data-sg-size="17"></span><span>Palm Reading</span></button>
+        <button type="button" data-wtab="vastu" class="nav-rail-btn"><span data-sg="vastu" data-sg-size="17"></span><span>Vastu Studio</span></button>
+        <button type="button" data-wtab="guruji" class="nav-rail-btn"><span data-sg="guru" data-sg-size="17"></span><span>Guru Ji</span></button>
+        <button type="button" data-wtab="acharyas" class="nav-rail-btn"><span data-sg="acharyas" data-sg-size="17"></span><span>Acharyas</span></button>
+      </nav>
+
+      <div class="bento-card p-3 space-y-2">
+        <div class="flex items-center justify-between px-1.5">
+          <div class="text-[11px] uppercase tracking-wider muted">Saved People</div>
+          <button type="button" onclick="openWebAccountModal(true)" class="text-xs gold flex items-center gap-1 bg-transparent border-0 cursor-pointer">
+            <span data-sg="plus" data-sg-size="13"></span>Add
+          </button>
+        </div>
+        <div id="railProfilesList" class="space-y-1 text-xs"></div>
+      </div>
+
+      <div class="bento-card p-3 space-y-1 text-xs">
+        <a href="/app" class="nav-rail-btn no-underline"><span data-sg="phone" data-sg-size="16"></span><span>Open Mobile App</span></a>
+        <button type="button" id="btnShowGateway" class="nav-rail-btn"><span data-sg="sparkles" data-sg-size="16"></span><span>Welcome Overview</span></button>
+        <button type="button" onclick="openWebAccountModal()" class="nav-rail-btn"><span data-sg="settings" data-sg-size="16"></span><span>Account &amp; Data</span></button>
+      </div>
+    </aside>
+
+    <!-- Center Fluid Stage -->
+    <main class="min-w-0 space-y-5">
+      <!-- TAB: TODAY -->
+      <section id="wtab-today" class="space-y-5">
+        <div class="bento-card p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs uppercase tracking-wider gold font-medium">Personal Sky Today</div>
+            <span id="webDasaBadge" class="bento-well px-3 py-1 text-xs muted">Dasa: Add profile</span>
+          </div>
+          <p id="webTodaySummary" class="text-base sm:text-lg leading-relaxed max-w-2xl">
+            Add your birth profile or continue as guest to view today's sidereal Panchang, auspicious Muhurat windows, and live planetary transits.
+          </p>
+          <div class="flex flex-wrap gap-2.5 pt-1">
+            <button type="button" onclick="setWebTab('muhurat')" class="btn-gold px-4 py-2 text-xs">Find Today's Muhurat</button>
+            <button type="button" onclick="setWebTab('kundali')" class="btn-ghost px-4 py-2 text-xs">Open Kundali</button>
+            <button type="button" onclick="setWebTab('palm')" class="btn-ghost px-4 py-2 text-xs">Scan Palm</button>
+            <button type="button" onclick="setWebTab('vastu')" class="btn-ghost px-4 py-2 text-xs">Vastu Studio</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bento-card p-5 space-y-1">
+            <div class="text-xs muted">Tithi</div>
+            <div id="webTodayTithi" class="text-lg font-semibold gold">Loading</div>
+          </div>
+          <div class="bento-card p-5 space-y-1">
+            <div class="text-xs muted">Nakshatra</div>
+            <div id="webTodayStar" class="text-lg font-semibold gold">Loading</div>
+          </div>
+          <div class="bento-card p-5 space-y-1">
+            <div class="text-xs muted">Abhijit Muhurta</div>
+            <div id="webTodayAbhijit" class="text-lg font-semibold gold">Loading</div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <h2 class="text-sm font-semibold uppercase tracking-wider muted">Active Planetary Transits (Gochara)</h2>
+          <div id="webTransitsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bento-card p-4 text-xs muted">Add a birth profile to compute personalized planetary transits with Vedha checks from your Natal Moon.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: MUHURAT (Split Pane) -->
+      <section id="wtab-muhurat" class="hidden space-y-5">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div class="xl:col-span-4 bento-card p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-semibold">Panchang Muhurat Finder</h2>
+              <p class="text-xs muted mt-0.5">Windows anchored to true local sunrise and sunset.</p>
+            </div>
+            <form id="webMuhuratForm" class="space-y-3">
+              <div>
+                <label for="wmActivity" class="block text-xs muted mb-1">Activity Intent</label>
+                <select id="wmActivity" class="field-input">
+                  <option value="general">General Auspicious Work</option>
+                  <option value="buy_vehicle">Buying Vehicle or Machinery</option>
+                  <option value="business_launch">Business Launch or Deal</option>
+                  <option value="travel">Starting a Journey</option>
+                  <option value="home_entry">House Warming (Griha Pravesh)</option>
+                  <option value="study">Starting Study or Exam Prep</option>
+                  <option value="meeting">Important Meeting</option>
+                  <option value="investment">Financial Investment</option>
+                </select>
+              </div>
+              <div>
+                <label for="wmCity" class="block text-xs muted mb-1">City</label>
+                <input id="wmCity" type="text" value="Delhi" class="field-input" />
+              </div>
+              <div>
+                <label for="wmDate" class="block text-xs muted mb-1">Date</label>
+                <input id="wmDate" type="date" class="field-input" />
+              </div>
+              <button type="submit" class="btn-gold w-full py-2.5 text-xs">Find Best Windows</button>
+            </form>
+            <div class="space-y-2 pt-2 border-t border-white/10">
+              <div class="text-xs uppercase tracking-wider muted">Dosha Kala &amp; Key Timings</div>
+              <div id="wmDoshaList" class="space-y-2 text-xs"></div>
+            </div>
+          </div>
+
+          <div class="xl:col-span-8 space-y-4">
+            <div class="bento-card p-5 space-y-1.5">
+              <div class="text-xs uppercase tracking-wider muted">Right Now Status</div>
+              <div id="wmRightNowText" class="text-sm font-medium">Loading live Panchang...</div>
+            </div>
+            <div class="space-y-3">
+              <h3 class="text-xs uppercase tracking-wider muted font-medium">Top Recommended Windows</h3>
+              <div id="wmWindowsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: KUNDALI (Split Pane) -->
+      <section id="wtab-kundali" class="hidden space-y-5">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div class="xl:col-span-6 bento-card p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="bento-well p-1 flex items-center gap-1 text-xs">
+                <button type="button" id="wkNorth" class="btn-ghost is-active px-3 py-1 rounded-lg">North</button>
+                <button type="button" id="wkSouth" class="btn-ghost px-3 py-1 rounded-lg">South</button>
+              </div>
+              <select id="wkVarga" class="field-input w-auto text-xs py-1.5">
+                <option value="D1">D1 · Birth Chart (Rasi)</option>
+                <option value="D9">D9 · Navamsa</option>
+                <option value="D10">D10 · Dasamsa</option>
+              </select>
+            </div>
+            <div class="bento-well p-4 flex items-center justify-center">
+              <div id="wkChartSvg" class="w-full max-w-[360px] aspect-square flex items-center justify-center text-xs muted">
+                Add a birth profile to render your sidereal chart.
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs muted">
+              <span>Tap any house to inspect lord, sign, and planets</span>
+              <a id="wkPdfLink" href="#" class="hidden btn-ghost px-3 py-1.5 text-xs gold no-underline">Download PDF</a>
+            </div>
+          </div>
+
+          <div class="xl:col-span-6 space-y-4">
+            <div class="bento-card p-5 space-y-2" id="wkHousePanel">
+              <div class="text-xs uppercase tracking-wider gold">House Inspector</div>
+              <div class="text-sm muted">Select a birth profile and tap any house to examine its classical reading.</div>
+            </div>
+            <div class="bento-card p-5 space-y-3">
+              <div class="text-xs uppercase tracking-wider muted">Verified Classical Yogas</div>
+              <div id="wkYogaList" class="space-y-2.5 text-xs muted">No yogas computed yet.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: PALM READING (Split Pane) -->
+      <section id="wtab-palm" class="hidden space-y-5">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <!-- Left: Real Palm Image & Overlay -->
+          <div class="xl:col-span-6 bento-card p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-semibold">Hastarekha Palm Scanner</h2>
+                <p class="text-xs muted">Transient RAM vision analysis. Raw photos are never saved.</p>
+              </div>
+              <select id="wpSide" class="field-input w-auto text-xs py-1.5">
+                <option value="right">Right Hand</option>
+                <option value="left">Left Hand</option>
+              </select>
+            </div>
+
+            <div class="relative w-full aspect-[4/3] bento-well overflow-hidden flex items-center justify-center">
+              <div id="wpEmptyHint" class="text-center px-6 space-y-2">
+                <div class="flex justify-center"><span data-sg="palm" data-sg-size="34" class="gold"></span></div>
+                <div class="text-xs muted">Upload a clear palm photo taken in even light, or use the mobile camera app.</div>
+              </div>
+              <img id="wpOrigImg" alt="Uploaded palm preview" class="hidden absolute inset-0 w-full h-full object-contain" />
+              <img id="wpEnhImg" alt="Enhanced palm crease view" class="hidden absolute inset-0 w-full h-full object-contain" />
+              <svg id="wpOverlaySvg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" class="hidden absolute inset-0 w-full h-full pointer-events-none"></svg>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="btn-gold px-4 py-2 text-xs cursor-pointer">
+                Upload Palm Photo
+                <input id="wpFileInput" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button type="button" id="wpToggleEnh" class="btn-ghost px-3 py-2 text-xs hidden">Enhanced View</button>
+              <button type="button" id="wpToggleLines" class="btn-ghost is-active px-3 py-2 text-xs hidden">Lines ON</button>
+            </div>
+
+            <div id="wpStatus" class="text-xs muted">Ready to scan a palm photo.</div>
+            <div id="wpLineLegend" class="flex flex-wrap gap-1.5"></div>
+
+            <!-- Palm Memory Bar -->
+            <div class="border-t border-white/10 pt-3 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium gold">Biometric Palm Memory</span>
+                <label class="flex items-center gap-1.5 muted cursor-pointer">
+                  <input id="wpSaveConsent" type="checkbox" checked />
+                  <span>Allow saving descriptor</span>
+                </label>
+              </div>
+              <div id="wpMatchBanner" class="text-xs muted bento-well px-3 py-2">Upload a palm to generate its non reversible Palm ID and match returning scans.</div>
+              <div id="wpSaveBar" class="hidden flex items-center gap-2">
+                <input id="wpLabelInput" type="text" placeholder="Label e.g. My Right Hand" class="field-input text-xs py-1.5" />
+                <button type="button" id="wpBtnRemember" class="btn-gold px-3 py-1.5 text-xs shrink-0">Remember</button>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div id="wpSavedChips" class="flex flex-wrap gap-1.5"></div>
+                <button type="button" id="wpBtnExport" class="btn-ghost px-2.5 py-1 text-xs">Export JSON</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Hastarekha Report & Manual Corrections -->
+          <div class="xl:col-span-6 bento-card p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="wpMode" class="block text-xs muted mb-1">Reading Tradition</label>
+                <select id="wpMode" class="field-input text-xs">
+                  <option value="compare">Compare Indian &amp; Western</option>
+                  <option value="indian">Indian (Samudrika)</option>
+                  <option value="western">Western (Cheiro / Benham)</option>
+                </select>
+              </div>
+              <label class="flex items-center gap-2 text-xs muted mt-5 cursor-pointer">
+                <input id="wpCombined" type="checkbox" />
+                <span>Combine with Birth Chart</span>
+              </label>
+            </div>
+            <div>
+              <label for="wpQuestion" class="block text-xs muted mb-1">Ask a specific question</label>
+              <input id="wpQuestion" type="text" placeholder="e.g. What do my Head and Fate lines suggest about career focus?" class="field-input text-xs" />
+            </div>
+            <button type="button" id="wpBtnAnalyze" class="btn-gold w-full py-2.5 text-xs">Analyze Palm Features</button>
+
+            <div id="wpReportOut" class="space-y-3 text-xs">
+              <div class="bento-well p-4 muted">Upload a clear palm photo and click Analyze Palm Features to see structured classical observations attributed to detected lines.</div>
+            </div>
+
+            <details class="bento-well p-3 text-xs">
+              <summary class="cursor-pointer font-medium">Manual Line Corrections (Optional)</summary>
+              <div class="grid grid-cols-2 gap-2.5 pt-3">
+                <select id="wpManHead" class="field-input text-xs py-1.5">
+                  <option value="">Head Line: Auto</option>
+                  <option value="straight_across">Straight across</option>
+                  <option value="descends_moon">Slopes toward Moon</option>
+                </select>
+                <select id="wpManHeart" class="field-input text-xs py-1.5">
+                  <option value="">Heart Line: Auto</option>
+                  <option value="clear_upper">Clear upper line</option>
+                  <option value="straight_short">Short straight</option>
+                </select>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: VASTU STUDIO (Split Pane) -->
+      <section id="wtab-vastu" class="hidden space-y-5">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <!-- Left: Interactive 16 Zone & 32 Pada Dial -->
+          <div class="xl:col-span-5 bento-card p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-semibold">Vastu Studio</h2>
+                <p class="text-xs muted">16 zones, 32 Padas, and 40 everyday items.</p>
+              </div>
+              <span class="bento-well px-2.5 py-1 text-[11px] muted">Desktop Dial</span>
+            </div>
+
+            <div>
+              <label for="wvItem" class="block text-xs muted mb-1">Select Item or Feature</label>
+              <select id="wvItem" class="field-input text-xs">
+                <option value="work_chair">Work Chair (Facing)</option>
+                <option value="bed_head">Sleeping Head Direction</option>
+                <option value="main_door">Main Entrance (32 Padas)</option>
+                <option value="kitchen_stove">Kitchen Stove</option>
+                <option value="meditation">Puja / Meditation</option>
+              </select>
+            </div>
+
+            <div class="bento-well p-4 flex flex-col items-center gap-3">
+              <svg id="wvCompassSvg" viewBox="0 0 240 240" class="w-60 h-60">
+                <circle cx="120" cy="120" r="102" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1.2" />
+                <circle cx="120" cy="120" r="76" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+                <path id="wvTargetArc" fill="none" stroke="rgba(91,211,154,0.45)" stroke-width="10" />
+                <path id="wvAvoidArc" fill="none" stroke="rgba(240,138,138,0.40)" stroke-width="10" />
+                <text x="120" y="14" text-anchor="middle" fill="#E5C57B" font-size="11" font-weight="600">N</text>
+                <text x="229" y="124" text-anchor="middle" fill="#94A0B4" font-size="11">E</text>
+                <text x="120" y="236" text-anchor="middle" fill="#94A0B4" font-size="11">S</text>
+                <text x="11" y="124" text-anchor="middle" fill="#94A0B4" font-size="11">W</text>
+                <g id="wvNeedleGroup" transform="rotate(0 120 120)">
+                  <polygon points="120,34 126,120 120,134 114,120" fill="#E5C57B" />
+                  <circle cx="120" cy="120" r="5" fill="#F3EFE6" />
+                </g>
+              </svg>
+              <div class="text-center">
+                <div id="wvHeadingLabel" class="text-2xl font-semibold gold tabular-nums">90° E</div>
+                <div id="wvCueText" class="text-xs muted">Drag the dial to evaluate direction</div>
+              </div>
+              <input id="wvRange" type="range" min="0" max="359" value="90" class="w-full" style="accent-color: #E5C57B;" />
+            </div>
+
+            <div class="text-xs muted bento-well p-3 space-y-1">
+              <div class="font-medium gold">How to measure</div>
+              <div id="wvMeasureHint">Stand where you sit or place the item and align toward the recommended direction.</div>
+            </div>
+          </div>
+
+          <!-- Right: Verdict, Remedies, Astro Vastu & Home Map -->
+          <div class="xl:col-span-7 space-y-4">
+            <div class="bento-card p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="wvVerdictTitle" class="text-sm font-semibold">Evaluation</h3>
+                <span id="wvZonePadaPill" class="bento-well px-3 py-1 text-xs gold">E · E4</span>
+              </div>
+              <p id="wvGuidance" class="text-xs muted leading-relaxed">Select an item and adjust heading degrees.</p>
+              <div id="wvRemedyList" class="space-y-1.5 text-xs"></div>
+              <div id="wvAstroBlock" class="hidden border-t border-white/10 pt-3 text-xs space-y-1"></div>
+            </div>
+
+            <div class="bento-card p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-semibold">My Home Vastu Map</h3>
+                <span id="wvMapScore" class="text-xs gold">0 items</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select id="wvPropSelect" class="field-input text-xs py-1.5">
+                  <option value="Home">Home</option>
+                  <option value="Office">Office</option>
+                  <option value="Plot">Plot</option>
+                </select>
+                <input id="wvFloorInput" type="text" value="Ground Floor" class="field-input text-xs py-1.5" />
+                <input id="wvRoomInput" type="text" placeholder="Room name e.g. Study" class="field-input text-xs py-1.5" />
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="wvBtnSaveMap" class="btn-gold px-3.5 py-1.5 text-xs">Save Placement</button>
+                <button type="button" id="wvBtnSim" class="btn-ghost px-3.5 py-1.5 text-xs">Simulate Ideal</button>
+                <button type="button" id="wvBtnExportMap" class="btn-ghost px-3.5 py-1.5 text-xs">Export JSON</button>
+              </div>
+              <div id="wvSimOut" class="hidden bento-well p-3 text-xs gold"></div>
+              <div id="wvMapList" class="space-y-1.5 text-xs"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: GURU JI -->
+      <section id="wtab-guruji" class="hidden space-y-4">
+        <div class="bento-card p-5 space-y-4">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-gq="Give me an overview of my active Dasha and core strengths." class="gq-chip btn-ghost is-active px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="sparkles" data-sg-size="14"></span>Chart Summary</button>
+            <button type="button" data-gq="How does my career and tenth house look?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="career" data-sg-size="14"></span>Career &amp; D10</button>
+            <button type="button" data-gq="What do my relationships and seventh house indicate?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="heart" data-sg-size="14"></span>Relationships</button>
+            <button type="button" data-gq="Which direction should my work chair face for focus?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="vastu" data-sg-size="14"></span>Work Chair</button>
+          </div>
+          <div id="wgAnswerBox" class="bento-well p-5 space-y-2 text-sm leading-relaxed">
+            <div class="text-xs gold font-medium flex items-center gap-1.5"><span data-sg="guru" data-sg-size="15"></span><span>Guru Ji Response</span></div>
+            <div class="muted text-xs">Choose a topic above or ask anything below to receive a grounded Shastra or Saral answer.</div>
+          </div>
+          <form id="wgForm" class="flex gap-2">
+            <input id="wgInput" type="text" placeholder="Ask about your chart, Muhurat, Palm, or Vastu..." class="field-input" />
+            <button type="submit" class="btn-gold px-5 py-2 text-xs shrink-0">Ask Guru Ji</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB: ACHARYAS -->
+      <section id="wtab-acharyas" class="hidden space-y-4">
+        <div>
+          <h2 class="text-base font-semibold">Verified Acharyas</h2>
+          <p class="text-xs muted mt-0.5">Book human consultations grounded in classical texts.</p>
+        </div>
+        <div id="waGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <footer class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs muted">
+        <span class="flex items-center gap-1.5"><span data-sg="lock" data-sg-size="13"></span><span>thegajakesari.com · Shastra Grounded &amp; Zero Fear Charter</span></span>
+        <a href="/app" class="gold hover:underline">Switch to Mobile App View</a>
+      </footer>
+    </main>
+
+    <!-- Right Sticky Companion Rail -->
+    <aside id="rightCompanionRail" class="sticky-rail space-y-4">
+      <!-- Live Panchang Summary -->
+      <div class="bento-card p-4 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-medium gold flex items-center gap-1.5"><span data-sg="muhurat" data-sg-size="15"></span><span>Live Panchang</span></span>
+          <span id="rrStatusPill" class="muted">Delhi</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bento-well p-2.5"><div class="muted text-[11px]">Abhijit</div><div id="rrAbhijit" class="font-medium gold mt-0.5">—</div></div>
+          <div class="bento-well p-2.5"><div class="muted text-[11px]">Rahu Kaal</div><div id="rrRahu" class="font-medium mt-0.5" style="color: var(--warn);">—</div></div>
+        </div>
+      </div>
+
+      <!-- Docked Ask Guru Ji Companion -->
+      <div class="bento-card p-4 space-y-3">
+        <div class="flex items-center gap-2 text-xs font-medium gold">
+          <span data-sg="guru" data-sg-size="16"></span>
+          <span>Ask Guru Ji</span>
+        </div>
+        <div id="rrChatLog" class="space-y-2 max-h-60 overflow-y-auto text-xs">
+          <div class="bento-well p-2.5 muted">Ask a quick question while browsing any module.</div>
+        </div>
+        <form id="rrChatForm" class="flex gap-1.5">
+          <input id="rrChatInput" type="text" placeholder="Quick question..." class="field-input py-1.5 px-2.5 text-xs" />
+          <button type="submit" class="btn-gold px-3 py-1.5 text-xs shrink-0">Ask</button>
+        </form>
+      </div>
+
+      <!-- Continue on Phone Handoff Card -->
+      <div id="rrPhoneCard" class="bento-card p-4 space-y-2.5 text-xs">
+        <div class="flex items-center gap-2 font-medium gold">
+          <span data-sg="phone" data-sg-size="16"></span>
+          <span>Use Phone Sensors</span>
+        </div>
+        <p class="muted leading-snug">Live palm camera scanning and live magnetometer compass work best on your phone over HTTPS.</p>
+        <div class="flex items-center gap-3 bento-well p-2.5">
+          <svg viewBox="0 0 42 42" class="w-12 h-12 shrink-0" aria-hidden="true">
+            <rect x="2" y="2" width="12" height="12" fill="none" stroke="#E5C57B" stroke-width="2" />
+            <rect x="5" y="5" width="6" height="6" fill="#E5C57B" />
+            <rect x="28" y="2" width="12" height="12" fill="none" stroke="#E5C57B" stroke-width="2" />
+            <rect x="31" y="5" width="6" height="6" fill="#E5C57B" />
+            <rect x="2" y="28" width="12" height="12" fill="none" stroke="#E5C57B" stroke-width="2" />
+            <rect x="5" y="31" width="6" height="6" fill="#E5C57B" />
+            <rect x="18" y="6" width="4" height="4" fill="#E5C57B" />
+            <rect x="20" y="16" width="4" height="4" fill="#E5C57B" />
+            <rect x="28" y="20" width="4" height="4" fill="#E5C57B" />
+            <rect x="18" y="28" width="6" height="4" fill="#E5C57B" />
+            <rect x="30" y="30" width="8" height="8" fill="none" stroke="#E5C57B" stroke-width="2" />
+          </svg>
+          <div class="min-w-0 space-y-1">
+            <div id="rrPhoneTargetLabel" class="font-medium truncate">Open /app#palm</div>
+            <button type="button" id="btnCopyMobileLink" class="btn-ghost px-2.5 py-1 text-[11px]">Copy Link</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== 4. ACCOUNT & MULTI PROFILE MODAL ==================== -->
+  <div id="webAccountModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(5, 7, 12, 0.76); backdrop-filter: blur(10px);">
+    <div class="bento-card w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span data-sg="cloud" data-sg-size="20" class="gold"></span>
+          <div>
+            <h2 class="text-base font-semibold">Account &amp; Sync</h2>
+            <p id="amSubtitle" class="text-xs muted">Guest Mode · Saved on this device</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeWebAccountModal()" class="btn-ghost px-2.5 py-1 text-xs">Close</button>
+      </div>
+
+      <!-- Guest Auth Pane -->
+      <div id="amGuestPane" class="space-y-3">
+        <div class="bento-well p-1 grid grid-cols-2 gap-1 text-xs">
+          <button type="button" id="amTabLogin" class="btn-ghost is-active py-1.5 rounded-lg">Sign In</button>
+          <button type="button" id="amTabReg" class="btn-ghost py-1.5 rounded-lg">Create Account</button>
+        </div>
+        <form id="amAuthForm" class="space-y-2.5">
+          <div id="amNameWrap" class="hidden">
+            <label for="amName" class="block text-xs muted mb-1">Display Name</label>
+            <input id="amName" type="text" placeholder="e.g. Aarav Sharma" class="field-input" />
+          </div>
+          <div>
+            <label for="amEmail" class="block text-xs muted mb-1">Email</label>
+            <input id="amEmail" type="email" required placeholder="you@thegajakesari.com" class="field-input" />
+          </div>
+          <div>
+            <label for="amPwd" class="block text-xs muted mb-1">Password</label>
+            <input id="amPwd" type="password" required minlength="8" placeholder="At least 8 characters" class="field-input" />
+          </div>
+          <label class="flex items-start gap-2 text-xs muted cursor-pointer">
+            <input id="amImportGuest" type="checkbox" checked class="mt-0.5" />
+            <span>Import my current guest profiles, Palm Memory descriptors, and Home Vastu maps</span>
+          </label>
+          <div id="amErr" class="hidden text-xs px-3 py-2 rounded-lg" style="background: rgba(240,138,138,0.12); color: var(--warn);"></div>
+          <button type="submit" id="amSubmitBtn" class="btn-gold w-full py-2 text-xs">Sign In &amp; Sync</button>
+        </form>
+      </div>
+
+      <!-- Signed In Pane -->
+      <div id="amSignedPane" class="hidden space-y-3">
+        <div class="bento-well p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div id="amUserName" class="text-sm font-medium truncate">Account</div>
+            <div id="amUserEmail" class="text-xs muted truncate"></div>
+          </div>
+          <span class="text-xs px-2.5 py-0.5 rounded-full gold" style="border: 1px solid var(--border-strong);">Synced</span>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="muted uppercase tracking-wider">Saved People</span>
+            <button type="button" id="amBtnAddPerson" class="gold bg-transparent border-0 cursor-pointer flex items-center gap-1"><span data-sg="plus" data-sg-size="13"></span>Add Person</button>
+          </div>
+          <div id="amProfilesList" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
+          <form id="amAddPersonForm" class="hidden bento-well p-3 space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="amPName" type="text" required placeholder="Name" class="field-input py-1.5 text-xs" />
+              <select id="amPRel" class="field-input py-1.5 text-xs">
+                <option value="self">Self</option>
+                <option value="spouse">Spouse</option>
+                <option value="child">Child</option>
+                <option value="parent">Parent</option>
+                <option value="client">Client</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="amPDate" type="date" required class="field-input py-1.5 text-xs" />
+              <input id="amPTime" type="time" required class="field-input py-1.5 text-xs" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="amPCity" type="text" required placeholder="City" class="col-span-2 field-input py-1.5 text-xs" />
+              <input id="amPTz" type="number" step="0.5" value="5.5" class="field-input py-1.5 text-xs" />
+            </div>
+            <button type="submit" class="btn-gold w-full py-1.5 text-xs">Save Person</button>
+          </form>
+        </div>
+        <div id="amSyncStats" class="text-xs muted">0 palms · 0 home maps synced</div>
+        <div class="grid grid-cols-2 gap-2">
+          <a href="/api/account/export" class="btn-ghost py-2 text-xs text-center no-underline">Export JSON</a>
+          <button type="button" id="amBtnLogout" class="btn-ghost py-2 text-xs flex items-center justify-center gap-1"><span data-sg="logout" data-sg-size="13"></span>Sign Out</button>
+        </div>
+        <button type="button" id="amBtnDelete" class="w-full py-1 text-xs bg-transparent border-0 cursor-pointer" style="color: var(--warn);">Delete Account Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SACRED_SVG = {
+      home: '<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none"/><path d="M12 2.4v2.3M12 19.3v2.3M2.4 12h2.3M19.3 12h2.3M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>',
+      muhurat: '<path d="M7 3h10M7 21h10"/><path d="M8.2 3c0 4.2 3.8 5.8 3.8 9s-3.8 4.8-3.8 9M15.8 3c0 4.2-3.8 5.8-3.8 9s3.8 4.8 3.8 9"/><circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none"/><path d="M9.6 18.2h4.8"/>',
+      palm: '<path d="M8.2 12.2V6.6a1.1 1.1 0 1 1 2.2 0v4.4M10.4 10.6V4.8a1.1 1.1 0 1 1 2.2 0v5.8M12.6 10.6V5.5a1.1 1.1 0 1 1 2.2 0v5.6M14.8 11.4V8.2a1.1 1.1 0 1 1 2.2 0v6.3a6 6 0 0 1-1.9 4.4l-.8.7a3.2 3.2 0 0 1-2.2.9h-1.8a4.2 4.2 0 0 1-3.3-1.6l-2.8-3.6a1.2 1.2 0 0 1 1.8-1.5l1.9 1.7"/><path d="M9.4 14.3c1.6-.6 3.5-.6 5.2.3M10.2 16.9c1.2-.2 2.4.1 3.3.9M9.1 19.1c.6-1.5 1.8-2.4 3.4-2.8"/>',
+      vastu: '<circle cx="12" cy="12" r="8.8"/><polygon points="12,5.3 14.1,10.9 18.7,12 14.1,13.1 12,18.7 9.9,13.1 5.3,12 9.9,10.9"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>',
+      kundali: '<rect x="3.5" y="3.5" width="17" height="17" rx="1.2"/><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/><path d="M3.5 3.5 20.5 20.5M20.5 3.5 3.5 20.5"/>',
+      guru: '<path d="M12 4.5c2.2 2.6 2.8 5.2 2.8 7.5 0 2.1-1.2 3.6-2.8 3.6s-2.8-1.5-2.8-3.6c0-2.3.6-4.9 2.8-7.5Z"/><path d="M6.2 11.8c.5 2.7 2.4 4.9 5.8 5.4 3.4-.5 5.3-2.7 5.8-5.4"/><path d="M4.2 16.2c2.2 1.8 4.8 2.8 7.8 2.8s5.6-1 7.8-2.8"/><circle cx="12" cy="11.2" r="0.8" fill="currentColor" stroke="none"/>',
+      acharyas: '<path d="M6.5 5.5A2 2 0 0 1 8.5 3.5h9a2 2 0 0 1 2 2v1.2H17V18a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 4 18v-1.2h10.5V18"/><path d="M8.5 7.5h6M8.5 10.6h6M8.5 13.7h4"/><circle cx="14.5" cy="13.7" r="0.7" fill="currentColor" stroke="none"/>',
+      profile: '<circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="9.6" r="2.7"/><path d="M7.1 17.5a5.6 5.6 0 0 1 9.8 0"/><path d="M12 3.2v1.3"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>',
+      lock: '<rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15" r="1" fill="currentColor" stroke="none"/>',
+      sparkles: '<path d="m12 3.5 1.8 5.2L19 10.5l-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8Z"/><path d="M18.5 16.5v3M17 18h3"/>',
+      career: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5.8A1.8 1.8 0 0 1 10.8 4h2.4A1.8 1.8 0 0 1 15 5.8v1.7M3.5 12.5h17"/>',
+      heart: '<path d="M12 19.2S4.5 14.4 4.5 9.1A4.1 4.1 0 0 1 12 6.8a4.1 4.1 0 0 1 7.5 2.3c0 5.3-7.5 10.1-7.5 10.1Z"/>',
+      cloud: '<path d="M7 18h10.2a3.8 3.8 0 0 0 .5-7.6A5.5 5.5 0 0 0 7.1 8.8 3.6 3.6 0 0 0 7 18Z"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      logout: '<path d="M10 4.5H6a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 6 19.5h4"/><path d="M15 8.5 19 12l-4 3.5M9.5 12H19"/>',
+      phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2"/><path d="M10.5 18.2h3"/>',
+      panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M15 4.5v15"/>'
+    };
+
+    const PROFILES_KEY = "gajkesari_profiles_v1";
+    const ACTIVE_PROFILE_KEY = "gajkesari_active_profile_v1";
+    const PALM_MEM_KEY = "gajkesari_palm_profiles_v1";
+    const HOME_VASTU_KEY = "gajkesari_home_vastu_v1";
+    const WEB_SKIP_KEY = "gajkesari_web_entered_v1";
+    const SIGNS = ["Mesha","Vrishabha","Mithuna","Karkataka","Simha","Kanya","Thula","Vrischika","Dhanus","Makara","Kumbha","Meena"];
+    const PLANET_SHORT = { Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me", Jupiter: "Ju", Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke" };
+    const LINE_COLORS = { life: "#5BD39A", head: "#7AA8FF", heart: "#F28BA8", fate: "#E5C57B", sun: "#F5C97B", mercury: "#9B8CFF", transverse_single: "#F28BA8" };
+
+    let WEB_REGISTER = "saral";
+    let WEB_TAB = "today";
+    let WEB_STYLE = "north";
+    let WEB_VARGA = "D1";
+    let WEB_SELECTED_HOUSE = 1;
+    let ACTIVE_CHART = null;
+    let AUTH_STATE = { authenticated: false, user: null, profiles: [], palm_records: [], vastu_maps: [] };
+    let GW_MODE = "login";
+    let AM_MODE = "login";
+    let LAST_PALM_SCAN = null;
+    let WP_SHOW_ENH = false;
+    let WP_SHOW_LINES = true;
+    let VASTU_CATALOG = null;
+
+    function sgMarkup(name, size = 18) {
+      return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SACRED_SVG[name] || SACRED_SVG.kundali}</svg>`;
+    }
+    function hydrateSg(root = document) {
+      root.querySelectorAll("[data-sg]").forEach(el => {
+        el.classList.add("sg-icon");
+        el.innerHTML = sgMarkup(el.getAttribute("data-sg"), Number(el.getAttribute("data-sg-size")) || 18);
+      });
+    }
+    function clearEl(el) { if (el) el.innerHTML = ""; }
+    function loadJSON(key, fb) { try { return JSON.parse(localStorage.getItem(key) || "null") ?? fb; } catch (_) { return fb; } }
+    function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {} }
+
+    function enterWorkspace() {
+      saveJSON(WEB_SKIP_KEY, 1);
+      document.getElementById("gatewayView").classList.add("hidden");
+      document.getElementById("webTopBar").classList.remove("hidden");
+      document.getElementById("workspaceShell").classList.remove("hidden");
+      setWebTab(WEB_TAB);
+      fetchMuhurat();
+      loadVastuCatalog();
+      fetchAcharyas();
+    }
+
+    function showGateway() {
+      document.getElementById("gatewayView").classList.remove("hidden");
+      document.getElementById("webTopBar").classList.add("hidden");
+      document.getElementById("workspaceShell").classList.add("hidden");
+    }
+
+    function setWebTab(tab) {
+      WEB_TAB = tab;
+      ["today", "muhurat", "kundali", "palm", "vastu", "guruji", "acharyas"].forEach(t => {
+        const el = document.getElementById(`wtab-${t}`);
+        if (el) el.classList.toggle("hidden", t !== tab);
+      });
+      document.querySelectorAll(".nav-rail-btn[data-wtab]").forEach(btn => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-wtab") === tab);
+      });
+      const phoneTarget = tab === "vastu" ? "/app#vastu" : "/app#palm";
+      document.getElementById("rrPhoneTargetLabel").textContent = `Open ${phoneTarget}`;
+      if (tab === "muhurat") fetchMuhurat();
+      if (tab === "kundali") renderWebKundali();
+      if (tab === "vastu") { loadVastuCatalog().then(() => evaluateVastu()); renderHomeVastu(); }
+      if (tab === "acharyas") fetchAcharyas();
+      if (tab === "palm") renderSavedPalms();
+    }
+    window.setWebTab = setWebTab;
+
+    // ==================== PROFILES & AUTH ====================
+    function loadProfiles() { return loadJSON(PROFILES_KEY, []); }
+    function loadPalms() { return loadJSON(PALM_MEM_KEY, []); }
+    function loadVastuStore() {
+      const raw = loadJSON(HOME_VASTU_KEY, null);
+      if (Array.isArray(raw)) return { activeProperty: "Home", properties: { Home: raw } };
+      if (raw && raw.properties) return raw;
+      return { activeProperty: "Home", properties: { Home: [] } };
+    }
+    function buildGuestBundle() {
+      const vs = loadVastuStore();
+      const vmaps = [];
+      Object.entries(vs.properties || {}).forEach(([ptype, items]) => {
+        if (Array.isArray(items) && items.length) {
+          vmaps.push({ property_type: ptype, floor_label: "Ground Floor", property_name: `${ptype} · Ground Floor`, items });
+        }
+      });
+      return { profiles: loadProfiles(), palms: loadPalms(), vastu_maps: vmaps };
+    }
+
+    function renderRailProfiles() {
+      const wrap = document.getElementById("railProfilesList");
+      clearEl(wrap);
+      const list = (AUTH_STATE.authenticated && AUTH_STATE.profiles.length) ? AUTH_STATE.profiles : loadProfiles();
+      const activeId = localStorage.getItem(ACTIVE_PROFILE_KEY);
+      if (!list.length) {
+        const d = document.createElement("div");
+        d.className = "muted px-2 py-1";
+        d.textContent = "No saved profiles yet.";
+        wrap.appendChild(d);
+        return;
+      }
+      list.forEach(p => {
+        const b = document.createElement("button");
+        b.type = "button";
+        const isAct = p.id === activeId;
+        b.className = `nav-rail-btn py-1.5 px-2 ${isAct ? "is-active" : ""}`;
+        b.innerHTML = `<span class="sg-icon">${sgMarkup("profile", 14)}</span><span class="truncate">${escapeHtml(p.name)}</span>`;
+        b.onclick = () => activateWebProfile(p);
+        wrap.appendChild(b);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
+    }
+
+    async function activateWebProfile(profile) {
+      localStorage.setItem(ACTIVE_PROFILE_KEY, profile.id);
+      document.getElementById("webActivePersonName").textContent = profile.name || "Profile";
+      document.getElementById("wmCity").value = profile.city || "Delhi";
+      renderRailProfiles();
+      try {
+        const resp = await fetch("/api/chart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: profile.name,
+            date: profile.date,
+            time: profile.time,
+            city: profile.city || "Delhi",
+            tz: Number(profile.tz || 5.5)
+          })
+        });
+        if (!resp.ok) return;
+        ACTIVE_CHART = await resp.json();
+        renderTodayFromChart();
+        renderWebKundali();
+      } catch (_) {}
+    }
+
+    async function saveAndSyncProfile(p) {
+      const list = loadProfiles();
+      const idx = list.findIndex(x => x.id === p.id);
+      if (idx >= 0) list[idx] = p; else list.push(p);
+      saveJSON(PROFILES_KEY, list);
+      if (AUTH_STATE.authenticated) {
+        try {
+          const r = await fetch("/api/profiles", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(p) });
+          if (r.ok) {
+            const d = await r.json();
+            AUTH_STATE.profiles = d.profiles || AUTH_STATE.profiles;
+          }
+        } catch (_) {}
+      }
+      await activateWebProfile(p);
+      updateAccountUI();
+    }
+
+    function applyServerState(data) {
+      AUTH_STATE = Object.assign({ authenticated: false, user: null, profiles: [], palm_records: [], vastu_maps: [] }, data || {});
+      if (AUTH_STATE.authenticated) {
+        if (AUTH_STATE.profiles.length) saveJSON(PROFILES_KEY, AUTH_STATE.profiles);
+        if (AUTH_STATE.palm_records.length) {
+          saveJSON(PALM_MEM_KEY, AUTH_STATE.palm_records.map(r => ({
+            palm_id: r.palm_id, label: r.label, side: r.side,
+            saved_at: (r.updated_at || "").slice(0, 10),
+            descriptor: r.descriptor || [],
+            findings: (r.features && r.features.findings) || [],
+            morphology: (r.features && r.features.morphology) || {}
+          })));
+        }
+        if (AUTH_STATE.vastu_maps.length) {
+          const st = loadVastuStore();
+          AUTH_STATE.vastu_maps.forEach(vm => { if (vm.property_type && Array.isArray(vm.items)) st.properties[vm.property_type] = vm.items; });
+          saveJSON(HOME_VASTU_KEY, st);
+        }
+      }
+      renderRailProfiles();
+      renderSavedPalms();
+      renderHomeVastu();
+      updateAccountUI();
+    }
+
+    function updateAccountUI() {
+      const label = document.getElementById("webAccountLabel");
+      const sub = document.getElementById("amSubtitle");
+      const gp = document.getElementById("amGuestPane");
+      const sp = document.getElementById("amSignedPane");
+      if (AUTH_STATE.authenticated && AUTH_STATE.user) {
+        label.textContent = (AUTH_STATE.user.display_name || AUTH_STATE.user.email).split(" ")[0];
+        sub.textContent = "Signed in · Synced with PostgreSQL";
+        gp.classList.add("hidden");
+        sp.classList.remove("hidden");
+        document.getElementById("amUserName").textContent = AUTH_STATE.user.display_name || "Account";
+        document.getElementById("amUserEmail").textContent = AUTH_STATE.user.email || "";
+        document.getElementById("amSyncStats").textContent = `${AUTH_STATE.palm_records.length} palms · ${AUTH_STATE.vastu_maps.length} home maps synced`;
+        const pList = document.getElementById("amProfilesList");
+        clearEl(pList);
+        (AUTH_STATE.profiles || []).forEach(p => {
+          const row = document.createElement("div");
+          row.className = "bento-well px-3 py-2 flex items-center justify-between gap-2 text-xs";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "text-left bg-transparent border-0 cursor-pointer flex-1 min-w-0";
+          btn.style.color = "var(--ink)";
+          btn.innerHTML = `<div class="font-medium truncate">${escapeHtml(p.name)} (${escapeHtml(p.relation || "self")})</div><div class="muted truncate">${escapeHtml(p.date)} · ${escapeHtml(p.time)} · ${escapeHtml(p.city)}</div>`;
+          btn.onclick = () => { closeWebAccountModal(); activateWebProfile(p); };
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "bg-transparent border-0 cursor-pointer text-[11px]";
+          del.style.color = "var(--warn)";
+          del.textContent = "Delete";
+          del.onclick = async () => {
+            const r = await fetch(`/api/profiles/${encodeURIComponent(p.id)}`, { method: "DELETE", credentials: "same-origin" });
+            if (r.ok) {
+              const d = await r.json();
+              AUTH_STATE.profiles = d.profiles || [];
+              saveJSON(PROFILES_KEY, AUTH_STATE.profiles);
+              updateAccountUI();
+              renderRailProfiles();
+            }
+          };
+          row.appendChild(btn);
+          row.appendChild(del);
+          pList.appendChild(row);
+        });
+      } else {
+        label.textContent = "Guest";
+        sub.textContent = "Guest Mode · Saved on this device";
+        gp.classList.remove("hidden");
+        sp.classList.add("hidden");
+      }
+    }
+
+    function openWebAccountModal(openAddForm = false) {
+      updateAccountUI();
+      document.getElementById("webAccountModal").classList.remove("hidden");
+      if (openAddForm && AUTH_STATE.authenticated) {
+        document.getElementById("amAddPersonForm").classList.remove("hidden");
+      }
+    }
+    function closeWebAccountModal() {
+      document.getElementById("webAccountModal").classList.add("hidden");
+    }
+    window.openWebAccountModal = openWebAccountModal;
+    window.closeWebAccountModal = closeWebAccountModal;
+
+    // ==================== TODAY & MUHURAT ====================
+    async function fetchMuhurat() {
+      const city = document.getElementById("wmCity").value.trim() || "Delhi";
+      const dateStr = document.getElementById("wmDate").value || new Date().toISOString().slice(0, 10);
+      const act = document.getElementById("wmActivity").value || "general";
+      try {
+        const resp = await fetch("/api/muhurta", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ city, date: dateStr, activity: act, tz: 5.5 })
+        });
+        if (!resp.ok) return;
+        const m = await resp.json();
+        const rn = m.right_now || {};
+        const pg = rn.panchanga || {};
+        const dk = m.dosha_kala_daytime || {};
+        const ab = m.abhijit_muhurta || {};
+        const rahuTxt = dk.rahu_kaal ? `${dk.rahu_kaal.start} to ${dk.rahu_kaal.end}` : "—";
+        const abTxt = ab.start ? `${ab.start} to ${ab.end}` : "—";
+
+        // Populate Gateway teaser + Today + Right Rail
+        [["gwTithi", pg.tithi], ["gwStar", pg.nakshatra], ["gwAbhijit", abTxt], ["gwRahu", rahuTxt],
+         ["webTodayTithi", pg.tithi], ["webTodayStar", pg.nakshatra], ["webTodayAbhijit", abTxt],
+         ["rrAbhijit", abTxt], ["rrRahu", rahuTxt]].forEach(([id, v]) => {
+          const el = document.getElementById(id);
+          if (el && v) el.textContent = v;
+        });
+        const badge = document.getElementById("gwRightNowBadge");
+        if (badge) badge.textContent = (rn.verdict || "active").toUpperCase();
+        document.getElementById("rrStatusPill").textContent = city;
+        document.getElementById("wmRightNowText").textContent = `${rn.start || ""} to ${rn.end || ""} · ${rn.hora_lord || ""} Hora · ${(rn.verdict || "").toUpperCase()} · ${pg.tithi || ""}, ${pg.nakshatra || ""}`;
+
+        // Dosha list
+        const dList = document.getElementById("wmDoshaList");
+        clearEl(dList);
+        [dk.rahu_kaal, dk.yamaganda, dk.gulika_kaal, ab].filter(Boolean).forEach(item => {
+          const row = document.createElement("div");
+          row.className = "bento-well p-2.5 flex items-center justify-between";
+          row.innerHTML = `<span>${escapeHtml(item.name)}</span><span class="gold tabular-nums">${escapeHtml(item.start)} to ${escapeHtml(item.end)}</span>`;
+          dList.appendChild(row);
+        });
+
+        // Windows grid
+        const wGrid = document.getElementById("wmWindowsGrid");
+        clearEl(wGrid);
+        (m.recommended_windows || []).slice(0, 8).forEach(w => {
+          const card = document.createElement("div");
+          card.className = "bento-card p-4 space-y-1.5 text-xs";
+          const reasons = (w.reasons || []).join(" · ");
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-sm tabular-nums">${escapeHtml(w.start)} to ${escapeHtml(w.end)}</span>
+              <span class="px-2 py-0.5 rounded-full" style="background: rgba(91,211,154,0.14); color: var(--ok);">${escapeHtml(w.hora_lord)} Hora</span>
+            </div>
+            <div class="muted">${escapeHtml(reasons || "Supports selected intent")}</div>
+          `;
+          wGrid.appendChild(card);
+        });
+      } catch (_) {}
+    }
+
+    function renderTodayFromChart() {
+      if (!ACTIVE_CHART) return;
+      const ad = ACTIVE_CHART.active_dasa || {};
+      const md = ad.mahadasa ? ad.mahadasa.lord : "—";
+      const adl = ad.antardasa ? ad.antardasa.lord : "—";
+      document.getElementById("webDasaBadge").textContent = `Dasa: ${md} / ${adl}`;
+      const lg = ACTIVE_CHART.lagna || {};
+      document.getElementById("webTodaySummary").textContent =
+        `${ACTIVE_CHART.input.name || "Seeker"} · ${lg.sign || ""} Lagna (${lg.sign_en || ""}). Active chapter: ${md} Mahadasa, ${adl} Antardasa. Review today's transits below.`;
+
+      const gGrid = document.getElementById("webTransitsGrid");
+      clearEl(gGrid);
+      const transits = (ACTIVE_CHART.gochara && ACTIVE_CHART.gochara.transits) || [];
+      transits.forEach(t => {
+        const card = document.createElement("div");
+        card.className = "bento-card p-4 flex items-start justify-between gap-3 text-xs";
+        const toneColor = t.tone === "positive" ? "var(--ok)" : (t.tone === "mixed" ? "var(--amber)" : "var(--ink-muted)");
+        card.innerHTML = `
+          <div>
+            <div class="font-medium text-sm">${escapeHtml(t.body)} · ${escapeHtml(t.transit_sign)}</div>
+            <div class="muted mt-0.5">House ${t.house_from_moon} from Moon · ${escapeHtml(t.status)}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full shrink-0" style="border: 1px solid ${toneColor}; color: ${toneColor};">${escapeHtml(t.tone)}</span>
+        `;
+        gGrid.appendChild(card);
+      });
+    }
+
+    // ==================== KUNDALI ====================
+    function getVargaPlanets() {
+      if (!ACTIVE_CHART) return { lagnaIdx: 0, byHouse: {} };
+      const byHouse = {};
+      for (let h = 1; h <= 12; h++) byHouse[h] = [];
+      let lagnaIdx = ACTIVE_CHART.lagna.sign_idx;
+      if (WEB_VARGA === "D1") {
+        ACTIVE_CHART.planets.forEach(p => byHouse[p.house].push(p.body));
+      } else {
+        const vg = ACTIVE_CHART.vargas && ACTIVE_CHART.vargas[WEB_VARGA];
+        if (vg && vg.lagna) {
+          lagnaIdx = vg.lagna.sign_idx;
+          Object.entries(vg.planets || {}).forEach(([nm, info]) => byHouse[info.house].push(nm));
+        }
+      }
+      return { lagnaIdx, byHouse };
+    }
+
+    function renderWebKundali() {
+      const box = document.getElementById("wkChartSvg");
+      if (!ACTIVE_CHART) return;
+      const pdfLink = document.getElementById("wkPdfLink");
+      const inp = ACTIVE_CHART.input;
+      pdfLink.href = `/api/pdf?date=${encodeURIComponent(inp.date)}&time=${encodeURIComponent(inp.time)}&city=${encodeURIComponent(inp.city)}&tz=${encodeURIComponent(inp.tz)}&name=${encodeURIComponent(inp.name || "Seeker")}&style=${WEB_STYLE}`;
+      pdfLink.classList.remove("hidden");
+
+      const { lagnaIdx, byHouse } = getVargaPlanets();
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 300 300");
+      svg.setAttribute("class", "w-full h-full");
+      const add = (tag, attrs, text) => {
+        const el = document.createElementNS(ns, tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        if (text != null) el.textContent = text;
+        svg.appendChild(el);
+        return el;
+      };
+
+      if (WEB_STYLE === "north") {
+        add("rect", { x: 8, y: 8, width: 284, height: 284, fill: "#0B0F17", stroke: "#E5C57B", "stroke-width": 1.2 });
+        add("line", { x1: 8, y1: 8, x2: 292, y2: 292, stroke: "rgba(229,197,123,0.45)", "stroke-width": 1 });
+        add("line", { x1: 292, y1: 8, x2: 8, y2: 292, stroke: "rgba(229,197,123,0.45)", "stroke-width": 1 });
+        add("polygon", { points: "150,8 292,150 150,292 8,150", fill: "none", stroke: "rgba(229,197,123,0.6)", "stroke-width": 1.1 });
+        const pts = { 1:[150,78],2:[84,42],3:[42,84],4:[78,150],5:[42,216],6:[84,258],7:[150,222],8:[216,258],9:[258,216],10:[222,150],11:[258,84],12:[216,42] };
+        for (let h = 1; h <= 12; h++) {
+          const [cx, cy] = pts[h];
+          const signNum = ((lagnaIdx + h - 1) % 12) + 1;
+          const g = add("g", { style: "cursor:pointer;" });
+          g.addEventListener("click", () => { WEB_SELECTED_HOUSE = h; renderHousePanel(); renderWebKundali(); });
+          const c = document.createElementNS(ns, "circle");
+          c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", 26);
+          c.setAttribute("fill", h === WEB_SELECTED_HOUSE ? "rgba(229,197,123,0.16)" : "transparent");
+          g.appendChild(c);
+          const st = document.createElementNS(ns, "text");
+          st.setAttribute("x", cx); st.setAttribute("y", cy - 8);
+          st.setAttribute("text-anchor", "middle"); st.setAttribute("fill", "#94A0B4"); st.setAttribute("font-size", "10");
+          st.textContent = String(signNum);
+          g.appendChild(st);
+          const pl = document.createElementNS(ns, "text");
+          pl.setAttribute("x", cx); pl.setAttribute("y", cy + 8);
+          pl.setAttribute("text-anchor", "middle"); pl.setAttribute("fill", "#E5C57B"); pl.setAttribute("font-weight", "500"); pl.setAttribute("font-size", "10");
+          pl.textContent = (byHouse[h] || []).map(x => PLANET_SHORT[x] || x.slice(0, 2)).join(" ");
+          g.appendChild(pl);
+        }
+      } else {
+        const coords = { 11:[0,0],0:[1,0],1:[2,0],2:[3,0],10:[0,1],3:[3,1],9:[0,2],4:[3,2],8:[0,3],7:[1,3],6:[2,3],5:[3,3] };
+        const s = 71;
+        add("rect", { x: 8, y: 8, width: 284, height: 284, fill: "#0B0F17", stroke: "#E5C57B", "stroke-width": 1.2 });
+        Object.entries(coords).forEach(([siStr, [gx, gy]]) => {
+          const si = Number(siStr);
+          const h = ((si - lagnaIdx + 12) % 12) + 1;
+          const x = 8 + gx * s, y = 8 + gy * s;
+          const g = add("g", { style: "cursor:pointer;" });
+          g.addEventListener("click", () => { WEB_SELECTED_HOUSE = h; renderHousePanel(); renderWebKundali(); });
+          const r = document.createElementNS(ns, "rect");
+          r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", s); r.setAttribute("height", s);
+          r.setAttribute("fill", h === WEB_SELECTED_HOUSE ? "rgba(229,197,123,0.14)" : "transparent");
+          r.setAttribute("stroke", "rgba(229,197,123,0.35)");
+          g.appendChild(r);
+          const t1 = document.createElementNS(ns, "text");
+          t1.setAttribute("x", x + 6); t1.setAttribute("y", y + 15); t1.setAttribute("fill", "#94A0B4"); t1.setAttribute("font-size", "9");
+          t1.textContent = SIGNS[si].slice(0, 3);
+          g.appendChild(t1);
+          const t2 = document.createElementNS(ns, "text");
+          t2.setAttribute("x", x + s / 2); t2.setAttribute("y", y + 40); t2.setAttribute("text-anchor", "middle"); t2.setAttribute("fill", "#E5C57B"); t2.setAttribute("font-size", "10");
+          t2.textContent = (byHouse[h] || []).map(p => PLANET_SHORT[p] || p.slice(0, 2)).join(" ");
+          g.appendChild(t2);
+        });
+        add("text", { x: 150, y: 154, "text-anchor": "middle", fill: "#E5C57B", "font-size": 12, "font-weight": 500 }, WEB_VARGA);
+      }
+      clearEl(box);
+      box.appendChild(svg);
+      renderHousePanel();
+      renderWebYogas();
+    }
+
+    function renderHousePanel() {
+      const panel = document.getElementById("wkHousePanel");
+      if (!ACTIVE_CHART) return;
+      const { lagnaIdx, byHouse } = getVargaPlanets();
+      const si = (lagnaIdx + WEB_SELECTED_HOUSE - 1) % 12;
+      const pl = byHouse[WEB_SELECTED_HOUSE] || [];
+      panel.innerHTML = `
+        <div class="text-xs uppercase tracking-wider gold">${WEB_VARGA} · House ${WEB_SELECTED_HOUSE} (${SIGNS[si]})</div>
+        <div class="text-sm font-medium mt-1">Planets: ${pl.length ? pl.join(", ") : "Empty house"}</div>
+        <div class="text-xs muted mt-1">Click any house in the chart to examine its occupants and sign placement.</div>
+      `;
+    }
+
+    function renderWebYogas() {
+      const wrap = document.getElementById("wkYogaList");
+      clearEl(wrap);
+      const ys = (ACTIVE_CHART && ACTIVE_CHART.yogas) || [];
+      if (!ys.length) { wrap.textContent = "No classical yogas detected."; return; }
+      ys.slice(0, 12).forEach(y => {
+        const d = document.createElement("div");
+        d.className = "bento-well p-3 space-y-0.5";
+        d.innerHTML = `<div class="font-medium gold">${escapeHtml(y.name || y.title || "Yoga")}</div><div class="muted">${escapeHtml(y.reason || y.description || y.meaning || "")}</div>`;
+        wrap.appendChild(d);
+      });
+    }
+
+    // ==================== PALM READING ====================
+    function renderSavedPalms() {
+      const wrap = document.getElementById("wpSavedChips");
+      clearEl(wrap);
+      loadPalms().forEach(p => {
+        const chip = document.createElement("span");
+        chip.className = "bento-well px-2.5 py-1 text-[11px] flex items-center gap-1.5";
+        chip.innerHTML = `<span class="gold">${escapeHtml(p.label)}</span>`;
+        wrap.appendChild(chip);
+      });
+    }
+
+    function renderPalmOverlay(scan) {
+      const svg = document.getElementById("wpOverlaySvg");
+      const legend = document.getElementById("wpLineLegend");
+      clearEl(svg); clearEl(legend);
+      const lines = scan && scan.overlays && scan.overlays.lines;
+      if (!lines) return;
+      svg.classList.toggle("hidden", !WP_SHOW_LINES);
+      Object.entries(lines).forEach(([name, info]) => {
+        if (!info || !Array.isArray(info.points) || !info.points.length) return;
+        const col = LINE_COLORS[name] || "#E5C57B";
+        const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        pl.setAttribute("points", info.points.map(([x, y]) => `${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`).join(" "));
+        pl.setAttribute("fill", "none");
+        pl.setAttribute("stroke", col);
+        pl.setAttribute("stroke-width", "1.4");
+        pl.setAttribute("stroke-linecap", "round");
+        pl.setAttribute("data-line", name);
+        svg.appendChild(pl);
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "bento-well px-2.5 py-1 text-[11px] cursor-pointer";
+        pill.style.borderColor = col;
+        pill.style.color = col;
+        pill.textContent = name.replace("_", " ");
+        pill.onclick = () => {
+          svg.querySelectorAll("polyline").forEach(el => {
+            const match = el.getAttribute("data-line") === name;
+            el.setAttribute("stroke-width", match ? "2.6" : "1.1");
+            el.setAttribute("opacity", match ? "1" : "0.4");
+          });
+          document.getElementById("wpStatus").textContent = `${name}: arc ${info.arc_px || "—"}px · angle ${info.angle_deg || "—"}°`;
+        };
+        legend.appendChild(pill);
+      });
+    }
+
+    document.getElementById("wpFileInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = reader.result;
+        document.getElementById("wpEmptyHint").classList.add("hidden");
+        const orig = document.getElementById("wpOrigImg");
+        orig.src = dataUrl;
+        orig.classList.remove("hidden");
+        document.getElementById("wpEnhImg").classList.add("hidden");
+        document.getElementById("wpStatus").textContent = "Analyzing creases in RAM...";
+        try {
+          const resp = await fetch("/api/palm/scan", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              image: dataUrl,
+              side: document.getElementById("wpSide").value,
+              existing_palms: loadPalms(),
+              return_enhanced: true
+            })
+          });
+          const scan = await resp.json();
+          if (!resp.ok) {
+            document.getElementById("wpStatus").textContent = scan.error || "Scan failed.";
+            return;
+          }
+          LAST_PALM_SCAN = scan;
+          if (scan.enhanced_preview) {
+            document.getElementById("wpEnhImg").src = scan.enhanced_preview;
+            document.getElementById("wpToggleEnh").classList.remove("hidden");
+          }
+          document.getElementById("wpToggleLines").classList.remove("hidden");
+          renderPalmOverlay(scan);
+          document.getElementById("wpStatus").textContent = `Quality: ${scan.quality} · ${(scan.findings || []).length} detections`;
+          const mb = document.getElementById("wpMatchBanner");
+          if (scan.match_result && scan.match_result.match_pct) {
+            mb.textContent = `${scan.match_result.verdict_label}: ${scan.match_result.label} (${scan.match_result.match_pct}% match)`;
+          } else if (scan.biometric_signature) {
+            mb.textContent = `New Palm ID: ${scan.biometric_signature.signature_hash}. Click Remember to save descriptor.`;
+            document.getElementById("wpSaveBar").classList.remove("hidden");
+          }
+        } catch (_) {
+          document.getElementById("wpStatus").textContent = "Could not scan image. Ensure server is reachable.";
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("wpToggleEnh").addEventListener("click", (e) => {
+      WP_SHOW_ENH = !WP_SHOW_ENH;
+      document.getElementById("wpEnhImg").classList.toggle("hidden", !WP_SHOW_ENH);
+      document.getElementById("wpOrigImg").classList.toggle("hidden", WP_SHOW_ENH);
+      e.currentTarget.textContent = WP_SHOW_ENH ? "Original View" : "Enhanced View";
+    });
+    document.getElementById("wpToggleLines").addEventListener("click", (e) => {
+      WP_SHOW_LINES = !WP_SHOW_LINES;
+      document.getElementById("wpOverlaySvg").classList.toggle("hidden", !WP_SHOW_LINES);
+      e.currentTarget.textContent = WP_SHOW_LINES ? "Lines ON" : "Lines OFF";
+      e.currentTarget.classList.toggle("is-active", WP_SHOW_LINES);
+    });
+    document.getElementById("wpBtnRemember").addEventListener("click", async () => {
+      if (!LAST_PALM_SCAN || !LAST_PALM_SCAN.biometric_signature) return;
+      if (!document.getElementById("wpSaveConsent").checked) {
+        document.getElementById("wpMatchBanner").textContent = "Enable Allow saving descriptor first.";
+        return;
+      }
+      const sig = LAST_PALM_SCAN.biometric_signature;
+      const entry = {
+        palm_id: sig.signature_hash,
+        label: (document.getElementById("wpLabelInput").value || "My Palm").trim(),
+        side: document.getElementById("wpSide").value,
+        saved_at: new Date().toISOString().slice(0, 10),
+        descriptor: sig.descriptor,
+        findings: LAST_PALM_SCAN.findings || [],
+        morphology: LAST_PALM_SCAN.morphology || {}
+      };
+      const list = loadPalms();
+      const idx = list.findIndex(p => p.palm_id === entry.palm_id);
+      if (idx >= 0) list[idx] = entry; else list.push(entry);
+      saveJSON(PALM_MEM_KEY, list);
+      if (AUTH_STATE.authenticated) {
+        try {
+          const r = await fetch("/api/palms/sync", {
+            method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+            body: JSON.stringify({ palm_id: entry.palm_id, label: entry.label, side: entry.side, descriptor: entry.descriptor, features: { findings: entry.findings, morphology: entry.morphology }, consent_granted: true })
+          });
+          if (r.ok) {
+            const d = await r.json();
+            AUTH_STATE.palm_records = d.palm_records || [];
+            updateAccountUI();
+          }
+        } catch (_) {}
+      }
+      renderSavedPalms();
+      document.getElementById("wpSaveBar").classList.add("hidden");
+      document.getElementById("wpMatchBanner").textContent = `Saved "${entry.label}" (${entry.palm_id}). Raw photo was not stored.`;
+    });
+    document.getElementById("wpBtnExport").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({ palms: loadPalms() }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "gajkesari_palms.json"; a.click(); URL.revokeObjectURL(url);
+    });
+    document.getElementById("wpBtnAnalyze").addEventListener("click", async () => {
+      const findings = [];
+      if (LAST_PALM_SCAN && LAST_PALM_SCAN.quality !== "retake") {
+        (LAST_PALM_SCAN.findings || []).forEach(f => findings.push(Object.assign({ source: "auto_cv" }, f)));
+      }
+      const mh = document.getElementById("wpManHead").value;
+      const mht = document.getElementById("wpManHeart").value;
+      if (mh) findings.push({ id: "m1", feature: "head", state: "visible", confidence: "high", tag: mh, source: "user_correction" });
+      if (mht) findings.push({ id: "m2", feature: "heart", state: "visible", confidence: "high", tag: mht, source: "user_correction" });
+      const out = document.getElementById("wpReportOut");
+      out.innerHTML = `<div class="bento-well p-4 muted">Generating structured Hastarekha reading...</div>`;
+      try {
+        const resp = await fetch("/api/palm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: document.getElementById("wpMode").value,
+            register: WEB_REGISTER,
+            question: document.getElementById("wpQuestion").value.trim(),
+            combined: document.getElementById("wpCombined").checked,
+            chart: ACTIVE_CHART,
+            palms: [{ image_id: "1", side: document.getElementById("wpSide").value, findings }]
+          })
+        });
+        const data = await resp.json();
+        clearEl(out);
+        if (data.question_answer) {
+          const qa = document.createElement("div");
+          qa.className = "bento-well p-4 space-y-1";
+          qa.innerHTML = `<div class="gold font-medium">Direct Answer</div><div>${escapeHtml(data.question_answer)}</div>`;
+          out.appendChild(qa);
+        }
+        (data.palms || []).forEach(pm => {
+          (pm.readings || []).slice(0, 6).forEach(r => {
+            const c = document.createElement("div");
+            c.className = "bento-well p-3.5 space-y-1";
+            c.innerHTML = `<div class="font-medium gold">${escapeHtml(r.title || r.rule_name || "Observation")}</div><div class="muted">${escapeHtml(r.interpretation || r.text || "")}</div>`;
+            out.appendChild(c);
+          });
+        });
+        if (!out.childElementCount) {
+          out.innerHTML = `<div class="bento-well p-4 muted">No high confidence findings yet. Upload a clear palm image or select a manual line option above.</div>`;
+        }
+      } catch (_) {
+        out.innerHTML = `<div class="bento-well p-4" style="color: var(--warn);">Could not reach palm analysis endpoint.</div>`;
+      }
+    });
+
+    // ==================== VASTU STUDIO ====================
+    async function loadVastuCatalog() {
+      if (VASTU_CATALOG) return VASTU_CATALOG;
+      try {
+        const resp = await fetch("/api/vastu/items");
+        if (!resp.ok) return null;
+        VASTU_CATALOG = await resp.json();
+        const sel = document.getElementById("wvItem");
+        const cur = sel.value || "work_chair";
+        clearEl(sel);
+        Object.entries(VASTU_CATALOG.items_40 || {}).forEach(([k, info]) => {
+          const opt = document.createElement("option");
+          opt.value = k;
+          opt.textContent = info.label || k;
+          sel.appendChild(opt);
+        });
+        sel.value = (VASTU_CATALOG.items_40 && VASTU_CATALOG.items_40[cur]) ? cur : Object.keys(VASTU_CATALOG.items_40 || {})[0];
+        return VASTU_CATALOG;
+      } catch (_) { return null; }
+    }
+
+    function arcPath(cx, cy, r, deg, span = 22.5) {
+      const a1 = ((deg - span / 2 - 90) * Math.PI) / 180;
+      const a2 = ((deg + span / 2 - 90) * Math.PI) / 180;
+      const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+      const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+      return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    }
+
+    async function evaluateVastu() {
+      const hd = Number(document.getElementById("wvRange").value) || 0;
+      const item = document.getElementById("wvItem").value || "work_chair";
+      document.getElementById("wvNeedleGroup").setAttribute("transform", `rotate(${hd} 120 120)`);
+      try {
+        const resp = await fetch("/api/vastu", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ item, heading: hd, chart: ACTIVE_CHART })
+        });
+        if (!resp.ok) return;
+        const v = await resp.json();
+        const z = v.zone_16 || {};
+        const p = v.pada_32 || {};
+        document.getElementById("wvHeadingLabel").textContent = `${hd}° ${z.code || ""}`;
+        document.getElementById("wvZonePadaPill").textContent = `${z.code || ""} · ${p.code || ""} (${p.deity || ""})`;
+        document.getElementById("wvVerdictTitle").textContent = v.status === "locked" ? "Favorable Alignment" : (v.status === "avoid_warning" ? "Avoid Zone Warning" : "Directional Guidance");
+        document.getElementById("wvVerdictTitle").style.color = v.status === "locked" ? "var(--ok)" : (v.status === "avoid_warning" ? "var(--warn)" : "var(--ink)");
+        document.getElementById("wvCueText").textContent = v.turn_delta_deg === 0 ? "Aligned inside favorable sector" : `Turn ${v.turn_direction || "right"} ${Math.abs(Math.round(v.turn_delta_deg || 0))}°`;
+        document.getElementById("wvGuidance").textContent = (WEB_REGISTER === "shastra" ? v.shastra_guidance : v.saral_guidance) || "";
+        document.getElementById("wvMeasureHint").textContent = [v.stand_instruction, v.hold_instruction].filter(Boolean).join(" ");
+        if (v.target_azimuths_deg && v.target_azimuths_deg.length) {
+          document.getElementById("wvTargetArc").setAttribute("d", arcPath(120, 120, 90, v.target_azimuths_deg[0], 32));
+        }
+        if (v.avoid_azimuths_deg && v.avoid_azimuths_deg.length) {
+          document.getElementById("wvAvoidArc").setAttribute("d", arcPath(120, 120, 90, v.avoid_azimuths_deg[0], 26));
+        } else {
+          document.getElementById("wvAvoidArc").setAttribute("d", "");
+        }
+        const remEl = document.getElementById("wvRemedyList");
+        clearEl(remEl);
+        (v.remedy_hierarchy || []).slice(0, 4).forEach(r => {
+          const d = document.createElement("div");
+          d.className = "bento-well p-2.5 muted";
+          d.textContent = typeof r === "string" ? r : (r.action || r.title || JSON.stringify(r));
+          remEl.appendChild(d);
+        });
+        const astroEl = document.getElementById("wvAstroBlock");
+        if (v.astro_vastu && ACTIVE_CHART) {
+          astroEl.classList.remove("hidden");
+          astroEl.innerHTML = `<div class="gold font-medium">Personal Astro Vastu</div><div class="muted">${escapeHtml(v.astro_vastu.summary || v.astro_vastu.d4_note || "Integrated with D1, D4, Dik Bala, and SAV.")}</div>`;
+        } else {
+          astroEl.classList.add("hidden");
+        }
+      } catch (_) {}
+    }
+
+    async function renderHomeVastu() {
+      const prop = document.getElementById("wvPropSelect").value || "Home";
+      const st = loadVastuStore();
+      const items = (st.properties && st.properties[prop]) || [];
+      const wrap = document.getElementById("wvMapList");
+      clearEl(wrap);
+      document.getElementById("wvMapScore").textContent = `${items.length} saved`;
+      if (!items.length) {
+        wrap.innerHTML = `<div class="muted">No placements saved for ${escapeHtml(prop)} yet.</div>`;
+        return;
+      }
+      items.forEach((it, idx) => {
+        const row = document.createElement("div");
+        row.className = "bento-well px-3 py-2 flex items-center justify-between gap-2";
+        row.innerHTML = `<span>${escapeHtml(it.room)} · ${escapeHtml(it.item_key)} (${it.heading_deg}°)</span>`;
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "bg-transparent border-0 cursor-pointer text-[11px]";
+        del.style.color = "var(--warn)";
+        del.textContent = "Remove";
+        del.onclick = () => {
+          items.splice(idx, 1);
+          st.properties[prop] = items;
+          saveJSON(HOME_VASTU_KEY, st);
+          syncVastuMap(prop, items);
+          renderHomeVastu();
+        };
+        row.appendChild(del);
+        wrap.appendChild(row);
+      });
+    }
+
+    async function syncVastuMap(prop, items) {
+      if (!AUTH_STATE.authenticated) return;
+      try {
+        const r = await fetch("/api/vastu/maps", {
+          method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+          body: JSON.stringify({ property_type: prop, floor_label: document.getElementById("wvFloorInput").value || "Ground Floor", items })
+        });
+        if (r.ok) { const d = await r.json(); AUTH_STATE.vastu_maps = d.vastu_maps || []; updateAccountUI(); }
+      } catch (_) {}
+    }
+
+    // ==================== GURU JI & ACHARYAS ====================
+    async function askGuru(question, intoCompanion = false) {
+      if (!question) return;
+      try {
+        const resp = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, register: WEB_REGISTER, chart: ACTIVE_CHART, city: document.getElementById("wmCity").value || "Delhi" })
+        });
+        const data = await resp.json();
+        const ans = data.answer || data.reply || "Could not generate an answer right now.";
+        if (intoCompanion) {
+          const log = document.getElementById("rrChatLog");
+          const u = document.createElement("div");
+          u.className = "px-2.5 py-1.5 rounded-lg text-right";
+          u.style.background = "var(--gold-soft)";
+          u.style.color = "var(--gold)";
+          u.textContent = question;
+          const a = document.createElement("div");
+          a.className = "bento-well p-2.5 leading-snug";
+          a.textContent = ans;
+          log.appendChild(u);
+          log.appendChild(a);
+          log.scrollTop = log.scrollHeight;
+        } else {
+          document.getElementById("wgAnswerBox").innerHTML = `
+            <div class="text-xs gold font-medium flex items-center gap-1.5"><span class="sg-icon">${sgMarkup("guru", 15)}</span><span>Guru Ji (${WEB_REGISTER})</span></div>
+            <div class="text-sm leading-relaxed">${escapeHtml(ans)}</div>
+          `;
+        }
+      } catch (_) {}
+    }
+
+    let ACH_LOADED = false;
+    async function fetchAcharyas() {
+      if (ACH_LOADED) return;
+      try {
+        const resp = await fetch("/api/acharyas");
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const grid = document.getElementById("waGrid");
+        clearEl(grid);
+        (data.acharyas || []).forEach(a => {
+          const rates = a.rates || {};
+          const card = document.createElement("div");
+          card.className = "bento-card p-5 space-y-2 text-xs";
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-sm font-semibold">${escapeHtml(a.name)}</div>
+                <div class="gold">${escapeHtml(a.tier || "Acharya")} · ${a.experience_yrs || 10} yrs</div>
+              </div>
+              <span class="bento-well px-2.5 py-0.5 gold">${a.rating || "4.9"}</span>
+            </div>
+            <div class="muted">${escapeHtml(a.specialty || "")}</div>
+            <div class="pt-2 flex flex-wrap gap-2">
+              <span class="bento-well px-2.5 py-1">Chat ₹${rates.chat_per_min || 50}/min</span>
+              <span class="bento-well px-2.5 py-1">Video ₹${rates.video_per_min || 110}/min</span>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+        ACH_LOADED = true;
+      } catch (_) {}
+    }
+
+    // ==================== EVENT WIRING ====================
+    document.querySelectorAll(".nav-rail-btn[data-wtab]").forEach(btn => {
+      btn.addEventListener("click", () => setWebTab(btn.getAttribute("data-wtab")));
+    });
+    document.getElementById("btnToggleRightRail").addEventListener("click", () => {
+      document.getElementById("workspaceShell").classList.toggle("right-collapsed");
+    });
+    document.getElementById("btnShowGateway").addEventListener("click", showGateway);
+    document.getElementById("btnGwSkip").addEventListener("click", enterWorkspace);
+
+    document.querySelectorAll(".gw-tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        GW_MODE = btn.getAttribute("data-gw-tab");
+        document.querySelectorAll(".gw-tab-btn").forEach(b => b.classList.toggle("is-active", b === btn));
+        document.getElementById("gwAuthForm").classList.toggle("hidden", GW_MODE === "guest");
+        document.getElementById("gwGuestForm").classList.toggle("hidden", GW_MODE !== "guest");
+        document.getElementById("gwNameWrap").classList.toggle("hidden", GW_MODE !== "register");
+        document.getElementById("gwAuthSubmit").textContent = GW_MODE === "register" ? "Create Account & Enter" : "Sign In to Workspace";
+        document.getElementById("gwAuthErr").classList.add("hidden");
+      });
+    });
+
+    document.getElementById("gwAuthForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("gwAuthErr");
+      err.classList.add("hidden");
+      const endpoint = GW_MODE === "register" ? "/api/auth/register" : "/api/auth/login";
+      const resp = await fetch(endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({
+          email: document.getElementById("gwEmail").value.trim(),
+          password: document.getElementById("gwPassword").value,
+          display_name: document.getElementById("gwName").value.trim(),
+          guest_bundle: buildGuestBundle()
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok) { err.textContent = data.error || "Sign in failed."; err.classList.remove("hidden"); return; }
+      applyServerState(data);
+      enterWorkspace();
+      if (AUTH_STATE.profiles.length) activateWebProfile(AUTH_STATE.profiles[0]);
+    });
+
+    document.getElementById("gwGuestForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("gwGuestName").value.trim();
+      const city = document.getElementById("gwGuestCity").value.trim();
+      const date = document.getElementById("gwGuestDate").value;
+      const time = document.getElementById("gwGuestTime").value;
+      const p = { id: `${name.toLowerCase()}_${date}_${time}`, name, relation: "self", city, date, time, tz: 5.5 };
+      await saveAndSyncProfile(p);
+      enterWorkspace();
+    });
+
+    document.getElementById("webBtnSaral").addEventListener("click", () => {
+      WEB_REGISTER = "saral";
+      document.getElementById("webBtnSaral").classList.add("is-active");
+      document.getElementById("webBtnShastra").classList.remove("is-active");
+      if (WEB_TAB === "vastu") evaluateVastu();
+    });
+    document.getElementById("webBtnShastra").addEventListener("click", () => {
+      WEB_REGISTER = "shastra";
+      document.getElementById("webBtnShastra").classList.add("is-active");
+      document.getElementById("webBtnSaral").classList.remove("is-active");
+      if (WEB_TAB === "vastu") evaluateVastu();
+    });
+
+    document.getElementById("webQuickSearchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = document.getElementById("webQuickSearch").value.trim();
+      if (!q) return;
+      const ql = q.toLowerCase();
+      const map = { today: "today", muhurat: "muhurat", kundali: "kundali", chart: "kundali", palm: "palm", vastu: "vastu", guru: "guruji", acharya: "acharyas" };
+      const hit = Object.keys(map).find(k => ql === k || ql === `open ${k}`);
+      if (hit) setWebTab(map[hit]);
+      else {
+        document.getElementById("workspaceShell").classList.remove("right-collapsed");
+        askGuru(q, true);
+      }
+      document.getElementById("webQuickSearch").value = "";
+    });
+
+    document.getElementById("webMuhuratForm").addEventListener("submit", (e) => { e.preventDefault(); fetchMuhurat(); });
+    document.getElementById("wkNorth").addEventListener("click", () => { WEB_STYLE = "north"; document.getElementById("wkNorth").classList.add("is-active"); document.getElementById("wkSouth").classList.remove("is-active"); renderWebKundali(); });
+    document.getElementById("wkSouth").addEventListener("click", () => { WEB_STYLE = "south"; document.getElementById("wkSouth").classList.add("is-active"); document.getElementById("wkNorth").classList.remove("is-active"); renderWebKundali(); });
+    document.getElementById("wkVarga").addEventListener("change", (e) => { WEB_VARGA = e.target.value; renderWebKundali(); });
+
+    document.getElementById("wvRange").addEventListener("input", evaluateVastu);
+    document.getElementById("wvItem").addEventListener("change", evaluateVastu);
+    document.getElementById("wvPropSelect").addEventListener("change", () => { document.getElementById("wvSimOut").classList.add("hidden"); renderHomeVastu(); });
+    document.getElementById("wvBtnSaveMap").addEventListener("click", () => {
+      const prop = document.getElementById("wvPropSelect").value || "Home";
+      const st = loadVastuStore();
+      const items = st.properties[prop] || [];
+      items.push({ id: `v_${Date.now()}`, room: `${document.getElementById("wvFloorInput").value || "Ground"} · ${document.getElementById("wvRoomInput").value || "Room"}`, item_key: document.getElementById("wvItem").value, heading_deg: Number(document.getElementById("wvRange").value) || 0 });
+      st.properties[prop] = items;
+      saveJSON(HOME_VASTU_KEY, st);
+      syncVastuMap(prop, items);
+      renderHomeVastu();
+    });
+    document.getElementById("wvBtnSim").addEventListener("click", async () => {
+      const prop = document.getElementById("wvPropSelect").value || "Home";
+      const items = (loadVastuStore().properties[prop]) || [];
+      const simOut = document.getElementById("wvSimOut");
+      if (!items.length) { simOut.classList.remove("hidden"); simOut.textContent = "Save at least one placement first."; return; }
+      const cat = await loadVastuCatalog();
+      const sim = items.map(it => {
+        const inf = cat && cat.items_40 && cat.items_40[it.item_key];
+        return Object.assign({}, it, { heading_deg: (inf && inf.target_azimuths_deg) ? inf.target_azimuths_deg[0] : it.heading_deg });
+      });
+      const [r1, r2] = await Promise.all([
+        fetch("/api/vastu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ home_map: items, chart: ACTIVE_CHART }) }).then(r => r.json()),
+        fetch("/api/vastu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ home_map: sim, chart: ACTIVE_CHART }) }).then(r => r.json())
+      ]);
+      simOut.classList.remove("hidden");
+      simOut.textContent = `Current: ${r1.overall_score}/100 → Projected ideal: ${r2.overall_score}/100 (+${Math.max(0, (r2.overall_score || 0) - (r1.overall_score || 0))} pts)`;
+    });
+    document.getElementById("wvBtnExportMap").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(loadVastuStore(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "gajkesari_home_vastu.json"; a.click(); URL.revokeObjectURL(url);
+    });
+
+    document.querySelectorAll(".gq-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".gq-chip").forEach(c => c.classList.remove("is-active"));
+        chip.classList.add("is-active");
+        askGuru(chip.getAttribute("data-gq"), false);
+      });
+    });
+    document.getElementById("wgForm").addEventListener("submit", (e) => { e.preventDefault(); askGuru(document.getElementById("wgInput").value.trim(), false); document.getElementById("wgInput").value = ""; });
+    document.getElementById("rrChatForm").addEventListener("submit", (e) => { e.preventDefault(); askGuru(document.getElementById("rrChatInput").value.trim(), true); document.getElementById("rrChatInput").value = ""; });
+    document.getElementById("btnCopyMobileLink").addEventListener("click", (e) => {
+      const hash = WEB_TAB === "vastu" ? "#vastu" : "#palm";
+      const url = `${window.location.origin}/app${hash}`;
+      if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+      e.currentTarget.textContent = "Copied";
+      setTimeout(() => { e.currentTarget.textContent = "Copy Link"; }, 1800);
+    });
+
+    // Account Modal Events
+    document.getElementById("amTabLogin").addEventListener("click", () => {
+      AM_MODE = "login";
+      document.getElementById("amTabLogin").classList.add("is-active");
+      document.getElementById("amTabReg").classList.remove("is-active");
+      document.getElementById("amNameWrap").classList.add("hidden");
+      document.getElementById("amSubmitBtn").textContent = "Sign In & Sync";
+    });
+    document.getElementById("amTabReg").addEventListener("click", () => {
+      AM_MODE = "register";
+      document.getElementById("amTabReg").classList.add("is-active");
+      document.getElementById("amTabLogin").classList.remove("is-active");
+      document.getElementById("amNameWrap").classList.remove("hidden");
+      document.getElementById("amSubmitBtn").textContent = "Create Account & Sync";
+    });
+    document.getElementById("amAuthForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("amErr");
+      err.classList.add("hidden");
+      const endpoint = AM_MODE === "register" ? "/api/auth/register" : "/api/auth/login";
+      const payload = { email: document.getElementById("amEmail").value.trim(), password: document.getElementById("amPwd").value, display_name: document.getElementById("amName").value.trim() };
+      if (document.getElementById("amImportGuest").checked) payload.guest_bundle = buildGuestBundle();
+      const resp = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(payload) });
+      const data = await resp.json();
+      if (!resp.ok) { err.textContent = data.error || "Authentication failed."; err.classList.remove("hidden"); return; }
+      document.getElementById("amPwd").value = "";
+      applyServerState(data);
+    });
+    document.getElementById("amBtnAddPerson").addEventListener("click", () => document.getElementById("amAddPersonForm").classList.toggle("hidden"));
+    document.getElementById("amAddPersonForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const p = {
+        name: document.getElementById("amPName").value.trim(),
+        relation: document.getElementById("amPRel").value,
+        date: document.getElementById("amPDate").value,
+        time: document.getElementById("amPTime").value,
+        city: document.getElementById("amPCity").value.trim(),
+        tz: Number(document.getElementById("amPTz").value) || 5.5
+      };
+      await saveAndSyncProfile(p);
+      document.getElementById("amAddPersonForm").reset();
+      document.getElementById("amAddPersonForm").classList.add("hidden");
+    });
+    document.getElementById("amBtnLogout").addEventListener("click", async () => {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      applyServerState({ authenticated: false });
+    });
+    document.getElementById("amBtnDelete").addEventListener("click", async () => {
+      if (!confirm("Delete your account and all synced data permanently?")) return;
+      const r = await fetch("/api/account", { method: "DELETE", credentials: "same-origin" });
+      if (r.ok) { applyServerState({ authenticated: false }); closeWebAccountModal(); }
+    });
+
+    // Boot
+    (async function bootWebsite() {
+      hydrateSg();
+      document.getElementById("wmDate").value = new Date().toISOString().slice(0, 10);
+      fetchMuhurat();
+      try {
+        const resp = await fetch("/api/auth/me", { credentials: "same-origin" });
+        if (resp.ok) applyServerState(await resp.json());
+      } catch (_) {}
+      const profs = (AUTH_STATE.authenticated && AUTH_STATE.profiles.length) ? AUTH_STATE.profiles : loadProfiles();
+      const activeId = localStorage.getItem(ACTIVE_PROFILE_KEY);
+      const act = profs.find(p => p.id === activeId) || profs[0];
+      if (act) activateWebProfile(act);
+      if (AUTH_STATE.authenticated || profs.length || loadJSON(WEB_SKIP_KEY, 0) === 1) {
+        enterWorkspace();
+      } else {
+        showGateway();
+      }
+    })();
+  </script>
+</body>
+</html>

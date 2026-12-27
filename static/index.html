@@ -4391,14 +4391,18 @@
       syncAdaptiveUI();
       renderSavedProfiles();
       checkAuthSession();
+      const rawHash = (window.location.hash || "").replace("#", "").trim().toLowerCase();
+      const validHashTabs = ["today", "muhurat", "palm", "kundali", "guruji", "vastu", "acharyas", "more"];
+      const hashTab = validHashTabs.includes(rawHash) ? rawHash : null;
       const profiles = loadSavedProfiles();
       const activeId = localStorage.getItem(ACTIVE_PROFILE_KEY);
       const active = profiles.find(p => p.id === activeId) || profiles[0];
       if (active) {
-        activateProfile(active);
-      } else if (localStorage.getItem(ONBOARD_DONE_KEY) === "1") {
+        activateProfile(active).then(() => { if (hashTab) navigateToTab(hashTab); });
+      } else if (hashTab || localStorage.getItem(ONBOARD_DONE_KEY) === "1") {
         document.getElementById("loginModalOverlay").classList.add("hidden");
         renderAll();
+        if (hashTab) navigateToTab(hashTab);
       } else {
         document.getElementById("onboardingStep1").classList.remove("hidden");
         document.getElementById("onboardingStep2").classList.add("hidden");
