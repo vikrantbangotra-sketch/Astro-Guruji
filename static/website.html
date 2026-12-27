@@ -508,7 +508,7 @@
           <div id="wkFamilyChips" class="flex flex-wrap gap-2 text-xs"></div>
 
           <div id="wkInlineFormWrap" class="hidden pt-2 border-t border-white/10">
-            <form id="wkInlineForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+            <form id="wkInlineForm" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <div>
                 <label for="wkInName" class="block text-[11px] muted mb-1">Full Name</label>
                 <input id="wkInName" type="text" required placeholder="e.g. Aarav" class="field-input py-1.5 text-xs" />
@@ -525,6 +525,10 @@
                 </select>
               </div>
               <div>
+                <label for="wkInCity" class="block text-[11px] muted mb-1">Birth City</label>
+                <input id="wkInCity" type="text" required placeholder="Delhi" class="field-input py-1.5 text-xs" />
+              </div>
+              <div>
                 <label for="wkInDate" class="block text-[11px] muted mb-1">Birth Date</label>
                 <input id="wkInDate" type="date" required class="field-input py-1.5 text-xs" />
               </div>
@@ -532,13 +536,12 @@
                 <label for="wkInTime" class="block text-[11px] muted mb-1">Birth Time</label>
                 <input id="wkInTime" type="time" required class="field-input py-1.5 text-xs" />
               </div>
-              <div>
-                <label for="wkInCity" class="block text-[11px] muted mb-1">Birth City</label>
-                <input id="wkInCity" type="text" required placeholder="Delhi" class="field-input py-1.5 text-xs" />
-              </div>
-              <div class="flex gap-2">
-                <input id="wkInTz" type="number" step="0.5" value="5.5" title="UTC Offset (India = 5.5)" class="field-input py-1.5 text-xs w-16 shrink-0" />
-                <button type="submit" class="btn-gold px-3 py-1.5 text-xs flex-1 whitespace-nowrap">Cast Kundali</button>
+              <div class="flex items-end gap-2">
+                <div class="w-20 shrink-0">
+                  <label for="wkInTz" class="block text-[11px] muted mb-1">UTC Offset</label>
+                  <input id="wkInTz" type="number" step="0.5" value="5.5" title="UTC Offset (India = 5.5)" class="field-input py-1.5 text-xs" />
+                </div>
+                <button type="submit" class="btn-gold px-4 py-1.5 text-xs flex-1 whitespace-nowrap" style="height:34px;">Cast Kundali</button>
               </div>
             </form>
           </div>
@@ -600,15 +603,19 @@
             <div class="relative w-full aspect-[4/3] bento-well overflow-hidden flex items-center justify-center">
               <div id="wpEmptyHint" class="text-center px-6 space-y-2">
                 <div class="flex justify-center"><span data-sg="palm" data-sg-size="34" class="gold"></span></div>
-                <div class="text-xs muted">Upload a clear palm photo taken in even light, or use the mobile camera app.</div>
+                <div class="text-xs muted">Use your laptop webcam, upload a clear palm photo, or scan on your phone for rear camera detail.</div>
               </div>
+              <video id="wpVideo" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-contain"></video>
+              <canvas id="wpCanvas" class="hidden"></canvas>
               <img id="wpOrigImg" alt="Uploaded palm preview" class="hidden absolute inset-0 w-full h-full object-contain" />
               <img id="wpEnhImg" alt="Enhanced palm crease view" class="hidden absolute inset-0 w-full h-full object-contain" />
               <svg id="wpOverlaySvg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" class="hidden absolute inset-0 w-full h-full pointer-events-none"></svg>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-              <label class="btn-gold px-4 py-2 text-xs cursor-pointer">
+              <button type="button" id="wpBtnWebcam" class="btn-gold px-4 py-2 text-xs">Use Webcam</button>
+              <button type="button" id="wpBtnCapture" class="btn-gold px-4 py-2 text-xs hidden">Capture Palm</button>
+              <label class="btn-ghost px-4 py-2 text-xs cursor-pointer">
                 Upload Palm Photo
                 <input id="wpFileInput" type="file" accept="image/*" class="hidden" />
               </label>
@@ -1034,6 +1041,7 @@
     }
 
     function setWebTab(tab) {
+      if (tab !== "palm" && typeof stopWpWebcam === "function") stopWpWebcam();
       WEB_TAB = tab;
       ["today", "muhurat", "kundali", "palm", "vastu", "guruji", "acharyas"].forEach(t => {
         const el = document.getElementById(`wtab-${t}`);
@@ -1521,53 +1529,129 @@
       });
     }
 
+    let WP_STREAM = null;
+
+    function stopWpWebcam() {
+      if (WP_STREAM) {
+        WP_STREAM.getTracks().forEach(t => t.stop());
+        WP_STREAM = null;
+      }
+      const vid = document.getElementById("wpVideo");
+      if (vid) {
+        vid.srcObject = null;
+        vid.classList.add("hidden");
+      }
+      const btnCam = document.getElementById("wpBtnWebcam");
+      const btnCap = document.getElementById("wpBtnCapture");
+      if (btnCam) btnCam.textContent = "Use Webcam";
+      if (btnCap) btnCap.classList.add("hidden");
+    }
+
+    async function runWebPalmScan(dataUrl, frames = null) {
+      document.getElementById("wpEmptyHint").classList.add("hidden");
+      const orig = document.getElementById("wpOrigImg");
+      orig.src = dataUrl;
+      orig.classList.remove("hidden");
+      document.getElementById("wpEnhImg").classList.add("hidden");
+      document.getElementById("wpStatus").textContent = "Analyzing creases in RAM...";
+      try {
+        const body = {
+          image: dataUrl,
+          side: document.getElementById("wpSide").value,
+          existing_palms: loadPalms(),
+          return_enhanced: true
+        };
+        if (Array.isArray(frames) && frames.length) body.frames = frames;
+        const resp = await fetch("/api/palm/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const scan = await resp.json();
+        if (!resp.ok) {
+          document.getElementById("wpStatus").textContent = scan.error || "Scan failed.";
+          return;
+        }
+        LAST_PALM_SCAN = scan;
+        WP_SHOW_ENH = false;
+        if (scan.enhanced_preview) {
+          document.getElementById("wpEnhImg").src = scan.enhanced_preview;
+          const tBtn = document.getElementById("wpToggleEnh");
+          tBtn.classList.remove("hidden");
+          tBtn.textContent = "Enhanced View";
+        }
+        document.getElementById("wpToggleLines").classList.remove("hidden");
+        renderPalmOverlay(scan);
+        const burstInfo = (Array.isArray(frames) && frames.length > 1) ? ` · best of ${frames.length} frames` : "";
+        document.getElementById("wpStatus").textContent = `Quality: ${scan.quality} · ${(scan.findings || []).length} detections${burstInfo}`;
+        const mb = document.getElementById("wpMatchBanner");
+        if (scan.match_result && scan.match_result.match_pct) {
+          mb.textContent = `${scan.match_result.verdict_label}: ${scan.match_result.label} (${scan.match_result.match_pct}% match)`;
+        } else if (scan.biometric_signature) {
+          mb.textContent = `New Palm ID: ${scan.biometric_signature.signature_hash}. Click Remember to save descriptor.`;
+          document.getElementById("wpSaveBar").classList.remove("hidden");
+        }
+      } catch (_) {
+        document.getElementById("wpStatus").textContent = "Could not scan image. Ensure server is reachable.";
+      }
+    }
+
+    document.getElementById("wpBtnWebcam").addEventListener("click", async () => {
+      if (WP_STREAM) {
+        stopWpWebcam();
+        document.getElementById("wpStatus").textContent = "Webcam stopped.";
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        document.getElementById("wpStatus").textContent = "Webcam API not available in this browser. Please upload a photo instead.";
+        return;
+      }
+      try {
+        WP_STREAM = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        const vid = document.getElementById("wpVideo");
+        vid.srcObject = WP_STREAM;
+        vid.classList.remove("hidden");
+        document.getElementById("wpEmptyHint").classList.add("hidden");
+        document.getElementById("wpOrigImg").classList.add("hidden");
+        document.getElementById("wpEnhImg").classList.add("hidden");
+        document.getElementById("wpOverlaySvg").classList.add("hidden");
+        document.getElementById("wpBtnWebcam").textContent = "Stop Webcam";
+        document.getElementById("wpBtnCapture").classList.remove("hidden");
+        document.getElementById("wpStatus").textContent = "Hold your open palm flat in even light, then click Capture Palm.";
+      } catch (_) {
+        document.getElementById("wpStatus").textContent = "Camera permission denied or no webcam found. You can upload a photo instead.";
+      }
+    });
+
+    document.getElementById("wpBtnCapture").addEventListener("click", async () => {
+      const vid = document.getElementById("wpVideo");
+      const canvas = document.getElementById("wpCanvas");
+      if (!WP_STREAM || !vid.videoWidth) {
+        document.getElementById("wpStatus").textContent = "Wait a moment for webcam video to start.";
+        return;
+      }
+      canvas.width = vid.videoWidth;
+      canvas.height = vid.videoHeight;
+      const ctx = canvas.getContext("2d");
+      const frames = [];
+      for (let i = 0; i < 3; i++) {
+        ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+        frames.push(canvas.toDataURL("image/jpeg", 0.78));
+        if (i < 2) await new Promise(r => setTimeout(r, 120));
+      }
+      stopWpWebcam();
+      await runWebPalmScan(frames[0], frames);
+    });
+
     document.getElementById("wpFileInput").addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
+      stopWpWebcam();
       const reader = new FileReader();
-      reader.onload = async () => {
-        const dataUrl = reader.result;
-        document.getElementById("wpEmptyHint").classList.add("hidden");
-        const orig = document.getElementById("wpOrigImg");
-        orig.src = dataUrl;
-        orig.classList.remove("hidden");
-        document.getElementById("wpEnhImg").classList.add("hidden");
-        document.getElementById("wpStatus").textContent = "Analyzing creases in RAM...";
-        try {
-          const resp = await fetch("/api/palm/scan", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              image: dataUrl,
-              side: document.getElementById("wpSide").value,
-              existing_palms: loadPalms(),
-              return_enhanced: true
-            })
-          });
-          const scan = await resp.json();
-          if (!resp.ok) {
-            document.getElementById("wpStatus").textContent = scan.error || "Scan failed.";
-            return;
-          }
-          LAST_PALM_SCAN = scan;
-          if (scan.enhanced_preview) {
-            document.getElementById("wpEnhImg").src = scan.enhanced_preview;
-            document.getElementById("wpToggleEnh").classList.remove("hidden");
-          }
-          document.getElementById("wpToggleLines").classList.remove("hidden");
-          renderPalmOverlay(scan);
-          document.getElementById("wpStatus").textContent = `Quality: ${scan.quality} · ${(scan.findings || []).length} detections`;
-          const mb = document.getElementById("wpMatchBanner");
-          if (scan.match_result && scan.match_result.match_pct) {
-            mb.textContent = `${scan.match_result.verdict_label}: ${scan.match_result.label} (${scan.match_result.match_pct}% match)`;
-          } else if (scan.biometric_signature) {
-            mb.textContent = `New Palm ID: ${scan.biometric_signature.signature_hash}. Click Remember to save descriptor.`;
-            document.getElementById("wpSaveBar").classList.remove("hidden");
-          }
-        } catch (_) {
-          document.getElementById("wpStatus").textContent = "Could not scan image. Ensure server is reachable.";
-        }
-      };
+      reader.onload = () => { runWebPalmScan(reader.result, null); };
       reader.readAsDataURL(file);
     });
 
