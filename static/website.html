@@ -150,6 +150,48 @@
     }
     .muted { color: var(--ink-muted); }
     .gold { color: var(--gold); }
+    @keyframes gwSlowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes gwCounterSpin {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    @keyframes gwAuraFloat {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.72; }
+      50% { transform: translate3d(-18px, 14px, 0) scale(1.06); opacity: 0.95; }
+    }
+    .gw-orbit-outer {
+      transform-origin: 400px 400px;
+      animation: gwSlowSpin 120s linear infinite;
+    }
+    .gw-orbit-inner {
+      transform-origin: 400px 400px;
+      animation: gwCounterSpin 180s linear infinite;
+    }
+    .gw-aura {
+      animation: gwAuraFloat 16s ease-in-out infinite;
+    }
+    .gw-feature-card {
+      background: rgba(19, 25, 38, 0.72);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      transition: border-color 180ms ease, transform 180ms ease, background 180ms ease;
+    }
+    .gw-feature-card:hover {
+      border-color: rgba(229, 197, 123, 0.34);
+      background: rgba(24, 31, 47, 0.85);
+      transform: translateY(-2px);
+    }
+    .gw-entry-card {
+      background: rgba(17, 22, 34, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-top: 1px solid rgba(229, 197, 123, 0.42);
+      border-radius: 20px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+    }
     @media (max-width: 1120px) {
       .web-grid, .web-grid.right-collapsed {
         grid-template-columns: 210px minmax(0, 1fr);
@@ -176,146 +218,191 @@
     <a href="/app" class="btn-gold px-3 py-1 text-xs whitespace-nowrap">Open Mobile App</a>
   </div>
 
-  <!-- ==================== 1. SPLIT GATEWAY (Facebook style first visit entry) ==================== -->
-  <section id="gatewayView" class="min-h-screen flex items-center justify-center px-6 py-10">
-    <div class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-      <!-- Left Editorial Column -->
-      <div class="lg:col-span-7 space-y-6">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl flex items-center justify-center" style="background: #0D1016; border: 1px solid rgba(229,197,123,0.4);">
-            <span data-sg="home" data-sg-size="24" class="gold"></span>
-          </div>
-          <div>
-            <div class="text-xl font-semibold tracking-tight">Gajkesari</div>
-            <div class="text-xs muted">thegajakesari.com · Classical Jyotisha, Hastarekha &amp; Vastu</div>
-          </div>
-        </div>
+  <!-- ==================== 1. FULL VIEWPORT SPLIT GATEWAY (Spacious top edge branding + dynamic astrolabe) ==================== -->
+  <section id="gatewayView" class="relative min-h-screen flex flex-col justify-between overflow-hidden px-6 sm:px-10 lg:px-16 py-6 sm:py-8">
+    <!-- Subtle Dynamic Celestial Background Layer -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+      <div class="gw-aura absolute -top-24 -right-24 w-[560px] h-[560px] rounded-full" style="background: radial-gradient(circle, rgba(229,197,123,0.13) 0%, rgba(229,197,123,0.03) 42%, transparent 72%);"></div>
+      <div class="gw-aura absolute -bottom-32 -left-24 w-[520px] h-[520px] rounded-full" style="background: radial-gradient(circle, rgba(92,126,188,0.14) 0%, rgba(92,126,188,0.03) 45%, transparent 74%); animation-delay: -6s;"></div>
+      <svg viewBox="0 0 800 800" class="absolute -right-40 top-1/2 -translate-y-1/2 w-[780px] h-[780px] opacity-40 hidden md:block">
+        <g class="gw-orbit-outer" fill="none" stroke="rgba(229,197,123,0.22)" stroke-width="0.9">
+          <circle cx="400" cy="400" r="340" stroke-dasharray="3 9" />
+          <circle cx="400" cy="400" r="290" stroke="rgba(255,255,255,0.08)" />
+          <circle cx="740" cy="400" r="4.5" fill="#E5C57B" stroke="none" />
+          <circle cx="60" cy="400" r="2.5" fill="#94A0B4" stroke="none" />
+          <circle cx="400" cy="60" r="3.5" fill="#E5C57B" stroke="none" />
+          <line x1="400" y1="60" x2="400" y2="88" stroke="rgba(229,197,123,0.35)" />
+          <line x1="400" y1="712" x2="400" y2="740" stroke="rgba(229,197,123,0.35)" />
+          <line x1="60" y1="400" x2="88" y2="400" stroke="rgba(229,197,123,0.35)" />
+          <line x1="712" y1="400" x2="740" y2="400" stroke="rgba(229,197,123,0.35)" />
+        </g>
+        <g class="gw-orbit-inner" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="0.8">
+          <circle cx="400" cy="400" r="220" stroke-dasharray="2 7" />
+          <polygon points="400,220 556,400 400,580 244,400" stroke="rgba(229,197,123,0.16)" />
+          <circle cx="400" cy="180" r="3" fill="#E5C57B" stroke="none" />
+          <circle cx="556" cy="400" r="2.5" fill="#F3EFE6" stroke="none" />
+        </g>
+      </svg>
+    </div>
 
-        <div class="space-y-3 max-w-xl">
-          <h1 class="text-3xl sm:text-4xl font-semibold leading-tight tracking-tight">
+    <!-- Top Edge Brand Header -->
+    <header class="relative z-10 w-full max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/10">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0" style="background: rgba(13,16,22,0.92); border: 1px solid rgba(229,197,123,0.48); box-shadow: 0 0 28px rgba(229,197,123,0.12);">
+          <span data-sg="home" data-sg-size="28" class="gold"></span>
+        </div>
+        <div>
+          <div class="text-2xl sm:text-3xl font-semibold tracking-tight leading-none">Gajkesari</div>
+          <div class="text-xs sm:text-sm muted mt-1">thegajakesari.com · Classical Jyotisha, Hastarekha &amp; Vastu</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="gwRightNowBadge" class="text-xs sm:text-sm px-3.5 py-1.5 rounded-full bento-well gold font-medium">Loading</span>
+        <a href="/app" class="btn-ghost px-4 py-2 text-xs sm:text-sm no-underline flex items-center gap-1.5">
+          <span data-sg="phone" data-sg-size="15"></span>
+          <span>Mobile App</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Organic Two Column Stage -->
+    <div class="relative z-10 w-full max-w-[1440px] mx-auto my-auto py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-16 items-center">
+      <!-- Left Editorial Column -->
+      <div class="lg:col-span-7 space-y-8">
+        <div class="space-y-4 max-w-2xl">
+          <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium gold tracking-wide uppercase">
+            <span data-sg="sparkles" data-sg-size="15"></span>
+            <span>Deterministic Sidereal Astronomy</span>
+          </div>
+          <h1 class="text-4xl sm:text-5xl xl:text-[54px] font-semibold leading-[1.12] tracking-tight">
             Calm, deterministic Vedic wisdom built for everyday clarity.
           </h1>
-          <p class="text-sm sm:text-base muted leading-relaxed">
-            Cast sidereal birth charts, discover daily Panchang Muhurat windows, inspect actual palm creases, and map your home directions with zero fear tactics and full classical reasoning.
+          <p class="text-base sm:text-lg muted leading-relaxed max-w-xl">
+            Cast sidereal birth charts for yourself and your family, discover daily Panchang Muhurat windows, inspect actual palm creases, and map your home directions with zero fear tactics.
           </p>
         </div>
 
-        <!-- Live Panchang & Muhurat Teaser -->
-        <div class="bento-card p-5 space-y-3 max-w-xl">
+        <!-- Live Panchang & Muhurat Strip -->
+        <div class="bento-card p-5 sm:p-6 space-y-4 max-w-2xl" style="background: rgba(17,22,34,0.82); backdrop-filter: blur(12px);">
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs font-medium gold">
-              <span data-sg="muhurat" data-sg-size="16"></span>
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-medium gold">
+              <span data-sg="muhurat" data-sg-size="17"></span>
               <span>Live Today's Panchang · Delhi</span>
             </div>
-            <span id="gwRightNowBadge" class="text-xs px-2.5 py-0.5 rounded-full bento-well muted">Loading</span>
+            <span class="text-xs muted">Updated in real time</span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div class="bento-well p-3">
-              <div class="muted">Tithi</div>
-              <div id="gwTithi" class="font-medium mt-0.5">Loading</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-sm">
+            <div class="bento-well p-3.5">
+              <div class="text-xs muted">Tithi</div>
+              <div id="gwTithi" class="font-medium mt-1">Loading</div>
             </div>
-            <div class="bento-well p-3">
-              <div class="muted">Nakshatra</div>
-              <div id="gwStar" class="font-medium mt-0.5">Loading</div>
+            <div class="bento-well p-3.5">
+              <div class="text-xs muted">Nakshatra</div>
+              <div id="gwStar" class="font-medium mt-1">Loading</div>
             </div>
-            <div class="bento-well p-3">
-              <div class="muted">Abhijit</div>
-              <div id="gwAbhijit" class="font-medium mt-0.5 gold">Loading</div>
+            <div class="bento-well p-3.5">
+              <div class="text-xs muted">Abhijit</div>
+              <div id="gwAbhijit" class="font-medium mt-1 gold tabular-nums">Loading</div>
             </div>
-            <div class="bento-well p-3">
-              <div class="muted">Rahu Kaal</div>
-              <div id="gwRahu" class="font-medium mt-0.5" style="color: var(--warn);">Loading</div>
+            <div class="bento-well p-3.5">
+              <div class="text-xs muted">Rahu Kaal</div>
+              <div id="gwRahu" class="font-medium mt-1 tabular-nums" style="color: var(--warn);">Loading</div>
             </div>
           </div>
         </div>
 
-        <!-- 4 Compact Feature Pillars -->
-        <div class="grid grid-cols-2 gap-3 max-w-xl text-xs">
-          <div class="bento-well p-3.5 flex items-start gap-2.5">
-            <span data-sg="kundali" data-sg-size="18" class="gold mt-0.5"></span>
+        <!-- 4 Elevated Feature Pillars -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-w-2xl">
+          <div class="gw-feature-card p-4 flex items-start gap-3">
+            <span data-sg="kundali" data-sg-size="20" class="gold mt-0.5"></span>
             <div>
-              <div class="font-medium">Dual Register Charts</div>
-              <div class="muted mt-0.5">Switch between Saral clarity and Shastra proof anytime.</div>
+              <div class="text-sm font-medium">Dual Register Charts</div>
+              <div class="text-xs sm:text-sm muted mt-0.5">Switch between Saral clarity and Shastra proof anytime.</div>
             </div>
           </div>
-          <div class="bento-well p-3.5 flex items-start gap-2.5">
-            <span data-sg="palm" data-sg-size="18" class="gold mt-0.5"></span>
+          <div class="gw-feature-card p-4 flex items-start gap-3">
+            <span data-sg="palm" data-sg-size="20" class="gold mt-0.5"></span>
             <div>
-              <div class="font-medium">Real Crease Analysis</div>
-              <div class="muted mt-0.5">Transient RAM vision tracing with optional Palm Memory.</div>
+              <div class="text-sm font-medium">Real Crease Analysis</div>
+              <div class="text-xs sm:text-sm muted mt-0.5">Webcam or phone vision tracing with optional Palm Memory.</div>
             </div>
           </div>
-          <div class="bento-well p-3.5 flex items-start gap-2.5">
-            <span data-sg="vastu" data-sg-size="18" class="gold mt-0.5"></span>
+          <div class="gw-feature-card p-4 flex items-start gap-3">
+            <span data-sg="vastu" data-sg-size="20" class="gold mt-0.5"></span>
             <div>
-              <div class="font-medium">16 Zone &amp; 32 Pada Vastu</div>
-              <div class="muted mt-0.5">40 everyday items with zero demolition remedies.</div>
+              <div class="text-sm font-medium">16 Zone &amp; 32 Pada Vastu</div>
+              <div class="text-xs sm:text-sm muted mt-0.5">40 everyday items with zero demolition remedies.</div>
             </div>
           </div>
-          <div class="bento-well p-3.5 flex items-start gap-2.5">
-            <span data-sg="lock" data-sg-size="18" class="gold mt-0.5"></span>
+          <div class="gw-feature-card p-4 flex items-start gap-3">
+            <span data-sg="lock" data-sg-size="20" class="gold mt-0.5"></span>
             <div>
-              <div class="font-medium">Zero Fear Charter</div>
-              <div class="muted mt-0.5">No death timing, medical verdicts, or upsell scares.</div>
+              <div class="text-sm font-medium">Zero Fear Charter</div>
+              <div class="text-xs sm:text-sm muted mt-0.5">No death timing, medical verdicts, or upsell scares.</div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Right Entry Card -->
-      <div class="lg:col-span-5">
-        <div class="bento-card p-6 space-y-5">
-          <div class="bento-well p-1 grid grid-cols-3 gap-1 text-xs">
+      <!-- Right Elevated Entry Card -->
+      <div class="lg:col-span-5 lg:pl-4">
+        <div class="gw-entry-card p-6 sm:p-8 space-y-6 max-w-md lg:ml-auto w-full">
+          <div class="space-y-1">
+            <h2 class="text-xl font-semibold">Enter Workspace</h2>
+            <p class="text-xs sm:text-sm muted">Sign in to sync profiles across desktop and mobile, or begin immediately as a guest.</p>
+          </div>
+
+          <div class="bento-well p-1 grid grid-cols-3 gap-1 text-xs sm:text-sm">
             <button type="button" data-gw-tab="login" class="gw-tab-btn btn-ghost is-active py-2 rounded-lg text-center">Sign In</button>
             <button type="button" data-gw-tab="register" class="gw-tab-btn btn-ghost py-2 rounded-lg text-center">Create Account</button>
             <button type="button" data-gw-tab="guest" class="gw-tab-btn btn-ghost py-2 rounded-lg text-center">Quick Chart</button>
           </div>
 
           <!-- Gateway Sign In / Register -->
-          <form id="gwAuthForm" class="space-y-3">
+          <form id="gwAuthForm" class="space-y-3.5">
             <div id="gwNameWrap" class="hidden">
-              <label for="gwName" class="block text-xs muted mb-1">Display Name</label>
-              <input id="gwName" type="text" placeholder="e.g. Aarav Sharma" class="field-input" />
+              <label for="gwName" class="block text-xs sm:text-sm muted mb-1">Display Name</label>
+              <input id="gwName" type="text" placeholder="e.g. Aarav Sharma" class="field-input py-2.5 text-sm" />
             </div>
             <div>
-              <label for="gwEmail" class="block text-xs muted mb-1">Email</label>
-              <input id="gwEmail" type="email" autocomplete="email" required placeholder="you@thegajakesari.com" class="field-input" />
+              <label for="gwEmail" class="block text-xs sm:text-sm muted mb-1">Email</label>
+              <input id="gwEmail" type="email" autocomplete="email" required placeholder="you@thegajakesari.com" class="field-input py-2.5 text-sm" />
             </div>
             <div>
-              <label for="gwPassword" class="block text-xs muted mb-1">Password</label>
-              <input id="gwPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" class="field-input" />
+              <label for="gwPassword" class="block text-xs sm:text-sm muted mb-1">Password</label>
+              <input id="gwPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" class="field-input py-2.5 text-sm" />
             </div>
-            <div id="gwAuthErr" class="hidden text-xs px-3 py-2 rounded-lg" style="background: rgba(240,138,138,0.12); color: var(--warn); border: 1px solid rgba(240,138,138,0.3);"></div>
-            <button type="submit" id="gwAuthSubmit" class="btn-gold w-full py-2.5 text-sm">Sign In to Workspace</button>
+            <div id="gwAuthErr" class="hidden text-xs sm:text-sm px-3 py-2 rounded-lg" style="background: rgba(240,138,138,0.12); color: var(--warn); border: 1px solid rgba(240,138,138,0.3);"></div>
+            <button type="submit" id="gwAuthSubmit" class="btn-gold w-full py-3 text-sm sm:text-base">Sign In to Workspace</button>
           </form>
 
           <!-- Gateway Quick Guest Birth Chart -->
-          <form id="gwGuestForm" class="hidden space-y-3">
+          <form id="gwGuestForm" class="hidden space-y-3.5">
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label for="gwGuestName" class="block text-xs muted mb-1">Your Name</label>
-                <input id="gwGuestName" type="text" required placeholder="Aarav" class="field-input" />
+                <label for="gwGuestName" class="block text-xs sm:text-sm muted mb-1">Your Name</label>
+                <input id="gwGuestName" type="text" required placeholder="Aarav" class="field-input py-2.5 text-sm" />
               </div>
               <div>
-                <label for="gwGuestCity" class="block text-xs muted mb-1">Birth City</label>
-                <input id="gwGuestCity" type="text" required placeholder="Delhi" class="field-input" />
+                <label for="gwGuestCity" class="block text-xs sm:text-sm muted mb-1">Birth City</label>
+                <input id="gwGuestCity" type="text" required placeholder="Delhi" class="field-input py-2.5 text-sm" />
               </div>
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label for="gwGuestDate" class="block text-xs muted mb-1">Birth Date</label>
-                <input id="gwGuestDate" type="date" required class="field-input" />
+                <label for="gwGuestDate" class="block text-xs sm:text-sm muted mb-1">Birth Date</label>
+                <input id="gwGuestDate" type="date" required class="field-input py-2.5 text-sm" />
               </div>
               <div>
-                <label for="gwGuestTime" class="block text-xs muted mb-1">Birth Time</label>
-                <input id="gwGuestTime" type="time" required class="field-input" />
+                <label for="gwGuestTime" class="block text-xs sm:text-sm muted mb-1">Birth Time</label>
+                <input id="gwGuestTime" type="time" required class="field-input py-2.5 text-sm" />
               </div>
             </div>
-            <button type="submit" class="btn-gold w-full py-2.5 text-sm">Cast Kundali &amp; Enter</button>
+            <button type="submit" class="btn-gold w-full py-3 text-sm sm:text-base">Cast Kundali &amp; Enter</button>
           </form>
 
-          <div class="border-t border-white/10 pt-4 space-y-2.5">
-            <button type="button" id="btnGwSkip" class="btn-ghost w-full py-2.5 text-xs">Skip &amp; Explore Workspace as Guest</button>
+          <div class="border-t border-white/10 pt-4 space-y-3">
+            <button type="button" id="btnGwSkip" class="btn-ghost w-full py-2.5 text-sm">Skip &amp; Explore Workspace as Guest</button>
             <div class="flex items-center justify-between text-xs muted">
               <span class="flex items-center gap-1.5"><span data-sg="lock" data-sg-size="13"></span><span>Synced with mobile app</span></span>
               <a href="/app" class="gold hover:underline">Open Mobile App</a>
@@ -324,6 +411,15 @@
         </div>
       </div>
     </div>
+
+    <!-- Bottom Edge Footer Strip -->
+    <footer class="relative z-10 w-full max-w-[1440px] mx-auto pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm muted">
+      <span class="flex items-center gap-2">
+        <span data-sg="lock" data-sg-size="14" class="gold"></span>
+        <span>Private by design · Raw palm photos are processed only in RAM and never saved</span>
+      </span>
+      <span>thegajakesari.com · Shastra Grounded Jyotisha &amp; Vastu</span>
+    </footer>
   </section>
 
   <!-- ==================== 2. STICKY THREE ZONE TOP BAR ==================== -->
