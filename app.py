@@ -21,6 +21,7 @@ import os
 import re
 import sys
 import tempfile
+import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -887,6 +888,17 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
         self.send_error(404, "Not Found")
 
     def do_GET(self):
+        try:
+            self._handle_get()
+        except Exception:
+            traceback.print_exc()
+            sys.stderr.flush()
+            try:
+                self._send_json({"error": "Internal server error."}, status=500)
+            except Exception:
+                pass
+
+    def _handle_get(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
@@ -1023,6 +1035,17 @@ class AstroGuruJiHandler(BaseHTTPRequestHandler):
         self.send_error(404, "Not Found")
 
     def do_POST(self):
+        try:
+            self._handle_post()
+        except Exception:
+            traceback.print_exc()
+            sys.stderr.flush()
+            try:
+                self._send_json({"error": "Internal server error."}, status=500)
+            except Exception:
+                pass
+
+    def _handle_post(self):
         parsed = urllib.parse.urlparse(self.path)
         MAX_POST_BYTES = 6291456 if parsed.path == "/api/palm/scan" else 524288
         body = self._read_json_body(max_bytes=MAX_POST_BYTES)

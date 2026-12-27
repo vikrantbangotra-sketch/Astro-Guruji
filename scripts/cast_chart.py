@@ -1958,31 +1958,54 @@ def _solar_rise_set_meeus(date_obj, lat, lon, tz_hours):
 def compute_solar_events(date_obj, lat, lon, tz_hours):
     """Resolve sunrise, sunset, and next_sunrise for date_obj in local time."""
     if HAS_SWISSEPH:
-        def _swe_event(d_obj, is_rise):
-            jd_start = swe.julday(d_obj.year, d_obj.month, d_obj.day, -tz_hours)
-            rsmi = (swe.CALC_RISE if is_rise else swe.CALC_SET) | swe.BIT_DISC_CENTER
-            with _SWE_LOCK:
-                res, tret = swe.rise_trans(jd_start, swe.SUN, "", swe.FLG_SWIEPH, rsmi, (lon, lat, 0.0), 1013.25, 15.0)
-            if res != 0:
-                return None
-            return tret[0]
+        try:
+            def _swe_event(d_obj, is_rise):
+                jd_start = swe.julday(d_obj.year, d_obj.month, d_obj.day, -tz_hours)
+                rsmi = (swe.CALC_RISE if is_rise else swe.CALC_SET) | swe.BIT_DISC_CENTER
+                with _SWE_LOCK:
+                    try:
+                        res, tret = swe.rise_trans(
+                            jd_start,
+                            swe.SUN,
+                            rsmi=rsmi,
+                            geopos=(lon, lat, 0.0),
+                            atpress=1013.25,
+                            attemp=15.0,
+                            flags=swe.FLG_SWIEPH,
+                        )
+                    except TypeError:
+                        res, tret = swe.rise_trans(
+                            jd_start,
+                            swe.SUN,
+                            "",
+                            swe.FLG_SWIEPH,
+                            rsmi,
+                            (lon, lat, 0.0),
+                            1013.25,
+                            15.0,
+                        )
+                if res != 0:
+                    return None
+                return tret[0]
 
-        sr = _swe_event(date_obj, True)
-        ss = _swe_event(date_obj, False)
-        nsr = _swe_event(date_obj + dt.timedelta(days=1), True)
-        psr = _swe_event(date_obj - dt.timedelta(days=1), True)
-        pss = _swe_event(date_obj - dt.timedelta(days=1), False)
-        if sr is None or ss is None or nsr is None:
-            return {"status": "polar_unavailable", "source": "swisseph"}
-        return {
-            "status": "ok",
-            "source": "swisseph",
-            "prev_sunrise_jd": psr,
-            "prev_sunset_jd": pss,
-            "sunrise_jd": sr,
-            "sunset_jd": ss,
-            "next_sunrise_jd": nsr,
-        }
+            sr = _swe_event(date_obj, True)
+            ss = _swe_event(date_obj, False)
+            nsr = _swe_event(date_obj + dt.timedelta(days=1), True)
+            psr = _swe_event(date_obj - dt.timedelta(days=1), True)
+            pss = _swe_event(date_obj - dt.timedelta(days=1), False)
+            if sr is None or ss is None or nsr is None:
+                return {"status": "polar_unavailable", "source": "swisseph"}
+            return {
+                "status": "ok",
+                "source": "swisseph",
+                "prev_sunrise_jd": psr,
+                "prev_sunset_jd": pss,
+                "sunrise_jd": sr,
+                "sunset_jd": ss,
+                "next_sunrise_jd": nsr,
+            }
+        except Exception:
+            pass
 
     sr, ss, st = _solar_rise_set_meeus(date_obj, lat, lon, tz_hours)
     if st != "ok":

@@ -279,11 +279,11 @@
             </div>
             <div>
               <label for="gwEmail" class="block text-xs muted mb-1">Email</label>
-              <input id="gwEmail" type="email" required placeholder="you@thegajakesari.com" class="field-input" />
+              <input id="gwEmail" type="email" autocomplete="email" required placeholder="you@thegajakesari.com" class="field-input" />
             </div>
             <div>
               <label for="gwPassword" class="block text-xs muted mb-1">Password</label>
-              <input id="gwPassword" type="password" required minlength="8" placeholder="At least 8 characters" class="field-input" />
+              <input id="gwPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" class="field-input" />
             </div>
             <div id="gwAuthErr" class="hidden text-xs px-3 py-2 rounded-lg" style="background: rgba(240,138,138,0.12); color: var(--warn); border: 1px solid rgba(240,138,138,0.3);"></div>
             <button type="submit" id="gwAuthSubmit" class="btn-gold w-full py-2.5 text-sm">Sign In to Workspace</button>
@@ -846,11 +846,11 @@
           </div>
           <div>
             <label for="amEmail" class="block text-xs muted mb-1">Email</label>
-            <input id="amEmail" type="email" required placeholder="you@thegajakesari.com" class="field-input" />
+            <input id="amEmail" type="email" autocomplete="email" required placeholder="you@thegajakesari.com" class="field-input" />
           </div>
           <div>
             <label for="amPwd" class="block text-xs muted mb-1">Password</label>
-            <input id="amPwd" type="password" required minlength="8" placeholder="At least 8 characters" class="field-input" />
+            <input id="amPwd" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" class="field-input" />
           </div>
           <label class="flex items-start gap-2 text-xs muted cursor-pointer">
             <input id="amImportGuest" type="checkbox" checked class="mt-0.5" />
@@ -1714,14 +1714,7 @@
     // ==================== GURU JI & ACHARYAS ====================
     async function askGuru(question, intoCompanion = false) {
       if (!question) return;
-      try {
-        const resp = await fetch("/api/agent", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question, register: WEB_REGISTER, chart: ACTIVE_CHART, city: document.getElementById("wmCity").value || "Delhi" })
-        });
-        const data = await resp.json();
-        const ans = data.answer || data.reply || "Could not generate an answer right now.";
+      const showReply = (ans, isError = false) => {
         if (intoCompanion) {
           const log = document.getElementById("rrChatLog");
           const u = document.createElement("div");
@@ -1731,6 +1724,7 @@
           u.textContent = question;
           const a = document.createElement("div");
           a.className = "bento-well p-2.5 leading-snug";
+          if (isError) a.style.color = "var(--warn)";
           a.textContent = ans;
           log.appendChild(u);
           log.appendChild(a);
@@ -1738,10 +1732,26 @@
         } else {
           document.getElementById("wgAnswerBox").innerHTML = `
             <div class="text-xs gold font-medium flex items-center gap-1.5"><span class="sg-icon">${sgMarkup("guru", 15)}</span><span>Guru Ji (${WEB_REGISTER})</span></div>
-            <div class="text-sm leading-relaxed">${escapeHtml(ans)}</div>
+            <div class="text-sm leading-relaxed" style="${isError ? "color: var(--warn);" : ""}">${escapeHtml(ans)}</div>
           `;
         }
-      } catch (_) {}
+      };
+      try {
+        const resp = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, register: WEB_REGISTER, chart: ACTIVE_CHART, city: document.getElementById("wmCity").value || "Delhi" })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          showReply(data.error || `Request failed (HTTP ${resp.status}). Please try again.`, true);
+          return;
+        }
+        const ans = data.answer || data.reply || "Could not generate an answer right now.";
+        showReply(ans, false);
+      } catch (_) {
+        showReply("Could not reach the server. Please check your connection and try again.", true);
+      }
     }
 
     let ACH_LOADED = false;
