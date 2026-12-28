@@ -6,6 +6,7 @@
   <title>Gajkesari · thegajakesari.com</title>
   <meta name="description" content="Gajkesari Vedic Astrology, Panchang Muhurat, Hastarekha Palmistry, and Live Vastu Shastra." />
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
+  <link rel="stylesheet" href="/static/css/accessibility.css" />
   <style>
     :root {
       /* Strict Single-Palette Monochromatic System:
@@ -1726,6 +1727,14 @@
               <button id="btnToggleSound" class="shining-btn is-active px-3 py-1 rounded-xl font-medium flex items-center gap-1.5" title="Toggle Sound &amp; Haptic Feedback">
                 <span data-sg="sound" data-sg-size="14"></span><span id="btnToggleSoundLabel">Sound: ON</span>
               </button>
+            </div>
+            <div class="flex items-center justify-between gap-2 w-full pt-2 border-t border-white/10">
+              <span class="text-xs engraved-sub font-semibold">Reader Size</span>
+              <div class="debossed-well p-1 rounded-xl flex items-center gap-1" role="group" aria-label="Reader Size">
+                <button type="button" data-text-scale-btn="standard" class="shining-btn text-scale-btn is-active px-2.5 py-1 rounded-lg">Standard</button>
+                <button type="button" data-text-scale-btn="comfort" class="shining-btn text-scale-btn px-2.5 py-1 rounded-lg">Comfort</button>
+                <button type="button" data-text-scale-btn="large" class="shining-btn text-scale-btn px-2.5 py-1 rounded-lg">Large</button>
+              </div>
             </div>
           </div>
         </div>
@@ -4765,6 +4774,19 @@
     });
 
     const LOGOUT_SYNC_KEY = "gajkesari_logout_ts_v1";
+    const TEXT_SCALE_KEY = "gajkesari_text_scale_v1";
+    function applyMobileTextScale(scale) {
+      const valid = ["standard", "comfort", "large"].includes(scale) ? scale : "standard";
+      document.documentElement.setAttribute("data-text-scale", valid);
+      try { localStorage.setItem(TEXT_SCALE_KEY, valid); } catch (_) {}
+      document.querySelectorAll("[data-text-scale-btn]").forEach(btn => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-text-scale-btn") === valid);
+      });
+    }
+    try { applyMobileTextScale(localStorage.getItem(TEXT_SCALE_KEY) || "standard"); } catch (_) {}
+    document.querySelectorAll("[data-text-scale-btn]").forEach(btn => {
+      btn.addEventListener("click", () => applyMobileTextScale(btn.getAttribute("data-text-scale-btn")));
+    });
     function clearAllMobileLocalData(broadcast = false) {
       [PROFILES_KEY, ACTIVE_PROFILE_KEY, PALM_MEM_KEY, HOME_VASTU_KEY, "gajkesari_profile_v1"].forEach(k => {
         try { localStorage.removeItem(k); } catch (_) {}

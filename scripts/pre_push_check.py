@@ -116,6 +116,8 @@ def step_dockerfile_completeness():
     tw_txt = open(tw_css, "r", encoding="utf-8").read()
     for req_cls in ("rounded-\\[32px\\]", "h-14", "sm\\:w-11", "sm\\:h-11"):
         assert req_cls in tw_txt, f"Compiled Tailwind CSS is missing required class: {req_cls}"
+    acc_css = os.path.join(ROOT, "static", "css", "accessibility.css")
+    assert os.path.isfile(acc_css) and os.path.getsize(acc_css) > 1000, "Missing static/css/accessibility.css"
     print(f"[PASS] Step 1b: Dockerfile copies all {len(root_py_files)} root Python modules & static assets")
 
 

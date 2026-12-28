@@ -6,6 +6,7 @@
   <title>Gajkesari · thegajakesari.com</title>
   <meta name="description" content="Gajkesari desktop workspace for Vedic Astrology, Panchang Muhurat, Hastarekha Palmistry, and Vastu Shastra." />
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
+  <link rel="stylesheet" href="/static/css/accessibility.css" />
   <style>
     :root {
       --bg-canvas: #0B0E14;
@@ -15,7 +16,7 @@
       --border-hairline: rgba(255, 255, 255, 0.08);
       --border-strong: rgba(229, 197, 123, 0.36);
       --ink: #F3EFE6;
-      --ink-muted: #94A0B4;
+      --ink-muted: #B8C4D6;
       --gold: #E5C57B;
       --gold-soft: rgba(229, 197, 123, 0.12);
       --ok: #5BD39A;
@@ -35,8 +36,8 @@
         var(--bg-canvas);
       color: var(--ink);
       font-family: "Palatino Linotype", "Book Antiqua", "Georgia", serif !important;
-      font-size: 15px;
-      line-height: 1.55;
+      font-size: 1rem;
+      line-height: 1.65;
       min-height: 100vh;
     }
     .bento-card {
@@ -83,9 +84,10 @@
       color: var(--ink);
       border: 1px solid var(--border-hairline);
       border-radius: 10px;
-      padding: 8px 12px;
+      padding: 10px 14px;
       width: 100%;
-      font-size: 13px;
+      font-size: 1rem;
+      min-height: 46px;
       outline: none;
       transition: border-color 140ms ease;
     }
@@ -456,6 +458,11 @@
 
     <!-- Right Controls -->
     <div class="flex items-center gap-2 shrink-0">
+      <div class="bento-well p-1 hidden xl:flex items-center gap-1" role="group" aria-label="Text Size">
+        <button type="button" data-text-scale-btn="standard" class="btn-ghost text-scale-btn is-active px-2 py-1 rounded-lg" style="font-size:0.875rem;" title="Standard text size (100%)">A</button>
+        <button type="button" data-text-scale-btn="comfort" class="btn-ghost text-scale-btn px-2 py-1 rounded-lg" style="font-size:0.9375rem;" title="Comfort text size (112%)">A+</button>
+        <button type="button" data-text-scale-btn="large" class="btn-ghost text-scale-btn px-2 py-1 rounded-lg" style="font-size:1rem;" title="Large text size (125%)">A++</button>
+      </div>
       <div class="bento-well p-1 flex items-center gap-1 text-xs">
         <button type="button" id="webBtnSaral" class="btn-ghost is-active px-2.5 py-1 rounded-lg text-xs">Saral</button>
         <button type="button" id="webBtnShastra" class="btn-ghost px-2.5 py-1 rounded-lg text-xs">Shastra</button>
@@ -1184,6 +1191,20 @@
     const HOME_VASTU_KEY = "gajkesari_home_vastu_v1";
     const WEB_SKIP_KEY = "gajkesari_web_entered_v1";
     const LOGOUT_SYNC_KEY = "gajkesari_logout_ts_v1";
+    const TEXT_SCALE_KEY = "gajkesari_text_scale_v1";
+
+    function applyTextScale(scale) {
+      const valid = ["standard", "comfort", "large"].includes(scale) ? scale : "standard";
+      document.documentElement.setAttribute("data-text-scale", valid);
+      try { localStorage.setItem(TEXT_SCALE_KEY, valid); } catch (_) {}
+      document.querySelectorAll("[data-text-scale-btn]").forEach(btn => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-text-scale-btn") === valid);
+      });
+    }
+    try { applyTextScale(localStorage.getItem(TEXT_SCALE_KEY) || "standard"); } catch (_) {}
+    document.querySelectorAll("[data-text-scale-btn]").forEach(btn => {
+      btn.addEventListener("click", () => applyTextScale(btn.getAttribute("data-text-scale-btn")));
+    });
 
     function clearAllPersonalLocalData(broadcast = false) {
       [PROFILES_KEY, ACTIVE_PROFILE_KEY, PALM_MEM_KEY, HOME_VASTU_KEY, "gajkesari_profile_v1"].forEach(k => {

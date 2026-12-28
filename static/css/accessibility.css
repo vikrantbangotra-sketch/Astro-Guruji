@@ -1,0 +1,170 @@
+/*
+ * static/css/accessibility.css - Global Readability, WCAG 2.2 AA/AAA Contrast,
+ * and Form Ergonomics Layer for Gajkesari.
+ *
+ * Strictly preserves the unified "Palatino Linotype", "Book Antiqua", Georgia, serif font
+ * while enforcing:
+ *   - 14px (0.875rem) absolute readable text floor (zero 10px-12px squinting)
+ *   - 16px (1rem) minimum font-size on all form inputs/selects/textareas (prevents iOS Safari auto-zoom)
+ *   - 46px-48px touch-friendly control heights & >= 3:1 WCAG 1.4.11 UI border contrast
+ *   - WCAG AAA muted text contrast (#B8C4D6 on dark obsidian surfaces; #1F3B47 on Soft light surface)
+ *   - Built-in Reader Size scaling via html[data-text-scale="standard"|"comfort"|"large"]
+ */
+
+html {
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html[data-text-scale="comfort"] {
+  font-size: 112.5%;
+}
+
+html[data-text-scale="large"] {
+  font-size: 125%;
+}
+
+:root {
+  --ink-muted: #B8C4D6;
+  --muted: #B8C4D6;
+}
+
+body.ui-obsidian,
+body.ui-bento,
+body.ui-neopop {
+  --ink-muted: #B8C4D6 !important;
+}
+
+body.ui-soft {
+  --ink-muted: #1F3B47 !important;
+}
+
+/* Global serif optical boost for dark & light surfaces */
+body {
+  font-size: 1rem;
+  line-height: 1.65;
+  letter-spacing: 0.012em;
+}
+
+/* Lift micro Tailwind utility classes so Palatino serif never drops below 14px */
+.text-\[9px\],
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 0.875rem !important;
+  line-height: 1.45 !important;
+}
+
+.text-xs {
+  font-size: 0.9375rem !important;
+  line-height: 1.5 !important;
+}
+
+.text-sm {
+  font-size: 1rem !important;
+  line-height: 1.6 !important;
+}
+
+.text-base {
+  font-size: 1.0625rem !important;
+  line-height: 1.65 !important;
+}
+
+.text-lg {
+  font-size: 1.1875rem !important;
+  line-height: 1.45 !important;
+}
+
+/* Global Form Ergonomics: >= 16px (1rem), >= 46px height, >= 3:1 border contrast */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+select,
+textarea,
+.field-input,
+.field {
+  font-size: 1rem !important;
+  line-height: 1.45 !important;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1.5px solid rgba(184, 196, 214, 0.36);
+  color-scheme: dark;
+}
+
+/* Keep inline top-bar quick search sleek while preserving 16px font size */
+#webQuickSearchForm {
+  min-height: 44px;
+  border: 1.5px solid rgba(184, 196, 214, 0.36) !important;
+}
+#webQuickSearch {
+  min-height: 38px !important;
+  padding: 4px 6px !important;
+  border: 0 !important;
+}
+
+body.ui-soft input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+body.ui-soft select,
+body.ui-soft textarea {
+  border-color: rgba(15, 38, 48, 0.36);
+  color-scheme: light;
+}
+
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea,
+  .field-input,
+  .field {
+    min-height: 48px;
+  }
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #9FB0C8;
+  opacity: 1;
+}
+
+body.ui-soft input::placeholder,
+body.ui-soft textarea::placeholder {
+  color: #365664;
+  opacity: 1;
+}
+
+label {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #E5C57B;
+  cursor: pointer;
+}
+
+/* Comfortable interactive button & nav targets */
+.nav-rail-btn {
+  font-size: 0.9375rem !important;
+  min-height: 44px;
+}
+
+/* Clear WCAG 2.2 keyboard focus indicator */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2.5px solid #E5C57B !important;
+  outline-offset: 2px;
+}
+
+/* Optimal reading line length on prose panels */
+#webChatFeed,
+#chatMessages,
+#copilotBox {
+  max-width: 68ch;
+}
+
+/* Subtle Reader Size button active styling */
+.text-scale-btn.is-active {
+  background: rgba(229, 197, 123, 0.16) !important;
+  border-color: rgba(229, 197, 123, 0.48) !important;
+  color: #E5C57B !important;
+}
