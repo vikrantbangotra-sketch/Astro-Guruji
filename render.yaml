@@ -6,24 +6,40 @@ services:
     region: singapore
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
+      - key: APP_ENV
+        value: production
+      - key: FORCE_SECURE_COOKIES
+        value: "1"
       - key: DATABASE_URL
         fromDatabase:
           name: gajkesari-db
           property: connectionString
-      - key: SESSION_SECRET
-        generateValue: true
       - key: APP_DOMAIN
         value: https://thegajakesari.com
       - key: GEMINI_API_KEY
         sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
       - key: OPENAI_API_KEY
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: REDIS_URL
         sync: false
 
 databases:
   - name: gajkesari-db
-    plan: free
+    plan: basic-256mb
     region: singapore
     databaseName: gajkesari
     user: gajkesari_user

@@ -335,26 +335,45 @@
 
     function renderMiniChart(chart) {
       const box = document.getElementById("dtChartSvg");
+      clear(box);
       if (!chart || !chart.lagna || !Array.isArray(chart.planets)) {
         box.textContent = "No Kundali shared for this session.";
         return;
       }
-      const lIdx = chart.lagna.sign_idx || 0;
+      const lIdx = Number.isFinite(Number(chart.lagna.sign_idx)) ? Number(chart.lagna.sign_idx) : 0;
       const byH = {};
       for (let h = 1; h <= 12; h++) byH[h] = [];
-      chart.planets.forEach(p => { if (byH[p.house]) byH[p.house].push(PLANET_SHORT[p.body] || p.body.slice(0,2)); });
+      chart.planets.forEach(p => {
+        if (!p || typeof p.body !== "string") return;
+        const hNum = Number(p.house);
+        if (byH[hNum]) {
+          const shortCode = PLANET_SHORT[p.body] || p.body.replace(/[^A-Za-z]/g, "").slice(0, 2);
+          if (shortCode) byH[hNum].push(shortCode);
+        }
+      });
       const pts = { 1:[100,52],2:[56,28],3:[28,56],4:[52,100],5:[28,144],6:[56,172],7:[100,148],8:[144,172],9:[172,144],10:[148,100],11:[172,56],12:[144,28] };
-      let inner = `<rect x="6" y="6" width="188" height="188" fill="#0B0F17" stroke="#E5C57B" stroke-width="1.2"/>
-        <line x1="6" y1="6" x2="194" y2="194" stroke="rgba(229,197,123,0.4)"/>
-        <line x1="194" y1="6" x2="6" y2="194" stroke="rgba(229,197,123,0.4)"/>
-        <polygon points="100,6 194,100 100,194 6,100" fill="none" stroke="rgba(229,197,123,0.55)"/>`;
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 200 200");
+      svg.setAttribute("class", "w-full h-full");
+      const addNode = (tag, attrs, text) => {
+        const el = document.createElementNS(ns, tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
+        if (text != null) el.textContent = String(text);
+        svg.appendChild(el);
+        return el;
+      };
+      addNode("rect", { x: 6, y: 6, width: 188, height: 188, fill: "#0B0F17", stroke: "#E5C57B", "stroke-width": "1.2" });
+      addNode("line", { x1: 6, y1: 6, x2: 194, y2: 194, stroke: "rgba(229,197,123,0.4)" });
+      addNode("line", { x1: 194, y1: 6, x2: 6, y2: 194, stroke: "rgba(229,197,123,0.4)" });
+      addNode("polygon", { points: "100,6 194,100 100,194 6,100", fill: "none", stroke: "rgba(229,197,123,0.55)" });
       for (let h = 1; h <= 12; h++) {
         const [x, y] = pts[h];
         const sn = ((lIdx + h - 1) % 12) + 1;
-        inner += `<text x="${x}" y="${y-5}" text-anchor="middle" fill="#94A0B4" font-size="8">${sn}</text>`;
-        inner += `<text x="${x}" y="${y+7}" text-anchor="middle" fill="#E5C57B" font-size="8">${byH[h].join(" ")}</text>`;
+        addNode("text", { x, y: y - 5, "text-anchor": "middle", fill: "#94A0B4", "font-size": "8" }, sn);
+        addNode("text", { x, y: y + 7, "text-anchor": "middle", fill: "#E5C57B", "font-size": "8" }, byH[h].join(" "));
       }
-      box.innerHTML = `<svg viewBox="0 0 200 200" class="w-full h-full">${inner}</svg>`;
+      box.appendChild(svg);
     }
 
     function renderSelectedTicket() {
@@ -393,7 +412,7 @@
       } else {
         cp.textContent = "AI Copilot brief is being prepared or unavailable.";
       }
-      if (c.acharya_reply) document.getElementById("achReplyText").value = c.acharya_reply;
+      document.getElementById("achReplyText").value = c.acharya_reply || "";
     }
 
     async function loadQueue() {
@@ -500,6 +519,10 @@
         return;
       }
       const data = await resp.json();
+      if (!data.authenticated || !data.user) {
+        document.getElementById("achGate").classList.remove("hidden");
+        return;
+      }
       CURRENT_USER = data.user;
       ACH_PROFILE = data.acharya_profile;
       if (CURRENT_USER.is_admin && !ACH_PROFILE) {

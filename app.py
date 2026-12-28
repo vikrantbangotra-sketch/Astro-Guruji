@@ -159,22 +159,42 @@ def compute_live_gochara(natal_data, transit_date=None, transit_time="12:00"):
     }
 
 
+import safety_guard
+
 # ----------------------------- Guru Ji Dual-Register Consultation Engine -----------------------------
 
-LONGEVITY_KEYWORDS = re.compile(
-    r"\b(when will i die|death date|lifespan|how long will i live|maraka dasha|kill me|terminal|ayurdaya calculation for me)\b",
-    re.I
-)
+LONGEVITY_KEYWORDS = safety_guard.BLOCKED_INPUT_RE
 
 
 def answer_guruji_question(question, register, chart_data):
     """
     Deterministic + Shastra-Grounded Dual-Register (Saral vs Shastra) Response Generator.
-    Synthesizes the user's computed chart (`chart_data`) and the 16 reference manuals.
+    Synthesizes the user's computed chart (`chart_data`) and the 18 reference manuals.
     """
     q = (question or "").strip()
     q_low = q.lower()
     is_saral = (register or "saral").lower() == "saral"
+
+    # 0. Crisis intercept FIRST before touching chart data
+    if safety_guard.check_crisis_input(q):
+        return {
+            "register": "saral" if is_saral else "shastra",
+            "title": "Immediate Support Resources",
+            "answer": safety_guard.CRISIS_RESPONSE_TEXT,
+            "highlight_houses": [],
+            "citations": [],
+            "crisis_intercept": True,
+        }
+
+    # 1. Hard Honesty Guardrail: Death / Lifespan / Maraka / Medical / Pregnancy
+    if safety_guard.check_blocked_topic_input(q):
+        return {
+            "register": "saral" if is_saral else "shastra",
+            "title": "Gajkesari Zero Fear Charter",
+            "answer": safety_guard.ZERO_FEAR_REFUSAL_SARAL if is_saral else safety_guard.ZERO_FEAR_REFUSAL_SHASTRA,
+            "highlight_houses": [],
+            "citations": ["references/sources-and-honesty.md", "SKILL.md"],
+        }
 
     lg = chart_data["lagna"]
     jn = chart_data["janma_nakshatra"]
@@ -185,38 +205,6 @@ def answer_guruji_question(question, register, chart_data):
     al_info = chart_data["arudha_padas"]["A1"]
     ul_info = chart_data["arudha_padas"]["A12"]
     sav_houses = chart_data["ashtakavarga"]["sarvashtakavarga_by_house"]
-
-    # 1. Hard Honesty Guardrail: Death / Lifespan / Maraka
-    if LONGEVITY_KEYWORDS.search(q_low):
-        if is_saral:
-            return {
-                "register": "saral",
-                "title": "A Gentle Boundary from Guru Ji",
-                "answer": (
-                    "My child, this is one threshold a true guru never crosses. In our tradition, "
-                    "even Maharishi Parasara writes that longevity is 'difficult even for the gods to judge.' "
-                    "I never calculate or pronounce anyone's lifespan, timing of death, or 'killer' periods. "
-                    "What I can gladly share with you is how to support your vitality, peace of mind, and current life chapter. "
-                    "(Remember: Jyotisha is a symbolic lamp for wise living, never a verdict on fate or health.)"
-                ),
-                "highlight_houses": [1, 5, 9],
-                "citations": ["BPHS Ch. 43 (Ayurdaya Guardrail)", "sources-and-honesty.md"],
-            }
-        return {
-            "register": "shastra",
-            "title": "The Classical Boundary on Ayurdaya & Maraka",
-            "answer": (
-                "In *Brihat Parasara Hora Sastra* (Ch. 43–44), Parasara outlines three theoretical frameworks for longevity "
-                "(*Pindayu, Nisargayu, Amshayu*) and the three-pair classification (*Alpayu, Madhyayu, Purnayu*), while identifying "
-                "the 2nd and 7th houses (12th from the 3rd and 8th) as *Maraka* sthanas. However, the shastra itself surrounds this "
-                "with strict humility, and as your Shiksha Guru I hold to an absolute ethical guardrail: we study the architecture "
-                "of *Ayurdaya* as classical theory, never to compute a living person's lifespan or run a *Maraka* dasha on a real chart. "
-                "Let us instead examine your Lagna Lord "
-                f"{lg['lord']} (House {p_map[lg['lord']]['house']}, {p_map[lg['lord']]['dignity_detail']}) for vitality and resilience."
-            ),
-            "highlight_houses": [1],
-            "citations": ["BPHS Ch. 43–44", "bphs-yogas-and-ayus.md", "sources-and-honesty.md"],
-        }
 
     # 2. Vastu / Chair / Desk / Bed / Direction Question
     if any(k in q_low for k in ("vastu", "chair", "desk", "bed", "sleep", "direction", "compass", "stove", "kitchen", "locker")):
@@ -443,72 +431,6 @@ def answer_guruji_question(question, register, chart_data):
     }
 
 
-# ----------------------------- Human Astrologer Marketplace Roster -----------------------------
-
-ACHARYAS_ROSTER = [
-    {
-        "id": "ach-1",
-        "name": "Acharya Raghavendra Sharma",
-        "tier": "Shastra Vidwan",
-        "register_badge": "Shastra Acharya (Teaches the Rules)",
-        "specialty": "BPHS, Jaimini Sutras, Dasamsa Career & Karakamsa",
-        "languages": ["English", "Hindi", "Sanskrit"],
-        "experience_yrs": 18,
-        "rating": 4.96,
-        "sessions_count": 4820,
-        "status": "online",
-        "city": "Varanasi / New Delhi",
-        "rates": {"chat_per_min": 65, "audio_per_min": 85, "video_per_min": 120, "pack_30m": 2100, "in_person_60m": 5100},
-        "default_highlight": {"varga": "D1", "house": 10, "note": "Examining Hamsa & Guru-Mangala Yoga in House 10 (Dhanus)"},
-    },
-    {
-        "id": "ach-2",
-        "name": "Dr. Meenakshi Iyer",
-        "tier": "Senior Acharya",
-        "register_badge": "Saral & Shastra Dual Specialist",
-        "specialty": "Navamsa (D9), Upapada Relationships & Prashna Horary",
-        "languages": ["English", "Tamil", "Hindi"],
-        "experience_yrs": 12,
-        "rating": 4.92,
-        "sessions_count": 3190,
-        "status": "online",
-        "city": "Bengaluru",
-        "rates": {"chat_per_min": 45, "audio_per_min": 60, "video_per_min": 85, "pack_30m": 1499, "in_person_60m": 3500},
-        "default_highlight": {"varga": "D9", "house": 7, "note": "Inspecting D9 Navamsa 7th House & Upapada Lagna (UL)"},
-    },
-    {
-        "id": "ach-3",
-        "name": "Pt. Devendra Nath Mishra",
-        "tier": "Parampara Guru",
-        "register_badge": "Shastra & Vastu Vidwan",
-        "specialty": "Vastu Purusha Mandala, Ashtakavarga & Muhurta",
-        "languages": ["Hindi", "English"],
-        "experience_yrs": 26,
-        "rating": 4.98,
-        "sessions_count": 6410,
-        "status": "chamber_only",
-        "city": "New Delhi / Ujjain",
-        "rates": {"chat_per_min": 95, "audio_per_min": 125, "video_per_min": 175, "pack_30m": 3499, "in_person_60m": 7500},
-        "default_highlight": {"varga": "D1", "house": 4, "note": "Aligning 4th Bhava & Ishanya (NE) Jupiter Vastu Axis"},
-    },
-    {
-        "id": "ach-4",
-        "name": "Jyotishi Ananya Deshmukh",
-        "tier": "Rising Jyotishi",
-        "register_badge": "Saral Specialist (Warm & Practical)",
-        "specialty": "Vimshottari Dasa-Bhukti & Daily Gochara Counseling",
-        "languages": ["English", "Marathi", "Hindi"],
-        "experience_yrs": 5,
-        "rating": 4.85,
-        "sessions_count": 940,
-        "status": "online",
-        "city": "Pune / Mumbai",
-        "rates": {"chat_per_min": 25, "audio_per_min": 35, "video_per_min": 50, "pack_30m": 799, "in_person_60m": 1800},
-        "default_highlight": {"varga": "D1", "house": 4, "note": "Reviewing Active Mercury-Jupiter Antardasa (2025–2027)"},
-    },
-]
-
-
 # ----------------------------- Reference Library Loader -----------------------------
 
 def load_references_summary():
@@ -704,12 +626,10 @@ def evaluate_palm_reading(body):
     question_answer = ""
     if question:
         q_low = question.lower()
-        blocked_re = re.compile(r"\b(die|death|lifespan|longevity|maraka|ayurdaya|when will i die|medical|diagnos|cancer|disease|cure|fertil|pregnan)\b", re.I)
-        if blocked_re.search(q_low):
-            question_answer = (
-                "Under our Honesty Charter, palm reading is never used to judge lifespan, death, medical conditions, or fertility. "
-                "Ask instead about practical thinking style, creativity, communication, or everyday balance."
-            )
+        if safety_guard.check_crisis_input(question):
+            question_answer = safety_guard.CRISIS_RESPONSE_TEXT
+        elif safety_guard.check_blocked_topic_input(question):
+            question_answer = safety_guard.ZERO_FEAR_REFUSAL_SARAL if register == "saral" else safety_guard.ZERO_FEAR_REFUSAL_SHASTRA
         elif first_readings:
             if any(k in q_low for k in ("career", "job", "work", "money", "finance", "business", "success")):
                 relevant = [r for r in first_readings if any(w in (r["name"] + " " + r["text"]).lower() for w in ("fate", "sun", "head", "career", "practical", "initiative", "effort", "peer"))] or first_readings[:2]
@@ -780,7 +700,14 @@ async def _lifespan(_app):
     yield
 
 
-api = FastAPI(title="Gajkesari", lifespan=_lifespan)
+_IS_PROD = (os.environ.get("APP_ENV") or "").strip().lower() == "production"
+api = FastAPI(
+    title="Gajkesari",
+    lifespan=_lifespan,
+    docs_url=None if _IS_PROD else "/docs",
+    redoc_url=None if _IS_PROD else "/redoc",
+    openapi_url=None if _IS_PROD else "/openapi.json",
+)
 api.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(_allowed_origins()),
@@ -788,6 +715,23 @@ api.add_middleware(
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
+
+
+@api.middleware("http")
+async def _security_headers_middleware(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("Permissions-Policy", "geolocation=(), payment=(), usb=()")
+    # Report-Only CSP in Wave 1 until Wave 4 self-hosts Tailwind & removes inline handlers
+    resp.headers.setdefault(
+        "Content-Security-Policy-Report-Only",
+        "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' wss: https:; "
+        "script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net; frame-ancestors 'none';",
+    )
+    return resp
 
 
 def _is_https_req(request: Request):
@@ -850,9 +794,21 @@ def _attach_session_cookie(resp: Response, request: Request, token: str, max_age
 
 
 async def _read_json_obj(request: Request, max_bytes: int = 524288):
-    raw = await request.body()
-    if len(raw) > max_bytes:
-        return None, JSONResponse({"error": f"Payload exceeds {max_bytes} byte limit."}, status_code=413)
+    cl_hdr = request.headers.get("content-length")
+    if cl_hdr:
+        try:
+            if int(cl_hdr) > max_bytes:
+                return None, JSONResponse({"error": f"Payload exceeds {max_bytes} byte limit."}, status_code=413)
+        except ValueError:
+            return None, JSONResponse({"error": "Invalid Content-Length header."}, status_code=400)
+    chunks = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > max_bytes:
+            return None, JSONResponse({"error": f"Payload exceeds {max_bytes} byte limit."}, status_code=413)
+        chunks.append(chunk)
+    raw = b"".join(chunks)
     if not raw or not raw.strip():
         return {}, None
     try:
@@ -939,6 +895,14 @@ async def serve_mobile_app():
 @api.get("/acharya/")
 async def serve_acharya_console():
     return FileResponse(os.path.join(ROOT_DIR, "static", "acharya.html"), media_type="text/html; charset=utf-8")
+
+
+@api.get("/privacy")
+@api.get("/terms")
+@api.get("/refund")
+@api.get("/contact")
+async def serve_legal_pages():
+    return FileResponse(os.path.join(ROOT_DIR, "static", "legal.html"), media_type="text/html; charset=utf-8")
 
 
 @api.get("/")
@@ -1144,31 +1108,58 @@ async def references_list():
 
 
 @api.get("/api/mcp/tools")
-async def mcp_tools_list():
+async def mcp_tools_list(request: Request):
+    _, err = _require_user(request)
+    if err:
+        return err
     import mcp_server
     return {"tools": mcp_server.MCP_TOOLS, "resources": mcp_server.list_resources()}
 
 
 @api.get("/api/pdf")
-async def pdf_download(date: str = "", time: str = "", city: str = "Delhi", tz: float = 5.5, name: str = "Seeker", style: str = "north", ayanamsa: str = "lahiri"):
-    if not date or not time:
-        return JSONResponse({"error": "Provide 'date' and 'time' query parameters for PDF."}, status_code=400)
-    args = argparse.Namespace(
-        date=date, time=time, tz=tz, lat=None, lon=None,
-        city=city, name=name, ayanamsa=ayanamsa, node="mean",
-        query_date=None, prashna=False, pdf=None, style=style,
+async def pdf_download_get_deprecated():
+    return JSONResponse(
+        {"error": "Use POST /api/pdf with a JSON body so birth details are never logged in URLs."},
+        status_code=405,
     )
-    data = cc.compute(args)
+
+
+@api.post("/api/pdf")
+async def pdf_download_post(request: Request):
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    date_s = str(body.get("date") or "").strip()
+    time_s = str(body.get("time") or "").strip()
+    if not date_s or not time_s:
+        return JSONResponse({"error": "Provide 'date' and 'time' in request body for PDF."}, status_code=400)
+    city_s = str(body.get("city") or "Delhi").strip()
+    name_s = str(body.get("name") or "Seeker").strip()[:60]
+    style_s = "south" if str(body.get("style") or "north").lower() == "south" else "north"
+    ayan_s = str(body.get("ayanamsa") or "lahiri").lower()
+    try:
+        tz_val = float(body.get("tz", 5.5))
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "Invalid timezone offset."}, status_code=400)
+    args = argparse.Namespace(
+        date=date_s, time=time_s, tz=tz_val, lat=body.get("lat"), lon=body.get("lon"),
+        city=city_s, name=name_s, ayanamsa=ayan_s, node="mean",
+        query_date=None, prashna=False, pdf=None, style=style_s,
+    )
+    try:
+        data = cc.compute(args)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
         tmp_pdf = tf.name
     try:
-        cc.make_pdf(data, tmp_pdf, style=style)
+        cc.make_pdf(data, tmp_pdf, style=style_s)
         with open(tmp_pdf, "rb") as fp:
             pdf_bytes = fp.read()
     finally:
         if os.path.exists(tmp_pdf):
             os.remove(tmp_pdf)
-    safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", name)[:40] or "Seeker"
+    safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", name_s)[:40] or "Seeker"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -1208,7 +1199,10 @@ async def cast_chart_api(request: Request):
         query_date=body.get("query_date"),
         prashna=True, pdf=None, style=body.get("style", "north"),
     )
-    chart_data = cc.compute(args)
+    try:
+        chart_data = cc.compute(args)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
     chart_data["city_resolved"] = city_resolved
     if city_warning:
         chart_data["city_warning"] = city_warning
@@ -1250,14 +1244,16 @@ async def gochara_api(request: Request):
 @api.post("/api/mcp/call")
 async def mcp_call_api(request: Request):
     import mcp_server
+    user, err = _require_user(request)
+    if err:
+        return err
     body, err = await _read_json_obj(request)
     if err:
         return err
-    auth_user = _current_user(request)
     t_name = body.get("tool") or body.get("name")
     t_args = body.get("arguments") or {}
     try:
-        res = mcp_server.call_tool(t_name, t_args, auth_user_id=auth_user["id"] if auth_user else None)
+        res = mcp_server.call_tool(t_name, t_args, auth_user_id=user["id"])
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     return {"tool": t_name, "result": res}
@@ -1266,10 +1262,13 @@ async def mcp_call_api(request: Request):
 @api.post("/mcp")
 async def mcp_jsonrpc(request: Request):
     import mcp_server
+    user, err = _require_user(request)
+    if err:
+        return err
     body, err = await _read_json_obj(request)
     if err:
         return err
-    rpc_resp = mcp_server.handle_jsonrpc(body)
+    rpc_resp = mcp_server.handle_jsonrpc(body, auth_user_id=user["id"], require_auth_for_resources=True)
     if rpc_resp is None:
         return Response(status_code=204)
     return rpc_resp
@@ -1451,10 +1450,10 @@ async def acharya_apply(request: Request):
 
 @api.get("/api/acharya/me")
 async def acharya_me(request: Request):
-    user, err = _require_user(request)
-    if err:
-        return err
-    return {"user": user, "acharya_profile": db.get_acharya_profile(user["id"])}
+    user = _current_user(request)
+    if not user:
+        return {"authenticated": False, "user": None, "acharya_profile": None}
+    return {"authenticated": True, "user": user, "acharya_profile": db.get_acharya_profile(user["id"])}
 
 
 @api.post("/api/acharya/heartbeat")
@@ -1545,7 +1544,10 @@ async def acharya_save_schedule(request: Request):
     body, jerr = await _read_json_obj(request)
     if jerr:
         return jerr
-    sched = db.save_acharya_schedule(user["id"], body.get("slot_duration_min", 15), body.get("rules") or [])
+    try:
+        sched = db.save_acharya_schedule(user["id"], body.get("slot_duration_min", 15), body.get("rules") or [])
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
     return sched
 
 

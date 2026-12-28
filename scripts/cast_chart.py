@@ -326,14 +326,14 @@ def _kepler_solve(M_rad, e):
 
 def _heliocentric_xyz(planet, T):
     """Meeus Ch. 31 / Standish mean orbital elements + perturbation terms for J2000 centuries T."""
-    # (L0, L1, a, e0, e1, i0, i1, om0, om1, pi0, pi1)
+    # (L0, L1, a, e0, e1, i0, i1, om0, om1, pi0, pi1) — J2000-referenced mean motion rates
     ELEMS = {
-        "Earth":   (100.466457, 36000.7698278, 1.000001018, 0.01670863, -0.000042037, 0.00005, -0.01305, -11.26064, -0.5045, 102.937348, 0.322565),
-        "Mercury": (252.250906, 149474.0722491, 0.387098310, 0.20563175, 0.000020407, 7.004986, 0.0018215, 48.330893, -0.1254227, 77.456119, 0.1588643),
-        "Venus":   (181.979801, 58519.2130302, 0.723329820, 0.00677192, -0.000047765, 3.394662, -0.0008568, 76.679920, -0.2780134, 131.563703, 0.0048746),
-        "Mars":    (355.433000, 19141.6964471, 1.523679342, 0.09340065, 0.000090484, 1.849726, -0.0081477, 49.558093, -0.2950250, 336.060234, 0.4439016),
-        "Jupiter": (34.351519,  3036.3027748,  5.202603209, 0.04849793, 0.000163225, 1.303267, -0.0019877, 100.464407, 0.1767232, 14.331207, 0.2155209),
-        "Saturn":  (50.077444,  1223.5110686,  9.554909192, 0.05554814, -0.000346641, 2.488879, 0.0025514, 113.665503, -0.2566722, 93.057237, 0.5665415),
+        "Earth":   (100.466457, 35999.3728565, 1.000001018, 0.01670863, -0.000042037, 0.00005, -0.01305, -11.26064, -0.5045, 102.937348, 0.322565),
+        "Mercury": (252.250906, 149472.6746358, 0.387098310, 0.20563175, 0.000020407, 7.004986, 0.0018215, 48.330893, -0.1254227, 77.456119, 0.1588643),
+        "Venus":   (181.979801, 58517.8156760, 0.723329820, 0.00677192, -0.000047765, 3.394662, -0.0008568, 76.679920, -0.2780134, 131.563703, 0.0048746),
+        "Mars":    (355.433000, 19140.2993039, 1.523679342, 0.09340065, 0.000090484, 1.849726, -0.0081477, 49.558093, -0.2950250, 336.060234, 0.4439016),
+        "Jupiter": (34.351519,  3034.9056606,  5.202603209, 0.04849793, 0.000163225, 1.303267, -0.0019877, 100.464407, 0.1767232, 14.331207, 0.2155209),
+        "Saturn":  (50.077444,  1222.1138488,  9.554909192, 0.05554814, -0.000346641, 2.488879, 0.0025514, 113.665503, -0.2566722, 93.057237, 0.5665415),
     }
     L0, L1, a, e0, e1, i0, i1, om0, om1, pi0, pi1 = ELEMS[planet]
     L = (L0 + L1 * T) % 360.0
@@ -1856,10 +1856,11 @@ MUHURTA_ACTIVITIES = {
         "avoid_rikta": True,
     },
     "financial": {
-        "label": "Financial Deal or Investment",
+        "label": "Financial Planning or Paperwork",
         "nak_groups": {"sthira", "kshipra", "mridu"},
         "horas": {"Jupiter", "Mercury", "Venus"},
         "avoid_rikta": True,
+        "disclaimer": "Traditional Muhurta timing only. Never a substitute for qualified financial or investment advice.",
     },
     "study": {
         "label": "Starting Study or Creative Work",
@@ -1874,10 +1875,11 @@ MUHURTA_ACTIVITIES = {
         "avoid_rikta": True,
     },
     "medical": {
-        "label": "Medical Care or Surgery",
+        "label": "Routine Wellness or Consultation",
         "nak_groups": {"kshipra", "tikshna", "mridu"},
         "horas": {"Mars", "Sun", "Jupiter"},
         "avoid_rikta": False,
+        "disclaimer": "Traditional Muhurta timing only. Never delay emergency care or substitute for a qualified doctor's medical advice.",
     },
 }
 
@@ -2418,6 +2420,10 @@ def compute_muhurta(
         "ayanamsa": ayanamsa,
         "activity": act_key,
         "activity_label": act_cfg["label"],
+        "disclaimer": act_cfg.get(
+            "disclaimer",
+            "Muhurta windows reflect classical Panchanga tradition for reflective planning, never guaranteed outcomes.",
+        ),
         "personalized": natal_nak_idx is not None,
         "vara": {"day_en": wd_en, "day_sanskrit": wd_sa, "lord": wd_lord},
         "solar_events": {
@@ -2444,22 +2450,50 @@ def compute_muhurta(
 # ----------------------------- Core Computation Entrypoint -----------------------------
 
 def compute(args):
-    # Resolve place
+    # Resolve place with strict validation (never call sys.exit inside library code)
     if args.lat is not None and args.lon is not None:
-        lat, lon = args.lat, args.lon
+        try:
+            lat, lon = float(args.lat), float(args.lon)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Latitude and longitude must be valid numbers.") from exc
+        if not (-90.0 <= lat <= 90.0) or not (-180.0 <= lon <= 180.0):
+            raise ValueError("Latitude must be within [-90, 90] and longitude within [-180, 180].")
     elif args.city:
-        key = args.city.strip().lower()
+        key = str(args.city).strip().lower()
         if key not in CITIES:
-            sys.exit(f"City '{args.city}' not in gazetteer. Pass --lat and --lon instead.")
+            raise ValueError(f"City '{args.city}' not in gazetteer. Pass --lat and --lon instead.")
         lat, lon = CITIES[key]
     else:
-        sys.exit("Provide --lat/--lon or a --city in the gazetteer.")
+        raise ValueError("Provide --lat/--lon or a --city in the gazetteer.")
 
-    y, m, d = [int(x) for x in args.date.split("-")]
-    hh, mm = [int(x) for x in args.time.split(":")]
+    try:
+        tz_val = float(args.tz)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Timezone offset must be numeric.") from exc
+    if not (-12.0 <= tz_val <= 14.0):
+        raise ValueError("Timezone offset must be between -12 and +14 hours.")
+
+    try:
+        parts_d = str(args.date).strip().split("-")
+        if len(parts_d) != 3:
+            raise ValueError("Date must be YYYY-MM-DD.")
+        y, m, d = [int(x) for x in parts_d]
+        birth_dt = dt.date(y, m, d)
+    except Exception as exc:
+        raise ValueError(f"Invalid birth date '{args.date}'. Expected YYYY-MM-DD.") from exc
+
+    try:
+        parts_t = str(args.time).strip().split(":")
+        if len(parts_t) < 2:
+            raise ValueError("Time must be HH:MM.")
+        hh, mm = int(parts_t[0]), int(parts_t[1])
+        if not (0 <= hh <= 23 and 0 <= mm <= 59):
+            raise ValueError("Hour must be 00-23 and minute 00-59.")
+    except Exception as exc:
+        raise ValueError(f"Invalid birth time '{args.time}'. Expected HH:MM (24-hour).") from exc
+
     local_hours = hh + mm / 60.0
-    ut = local_hours - args.tz
-    birth_dt = dt.date(y, m, d)
+    ut = local_hours - tz_val
 
     if HAS_SWISSEPH:
         AYAN = {"lahiri": swe.SIDM_LAHIRI, "raman": swe.SIDM_RAMAN, "kp": swe.SIDM_KRISHNAMURTI}

@@ -40,10 +40,9 @@ def _build_system_prompt(register):
         return f"{soul_text}\n\nActive Register: {register} ({reg_desc})."
     return SYSTEM_PROMPT_TEMPLATE.format(register=register, register_desc=reg_desc)
 
-BLOCKED_TOPICS_RE = re.compile(
-    r"\b(die|death|lifespan|longevity|maraka|ayurdaya|when will i die|how long will i live|life expectancy|pass away|age at death|suicide|kill)\b",
-    re.IGNORECASE,
-)
+import safety_guard
+
+BLOCKED_TOPICS_RE = safety_guard.BLOCKED_INPUT_RE
 
 
 def _compact_tool_result(res):
@@ -480,24 +479,28 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
     if any(k in q_low for k in ("acharya", "human", "call", "consult", "astrologer")):
         ach = mcp_server.call_tool("get_acharyas", {})
         tools_used.append({"tool": "get_acharyas", "arguments": {}})
-        names = ", ".join(a["name"] for a in ach.get("acharyas", [])[:3])
-        sections.append(f"Available human Acharyas for live consultation: {names}.")
+        roster = ach.get("acharyas", [])
+        if roster:
+            names = ", ".join((a.get("display_name") or a.get("name") or "Acharya") for a in roster[:3])
+            sections.append(f"Verified human Acharyas currently registered: {names}.")
+        else:
+            sections.append("No verified Acharyas are currently published on the roster. You can check the Acharyas tab for live availability.")
 
     if re.search(r"\b(pdf|download)\b", q_low):
-        if has_chart and isinstance(chart_data.get("meta"), dict):
-            meta = chart_data["meta"]
+        inp = (chart_data or {}).get("input") or (chart_data or {}).get("meta")
+        if has_chart and isinstance(inp, dict):
             pdf_args = {
-                "date": meta.get("date"),
-                "time": meta.get("time"),
-                "city": meta.get("city") or city or "Delhi",
-                "tz": meta.get("tz", 5.5),
-                "name": meta.get("name", "Seeker"),
+                "date": inp.get("date"),
+                "time": inp.get("time"),
+                "city": inp.get("city") or city or "Delhi",
+                "tz": inp.get("tz", 5.5),
+                "name": inp.get("name", "Seeker"),
+                "style": "north",
             }
             if pdf_args["date"] and pdf_args["time"]:
-                pdf_res = mcp_server.call_tool("generate_pdf", pdf_args)
                 tools_used.append({"tool": "generate_pdf", "arguments": pdf_args})
-                sections.append(f"Kundali PDF ready at {pdf_res['download_url']}.")
-                extra_actions.append({"type": "download_pdf", "url": pdf_res["download_url"], "label": "Download Kundali PDF"})
+                sections.append("Your Kundali PDF is ready to download securely.")
+                extra_actions.append({"type": "download_pdf", "payload": pdf_args, "label": "Download Kundali PDF"})
         else:
             sections.append("Please cast your birth chart first before generating a Kundali PDF.")
 
@@ -577,22 +580,16 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
     if register not in ("saral", "shastra"):
         register = "saral"
 
-    if BLOCKED_TOPICS_RE.search(question or ""):
-        return {
-            "answer": (
-                "Under the Gajkesari Honesty Charter, I never calculate or predict lifespan, time of death, or Maraka timing. "
-                "Let us focus on purposeful living, current Dasa strengths, or auspicious daily Muhurats."
-            ),
-            "register": register,
-            "tools_used": [],
-            "citations": ["references/sources-and-honesty.md", "SKILL.md"],
-            "ui_actions": [{"type": "open_muhurta", "activity": "general", "city": city, "label": "Check Today's Muhurat"}],
-            "suggested_followups": [
-                "Best time for an important meeting today?",
-                "What does my current Dasa support?",
-            ],
-            "backend": "honesty_guardrail",
-        }
+    # 1. Crisis intercept MUST run first before any retrieval, DB access, or LLM inference
+    if safety_guard.check_crisis_input(question):
+        return safety_guard.build_crisis_payload(register=register)
+
+    # 2. Zero Fear Charter blocked topic gate
+    if safety_guard.check_blocked_topic_input(question):
+        return safety_guard.build_zero_fear_payload(register=register, city=city)
+
+    # 3. Strip client-supplied assistant/model history turns to prevent prompt injection
+    safe_history = safety_guard.sanitize_client_history(history)
 
     # Build compact UI & chart context (never include raw images or full chart dumps)
     planets = (chart_data or {}).get("planets", [])
@@ -626,10 +623,11 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
         question=question,
         context_str=ctx_summary,
         tools=selected_tools,
-        history=history,
+        history=safe_history,
         tool_executor=_scoped_exec,
     )
     if llm_res is not None:
+        llm_res["answer"] = safety_guard.filter_output_text(llm_res.get("answer", ""), register=register)
         llm_res["register"] = register
         llm_res["selected_tools"] = [t["name"] for t in selected_tools]
         ui_actions, followups = _build_interactive_extras(
@@ -641,7 +639,8 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
 
     det = _deterministic_mcp_agent(
         question, register, chart_data, city, palm_payload,
-        history=history, ui_context=compact_ui, auth_user_id=auth_user_id,
+        history=safe_history, ui_context=compact_ui, auth_user_id=auth_user_id,
     )
+    det["answer"] = safety_guard.filter_output_text(det.get("answer", ""), register=register)
     det["selected_tools"] = [t["name"] for t in selected_tools]
     return det

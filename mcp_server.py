@@ -216,12 +216,19 @@ def _tool_evaluate_palm(args):
 
 
 def _tool_search_references(args):
+    import safety_guard
     query = str(args.get("query") or "").strip().lower()
     max_res = min(int(args.get("max_results", 5)), 12)
     ref_dir = os.path.join(ROOT_DIR, "references")
     hits = []
     if not query:
         return {"query": query, "matches": []}
+    if safety_guard.check_crisis_input(query) or safety_guard.check_blocked_topic_input(query):
+        return {
+            "query": query,
+            "matches": [],
+            "notice": "Longevity, Ayurdaya, Maraka, and medical diagnosis topics are excluded under the Gajkesari Zero Fear Charter.",
+        }
     terms = [t for t in query.split() if len(t) >= 2]
     for fname in sorted(os.listdir(ref_dir)):
         if not fname.endswith(".md"):
@@ -229,12 +236,21 @@ def _tool_search_references(args):
         fpath = os.path.join(ref_dir, fname)
         with open(fpath, "r", encoding="utf-8") as f:
             lines = f.readlines()
+        skip_section = False
         for idx, line in enumerate(lines):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                skip_section = safety_guard.is_restricted_reference_line(stripped)
+            if skip_section or safety_guard.is_restricted_reference_line(line):
+                continue
             low = line.lower()
             if all(t in low for t in terms) or query in low:
                 start = max(0, idx - 1)
                 end = min(len(lines), idx + 3)
-                snippet = "".join(lines[start:end]).strip()
+                window = [ln for ln in lines[start:end] if not safety_guard.is_restricted_reference_line(ln)]
+                snippet = "".join(window).strip()
+                if not snippet:
+                    continue
                 hits.append({"file": f"references/{fname}", "line": idx + 1, "snippet": snippet[:450]})
                 if len(hits) >= max_res:
                     return {"query": query, "matches": hits}
@@ -242,8 +258,8 @@ def _tool_search_references(args):
 
 
 def _tool_get_acharyas(_args):
-    import app as app_mod
-    return {"acharyas": app_mod.ACHARYAS_ROSTER}
+    import db
+    return db.get_public_acharyas()
 
 
 def _tool_compute_gochara(args):
@@ -357,6 +373,7 @@ def list_resources():
 
 
 def read_resource(uri):
+    import safety_guard
     prefix = "gajkesari://references/"
     if not uri.startswith(prefix):
         raise ValueError(f"Unsupported resource URI: {uri}")
@@ -365,10 +382,10 @@ def read_resource(uri):
     if not os.path.isfile(fpath):
         raise ValueError(f"Resource not found: {uri}")
     with open(fpath, "r", encoding="utf-8") as f:
-        return f.read()
+        return safety_guard.sanitize_reference_text(f.read())
 
 
-def handle_jsonrpc(req):
+def handle_jsonrpc(req, auth_user_id=None, require_auth_for_resources=False):
     """Handle a single MCP JSON-RPC 2.0 request dict and return response dict (or None for notifications)."""
     method = req.get("method", "")
     req_id = req.get("id")
@@ -389,7 +406,7 @@ def handle_jsonrpc(req):
         elif method == "tools/call":
             t_name = params.get("name")
             t_args = params.get("arguments") or {}
-            out = call_tool(t_name, t_args)
+            out = call_tool(t_name, t_args, auth_user_id=auth_user_id)
             result = {
                 "content": [{"type": "text", "text": json.dumps(out)}],
                 "structuredContent": out,
@@ -398,6 +415,8 @@ def handle_jsonrpc(req):
         elif method == "resources/list":
             result = {"resources": list_resources()}
         elif method == "resources/read":
+            if require_auth_for_resources and not auth_user_id:
+                return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32001, "message": "Authentication required to read resources."}}
             uri = params.get("uri", "")
             text = read_resource(uri)
             result = {"contents": [{"uri": uri, "mimeType": "text/markdown", "text": text}]}

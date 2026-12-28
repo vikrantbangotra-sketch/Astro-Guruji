@@ -734,7 +734,7 @@
               <input id="authPassword" type="password" required minlength="8" placeholder="At least 8 characters" class="debossed-well w-full rounded-xl px-3 py-2 text-sm focus:outline-none" />
             </div>
             <label class="flex items-start gap-2 text-xs engraved-sub pt-0.5 cursor-pointer">
-              <input id="authImportGuest" type="checkbox" checked class="mt-0.5" />
+              <input id="authImportGuest" type="checkbox" class="mt-0.5" />
               <span>Import my current guest profile, Palm Memory descriptors, and Home Vastu maps into this account</span>
             </label>
             <div id="authErrorMsg" class="hidden text-xs px-3 py-2 rounded-xl" style="background:rgba(220,76,76,0.14); color:#F8A5A5; border:1px solid rgba(220,76,76,0.35);"></div>
@@ -1371,10 +1371,10 @@
                 <option value="buy_goods">Buying Goods / Electronics / Gold</option>
                 <option value="meeting">Important Meeting / Negotiation</option>
                 <option value="travel">Travel or Journey</option>
-                <option value="financial">Financial Deal / Investment</option>
+                <option value="financial">Financial Planning or Paperwork</option>
                 <option value="study">Starting Study / Creative Work</option>
                 <option value="property">Property / Foundation / Vastu</option>
-                <option value="medical">Medical Care / Surgery</option>
+                <option value="medical">Routine Wellness or Consultation</option>
               </select>
             </div>
             <div class="grid grid-cols-2 gap-3">
@@ -1518,11 +1518,11 @@
           <!-- Biometric Palm Memory Panel (Face ID style local recognition, NO face recognition) -->
           <div id="palmMemoryBox" class="debossed-well rounded-2xl p-3.5 space-y-2.5 text-xs">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-medium chiseled-heading">Palm Memory (Local Device)</span>
+              <span class="font-medium chiseled-heading">Palm Memory (Device &amp; Optional Sync)</span>
               <div class="flex items-center gap-2">
                 <button type="button" id="btnExportPalms" class="shining-btn px-2 py-1 rounded-lg text-[11px]">Save Backup</button>
                 <label for="palmSaveConsent" class="flex items-center gap-1.5 cursor-pointer engraved-sub">
-                  <input id="palmSaveConsent" type="checkbox" checked class="accent-current" />
+                  <input id="palmSaveConsent" type="checkbox" class="accent-current" />
                   <span>Allow saving</span>
                 </label>
               </div>
@@ -1682,9 +1682,17 @@
       </section>
 
       <!-- Footer Trust Seal -->
-      <footer class="pt-2 text-center text-xs font-semibold engraved-sub flex items-center justify-center gap-1.5">
-        <span data-sg="lock" data-sg-size="13"></span>
-        <span>thegajakesari.com · Shastra Verified Calculations</span>
+      <footer class="pt-2 text-center text-xs font-semibold engraved-sub space-y-1.5">
+        <div class="flex items-center justify-center gap-1.5">
+          <span data-sg="lock" data-sg-size="13"></span>
+          <span>thegajakesari.com · Shastra Verified Calculations</span>
+        </div>
+        <div class="flex items-center justify-center gap-3 text-[11px] font-normal">
+          <a href="/privacy" target="_blank" rel="noopener" class="underline">Privacy</a>
+          <a href="/terms" target="_blank" rel="noopener" class="underline">Terms</a>
+          <a href="/refund" target="_blank" rel="noopener" class="underline">Refunds</a>
+          <a href="/contact" target="_blank" rel="noopener" class="underline">Grievance</a>
+        </div>
       </footer>
 
     </main>
@@ -2003,8 +2011,31 @@
         navigateToTab("kundali");
       } else if (act.type === "open_vastu") {
         navigateToTab("vastu");
-      } else if (act.type === "download_pdf" && act.url) {
-        window.open(act.url, "_blank", "noopener");
+      } else if (act.type === "download_pdf" && (act.payload || (ACTIVE_CHART && ACTIVE_CHART.input))) {
+        const p = act.payload || {
+          date: ACTIVE_CHART.input.date,
+          time: ACTIVE_CHART.input.time,
+          city: ACTIVE_CHART.input.city,
+          tz: ACTIVE_CHART.input.tz,
+          name: ACTIVE_CHART.input.name || "Seeker",
+          style: "north"
+        };
+        fetch("/api/pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(p)
+        }).then(r => r.ok ? r.blob() : null).then(blob => {
+          if (!blob) return;
+          const u = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = u;
+          a.download = `Kundali_${String(p.name || "Seeker").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40) || "Seeker"}.pdf`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(u), 1500);
+        }).catch(() => {});
       }
     }
 
@@ -4476,8 +4507,29 @@
       } catch (_) {}
     });
 
+    const LOGOUT_SYNC_KEY = "gajkesari_logout_ts_v1";
+    function clearAllMobileLocalData(broadcast = false) {
+      [PROFILES_KEY, ACTIVE_PROFILE_KEY, PALM_MEM_KEY, HOME_VASTU_KEY, "gajkesari_profile_v1"].forEach(k => {
+        try { localStorage.removeItem(k); } catch (_) {}
+      });
+      ACTIVE_CHART = null;
+      if (broadcast) {
+        try { localStorage.setItem(LOGOUT_SYNC_KEY, String(Date.now())); } catch (_) {}
+      }
+      renderSavedProfiles();
+      renderSavedPalms();
+      renderHomeVastuMap();
+    }
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === LOGOUT_SYNC_KEY) {
+        clearAllMobileLocalData(false);
+        applyServerState({ authenticated: false });
+      }
+    });
+
     document.getElementById("btnAuthLogout").addEventListener("click", async () => {
       try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); } catch (_) {}
+      clearAllMobileLocalData(true);
       applyServerState({ authenticated: false });
     });
 
@@ -4486,6 +4538,7 @@
       try {
         const resp = await fetch("/api/account", { method: "DELETE", credentials: "same-origin" });
         if (resp.ok) {
+          clearAllMobileLocalData(true);
           applyServerState({ authenticated: false });
           document.getElementById("accountModalOverlay").classList.add("hidden");
         }

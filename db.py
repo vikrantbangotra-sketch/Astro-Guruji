@@ -52,6 +52,10 @@ def _database_url():
     return (os.environ.get("DATABASE_URL") or "").strip()
 
 
+def _is_production():
+    return (os.environ.get("APP_ENV") or "").strip().lower() == "production"
+
+
 def _is_postgres():
     url = _database_url().lower()
     return url.startswith("postgres://") or url.startswith("postgresql://")
@@ -148,6 +152,11 @@ def _db_conn():
             conn.close()
         return
 
+    if _is_production():
+        raise RuntimeError(
+            "DATABASE_URL (PostgreSQL) is required when APP_ENV=production; refusing container-local SQLite fallback."
+        )
+
     db_path = _sqlite_path()
     os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
     conn = sqlite3.connect(db_path, timeout=15.0)
@@ -216,11 +225,19 @@ def _safe_json_loads(raw, default):
         return default
 
 
+_IMAGE_DATA_RE = re.compile(r"data\s*:\s*image/", re.I)
+_IMAGE_B64_PREFIXES = ("/9j/", "iVBORw0KGgo", "UklGR", "R0lGOD")
+
+
 def _strip_raw_images(obj):
     if isinstance(obj, dict):
         return {k: _strip_raw_images(v) for k, v in obj.items() if str(k).lower() not in _RAW_IMAGE_KEYS}
     if isinstance(obj, list):
         return [_strip_raw_images(item) for item in obj]
+    if isinstance(obj, str):
+        s = obj.strip()
+        if _IMAGE_DATA_RE.search(s) or (len(s) > 120 and s.startswith(_IMAGE_B64_PREFIXES)):
+            return ""
     return obj
 
 
@@ -235,6 +252,12 @@ def _has_raw_image(obj):
         for item in obj:
             if _has_raw_image(item):
                 return True
+    elif isinstance(obj, str):
+        s = obj.strip()
+        if _IMAGE_DATA_RE.search(s):
+            return True
+        if len(s) > 120 and s.startswith(_IMAGE_B64_PREFIXES):
+            return True
     return False
 
 
@@ -322,12 +345,12 @@ def _public_user(row):
         return None
     role = str(d.get("role") or "seeker").lower()
     email = d["email"]
-    adm = (role == "admin") or is_admin_email(email)
+    adm = role == "admin"
     return {
         "id": d["id"],
         "email": email,
         "display_name": d["display_name"],
-        "role": "admin" if adm and role == "seeker" else role,
+        "role": role,
         "is_admin": adm,
         "created_at": d["created_at"],
     }
@@ -591,7 +614,9 @@ def upsert_palm_record(user_id, payload):
     label = (str(payload.get("label") or palm_id).strip() or palm_id)[:80]
     side = (str(payload.get("side") or "unknown").strip().lower() or "unknown")[:16]
     dominant_hand = (str(payload.get("dominant_hand") or "right").strip().lower() or "right")[:16]
-    consent_granted = 1 if payload.get("consent_granted", True) else 0
+    if payload.get("consent_granted") is not True:
+        raise ValueError("Explicit affirmative consent (consent_granted: true) is required to store Palm Memory.")
+    consent_granted = 1
     profile_id = str(payload.get("profile_id") or "").strip()[:64] or None
     descriptor = payload.get("descriptor") if isinstance(payload.get("descriptor"), list) else []
     features = _strip_raw_images(payload.get("features") or payload.get("summary") or {})
@@ -924,22 +949,35 @@ def get_acharya_schedule(acharya_user_id):
     return {"slot_duration_min": slot_min, "rules": rules}
 
 
+_HHMM_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
 def save_acharya_schedule(acharya_user_id, slot_duration_min, rules):
     _ensure_ready()
     slot_min = 30 if int(slot_duration_min or 15) >= 30 else 15
+    validated_rules = []
+    for r in rules or []:
+        if not isinstance(r, dict):
+            raise ValueError("Each schedule rule must be an object.")
+        try:
+            dow = int(r.get("day_of_week", -1))
+        except (TypeError, ValueError):
+            raise ValueError("Invalid day_of_week in schedule rule.")
+        if not (0 <= dow <= 6):
+            continue
+        st = str(r.get("start_time") or "").strip()[:5]
+        et = str(r.get("end_time") or "").strip()[:5]
+        if not _HHMM_RE.match(st) or not _HHMM_RE.match(et):
+            raise ValueError(f"Invalid HH:MM time in schedule rule: {st} to {et}.")
+        if st >= et:
+            raise ValueError(f"Schedule start_time ({st}) must be earlier than end_time ({et}).")
+        en = 1 if r.get("enabled", True) is True else 0
+        validated_rules.append((dow, st, et, en))
     now = _now_iso()
     with _db_conn() as conn:
         _exec(conn, "UPDATE acharya_profiles SET slot_duration_min = ?, updated_at = ? WHERE user_id = ?", (slot_min, now, acharya_user_id))
         _exec(conn, "DELETE FROM acharya_availability WHERE acharya_user_id = ?", (acharya_user_id,))
-        for r in rules or []:
-            dow = int(r.get("day_of_week", -1))
-            if not (0 <= dow <= 6):
-                continue
-            st = str(r.get("start_time") or "").strip()[:5]
-            et = str(r.get("end_time") or "").strip()[:5]
-            if not st or not et or st >= et:
-                continue
-            en = 1 if r.get("enabled", True) else 0
+        for dow, st, et, en in validated_rules:
             _exec(
                 conn,
                 "INSERT INTO acharya_availability (id, acharya_user_id, day_of_week, start_time, end_time, enabled) VALUES (?, ?, ?, ?, ?, ?)",
@@ -990,6 +1028,117 @@ def _format_consultation(row, include_ai_draft=False):
     return out
 
 
+_VALID_GRAHAS = {"Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"}
+_IST_TZ = dt.timezone(dt.timedelta(hours=5, minutes=30))
+
+
+def _parse_utc_iso(raw_ts):
+    s = str(raw_ts or "").strip()
+    if not s:
+        raise ValueError("slot_start_utc is required for scheduled consultations.")
+    if s.endswith("Z") or s.endswith("z"):
+        s = s[:-1] + "+00:00"
+    try:
+        parsed = dt.datetime.fromisoformat(s)
+    except ValueError as exc:
+        raise ValueError("slot_start_utc must be a valid ISO-8601 timestamp with timezone.") from exc
+    if parsed.tzinfo is None:
+        raise ValueError("slot_start_utc must include an explicit UTC or timezone offset.")
+    return parsed.astimezone(dt.timezone.utc).replace(microsecond=0)
+
+
+def _sanitize_chart_snapshot(raw_chart):
+    """Strictly whitelist chart fields stored on consultations to prevent XSS or bloat."""
+    if not isinstance(raw_chart, dict):
+        return None
+    out = {}
+    raw_lagna = raw_chart.get("lagna")
+    if isinstance(raw_lagna, dict):
+        try:
+            s_idx = int(raw_lagna.get("sign_idx", 0))
+        except (TypeError, ValueError):
+            s_idx = 0
+        out["lagna"] = {
+            "sign": str(raw_lagna.get("sign") or "")[:32],
+            "sign_idx": max(0, min(11, s_idx)),
+            "lord": str(raw_lagna.get("lord") or "")[:20],
+        }
+    raw_planets = raw_chart.get("planets")
+    if isinstance(raw_planets, list):
+        safe_pl = []
+        for p in raw_planets[:12]:
+            if not isinstance(p, dict):
+                continue
+            body = p.get("body")
+            if not isinstance(body, str) or body not in _VALID_GRAHAS:
+                continue
+            try:
+                house = int(p.get("house", 0))
+            except (TypeError, ValueError):
+                continue
+            if not (1 <= house <= 12):
+                continue
+            try:
+                deg = round(float(p.get("deg", 0.0)), 2)
+            except (TypeError, ValueError):
+                deg = 0.0
+            safe_pl.append({
+                "body": body,
+                "house": house,
+                "sign": str(p.get("sign") or "")[:32],
+                "deg": deg,
+            })
+        if safe_pl:
+            out["planets"] = safe_pl
+    raw_dasa = raw_chart.get("active_dasa")
+    if isinstance(raw_dasa, dict):
+        safe_dasa = {}
+        for k in ("mahadasa", "antardasa", "pratyantardasa"):
+            v = raw_dasa.get(k)
+            if isinstance(v, dict):
+                safe_dasa[k] = str(v.get("lord") or v.get("name") or "")[:24]
+            elif isinstance(v, str):
+                safe_dasa[k] = v[:24]
+        if safe_dasa:
+            out["active_dasa"] = safe_dasa
+    raw_inp = raw_chart.get("input")
+    if isinstance(raw_inp, dict):
+        out["input"] = {
+            "name": str(raw_inp.get("name") or "Seeker")[:80],
+            "date": str(raw_inp.get("date") or "")[:16],
+            "time": str(raw_inp.get("time") or "")[:16],
+            "city": str(raw_inp.get("city") or "Delhi")[:64],
+        }
+    return out if out else None
+
+
+def _slot_matches_availability(start_utc_dt, end_utc_dt, slot_min, avail_rows):
+    """Verify requested slot falls inside an enabled availability window in IST on the slot grid."""
+    start_ist = start_utc_dt.astimezone(_IST_TZ)
+    end_ist = end_utc_dt.astimezone(_IST_TZ)
+    if start_ist.date() != end_ist.date():
+        return False
+    dow = start_ist.weekday()
+    st_mins = start_ist.hour * 60 + start_ist.minute
+    en_mins = end_ist.hour * 60 + end_ist.minute
+    if start_ist.second != 0:
+        return False
+    for r in avail_rows:
+        d = _row_to_dict(r)
+        if not d.get("enabled") or int(d["day_of_week"]) != dow:
+            continue
+        try:
+            rsh, rsm = [int(x) for x in str(d["start_time"]).split(":")[:2]]
+            reh, rem = [int(x) for x in str(d["end_time"]).split(":")[:2]]
+        except Exception:
+            continue
+        win_start = rsh * 60 + rsm
+        win_end = reh * 60 + rem
+        if st_mins >= win_start and en_mins <= win_end and ((st_mins - win_start) % slot_min == 0):
+            return True
+    return False
+
+
 def create_consultation(seeker_user_id, payload):
     _ensure_ready()
     q_txt = (str(payload.get("question_text") or payload.get("question") or "").strip())[:2000]
@@ -1002,26 +1151,39 @@ def create_consultation(seeker_user_id, payload):
     assigned = str(payload.get("acharya_user_id") or "").strip() or None
     if assigned:
         routing_mode = "direct"
-    slot_start = str(payload.get("slot_start_utc") or "").strip() or None
-    slot_end = str(payload.get("slot_end_utc") or "").strip() or None
+
+    raw_slot_start = str(payload.get("slot_start_utc") or "").strip() or None
+    slot_start = None
+    slot_end = None
+    start_utc_dt = None
+    if raw_slot_start:
+        if not assigned:
+            raise ValueError("Select an approved Acharya to book a scheduled slot.")
+        start_utc_dt = _parse_utc_iso(raw_slot_start)
+        now_utc = dt.datetime.now(dt.timezone.utc)
+        if start_utc_dt < now_utc - dt.timedelta(minutes=2):
+            raise ValueError("Cannot book a slot in the past.")
+        slot_start = start_utc_dt.isoformat()
     status = "scheduled" if slot_start else "open"
 
     consent = payload.get("consent") if isinstance(payload.get("consent"), dict) else {}
     safe_consent = {
-        "kundali": bool(consent.get("kundali", True)),
-        "palm": bool(consent.get("palm", False)),
-        "vastu": bool(consent.get("vastu", False)),
+        "kundali": consent.get("kundali") is True,
+        "palm": consent.get("palm") is True,
+        "vastu": consent.get("vastu") is True,
     }
     raw_snap = payload.get("shared_snapshot") if isinstance(payload.get("shared_snapshot"), dict) else {}
     if _has_raw_image(raw_snap):
         raise ValueError("Raw palm photos are never shared or stored on consultations.")
     filtered_snap = {}
     if safe_consent["kundali"] and raw_snap.get("chart"):
-        filtered_snap["chart"] = raw_snap["chart"]
+        clean_chart = _sanitize_chart_snapshot(raw_snap["chart"])
+        if clean_chart:
+            filtered_snap["chart"] = clean_chart
     if safe_consent["palm"] and raw_snap.get("palm"):
         filtered_snap["palm"] = _strip_raw_images(raw_snap["palm"])
     if safe_consent["vastu"] and raw_snap.get("vastu"):
-        filtered_snap["vastu"] = raw_snap["vastu"]
+        filtered_snap["vastu"] = _strip_raw_images(raw_snap["vastu"])
 
     cid = "cns_" + uuid.uuid4().hex[:16]
     room = f"gk-{cid}"
@@ -1031,11 +1193,39 @@ def create_consultation(seeker_user_id, payload):
         if assigned:
             chk = _exec(
                 conn,
-                "SELECT verification_status FROM acharya_profiles WHERE user_id = ?",
+                "SELECT verification_status, slot_duration_min FROM acharya_profiles WHERE user_id = ?",
                 (assigned,),
             ).fetchone()
-            if not chk or _row_to_dict(chk)["verification_status"] != "approved":
+            chk_d = _row_to_dict(chk)
+            if not chk_d or chk_d["verification_status"] != "approved":
                 raise ValueError("Selected Acharya is not currently available.")
+            if start_utc_dt is not None:
+                slot_min = 30 if int(chk_d.get("slot_duration_min") or 15) >= 30 else 15
+                end_utc_dt = start_utc_dt + dt.timedelta(minutes=slot_min)
+                slot_end = end_utc_dt.isoformat()
+                avail_rows = _exec(
+                    conn,
+                    "SELECT day_of_week, start_time, end_time, enabled FROM acharya_availability WHERE acharya_user_id = ? AND enabled = 1",
+                    (assigned,),
+                ).fetchall()
+                if not _slot_matches_availability(start_utc_dt, end_utc_dt, slot_min, avail_rows):
+                    raise ValueError("Selected time does not match a published availability slot for this Acharya.")
+                overlap = _exec(
+                    conn,
+                    """
+                    SELECT id FROM consultations
+                    WHERE assigned_acharya_id = ?
+                      AND status IN ('scheduled', 'in_call')
+                      AND slot_start_utc IS NOT NULL
+                      AND slot_end_utc IS NOT NULL
+                      AND slot_start_utc < ?
+                      AND slot_end_utc > ?
+                    LIMIT 1
+                    """,
+                    (assigned, slot_end, slot_start),
+                ).fetchone()
+                if overlap:
+                    raise FileExistsError("That slot overlaps an existing booking. Please choose a different time.")
         try:
             _exec(
                 conn,
@@ -1064,12 +1254,13 @@ def create_consultation(seeker_user_id, payload):
 def set_consultation_ai_draft(consultation_id, draft_dict):
     _ensure_ready()
     with _db_conn() as conn:
-        _exec(
+        cur = _exec(
             conn,
-            "UPDATE consultations SET ai_draft_json = ?, updated_at = ? WHERE id = ?",
+            "UPDATE consultations SET ai_draft_json = ?, updated_at = ? WHERE id = ? AND status NOT IN ('closed', 'cancelled')",
             (json.dumps(draft_dict), _now_iso(), consultation_id),
         )
         conn.commit()
+        return cur.rowcount > 0
 
 
 def get_consultation_by_id(consultation_id, include_ai_draft=False):
@@ -1155,13 +1346,13 @@ def reply_consultation(acharya_user_id, consultation_id, reply_text, close_sessi
     new_status = "closed" if close_session else "answered"
     with _db_conn() as conn:
         if close_session:
-            # DPDP consent expiry: automatically wipe shared seeker snapshot when session closes
+            # DPDP consent expiry: automatically wipe shared seeker snapshot and private AI draft when session closes
             cur = _exec(
                 conn,
                 """
                 UPDATE consultations
-                SET acharya_reply = ?, status = ?, shared_snapshot_json = '{}', closed_at = ?, updated_at = ?
-                WHERE id = ? AND assigned_acharya_id = ?
+                SET acharya_reply = ?, status = ?, shared_snapshot_json = '{}', ai_draft_json = NULL, closed_at = ?, updated_at = ?
+                WHERE id = ? AND assigned_acharya_id = ? AND status NOT IN ('closed', 'cancelled')
                 """,
                 (reply_clean, new_status, now, now, consultation_id, acharya_user_id),
             )
@@ -1171,7 +1362,7 @@ def reply_consultation(acharya_user_id, consultation_id, reply_text, close_sessi
                 """
                 UPDATE consultations
                 SET acharya_reply = ?, status = ?, updated_at = ?
-                WHERE id = ? AND assigned_acharya_id = ?
+                WHERE id = ? AND assigned_acharya_id = ? AND status NOT IN ('closed', 'cancelled')
                 """,
                 (reply_clean, new_status, now, consultation_id, acharya_user_id),
             )
@@ -1179,6 +1370,25 @@ def reply_consultation(acharya_user_id, consultation_id, reply_text, close_sessi
         if cur.rowcount == 0:
             return None
     return get_consultation_by_id(consultation_id, include_ai_draft=True)
+
+
+def close_consultation(consultation_id, final_status="closed"):
+    """Unified DPDP close helper wiping shared seeker snapshot and AI draft on any terminal state."""
+    _ensure_ready()
+    st = "cancelled" if final_status == "cancelled" else "closed"
+    now = _now_iso()
+    with _db_conn() as conn:
+        cur = _exec(
+            conn,
+            """
+            UPDATE consultations
+            SET status = ?, shared_snapshot_json = '{}', ai_draft_json = NULL, closed_at = ?, updated_at = ?
+            WHERE id = ? AND status NOT IN ('closed', 'cancelled')
+            """,
+            (st, now, now, consultation_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
 
 
 # ----------------------------- Guest Import / Export / Account Deletion -----------------------------
@@ -1243,6 +1453,7 @@ def export_user_data(user_id):
         "profiles": state["profiles"],
         "palm_records": state["palm_records"],
         "vastu_maps": state["vastu_maps"],
+        "consultations": list_seeker_consultations(user_id),
     }
 
 

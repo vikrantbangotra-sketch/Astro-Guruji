@@ -19,11 +19,31 @@ Includes:
 
 import json
 import os
+import re
 import sys
 import threading
 import time
 import urllib.error
 import urllib.request
+
+_KEY_QUERY_RE = re.compile(r"([?&]key=)[^&\s\"']+", re.I)
+
+
+def _redact_secrets(text):
+    s = str(text or "")
+    s = _KEY_QUERY_RE.sub(r"\1[REDACTED]", s)
+    for env_name in ("GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
+        val = (os.environ.get(env_name) or "").strip()
+        if val and len(val) >= 6:
+            s = s.replace(val, "[REDACTED]")
+    return s
+
+
+def _safe_tool_call(tool_executor, t_name, t_args):
+    try:
+        return tool_executor(t_name, t_args)
+    except Exception as exc:
+        return {"error": f"Tool '{t_name}' failed: {type(exc).__name__}: {exc}"}
 
 DEFAULT_TIMEOUT_SEC = 25
 DEFAULT_MAX_TOKENS = 900
@@ -219,8 +239,11 @@ def _compact_result(res):
 
 def _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout):
     model = cfg["model"]
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={cfg['api_key']}"
-    headers = {"Content-Type": "application/json"}
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": cfg["api_key"],
+    }
     fn_decls = build_gemini_fn_decls(tools)
 
     contents = []
@@ -266,7 +289,7 @@ def _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, 
         for fc in calls:
             t_name = fc["name"]
             t_args = fc.get("args") or {}
-            raw_out = tool_executor(t_name, t_args)
+            raw_out = _safe_tool_call(tool_executor, t_name, t_args)
             if t_name == "cast_chart" and isinstance(raw_out, dict) and "planets" in raw_out:
                 casted_chart = raw_out
             tools_used.append({"tool": t_name, "arguments": t_args})
@@ -321,8 +344,11 @@ def _run_openai_compat_loop(cfg, system_prompt, question, context_str, tools, hi
             return out
         for tc in t_calls:
             fn = tc["function"]["name"]
-            f_args = json.loads(tc["function"].get("arguments") or "{}")
-            raw_out = tool_executor(fn, f_args)
+            try:
+                f_args = json.loads(tc["function"].get("arguments") or "{}")
+            except Exception:
+                f_args = {}
+            raw_out = _safe_tool_call(tool_executor, fn, f_args)
             if fn == "cast_chart" and isinstance(raw_out, dict) and "planets" in raw_out:
                 casted_chart = raw_out
             tools_used.append({"tool": fn, "arguments": f_args})
@@ -377,7 +403,7 @@ def _run_anthropic_loop(cfg, system_prompt, question, context_str, tools, histor
         for tu in tool_uses:
             t_name = tu["name"]
             t_args = tu.get("input") or {}
-            raw_out = tool_executor(t_name, t_args)
+            raw_out = _safe_tool_call(tool_executor, t_name, t_args)
             if t_name == "cast_chart" and isinstance(raw_out, dict) and "planets" in raw_out:
                 casted_chart = raw_out
             tools_used.append({"tool": t_name, "arguments": t_args})
@@ -423,17 +449,20 @@ def run_tool_loop(
                 res = _run_anthropic_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout)
             else:
                 continue
+            if not res or not str(res.get("answer") or "").strip():
+                print(f"[llm_proxy] {name} returned empty answer; falling back.", file=sys.stderr, flush=True)
+                continue
             record_success(name)
             return res
         except urllib.error.HTTPError as he:
             err_preview = ""
             try:
-                err_preview = he.read().decode("utf-8", errors="replace")[:260]
+                err_preview = _redact_secrets(he.read().decode("utf-8", errors="replace")[:260])
             except Exception:
                 pass
             record_failure(name, he.code)
             print(f"[llm_proxy] {name} HTTP {he.code}: {err_preview}", file=sys.stderr, flush=True)
         except Exception as exc:
             record_failure(name, None)
-            print(f"[llm_proxy] {name} failed: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+            print(f"[llm_proxy] {name} failed: {type(exc).__name__}: {_redact_secrets(exc)}", file=sys.stderr, flush=True)
     return None

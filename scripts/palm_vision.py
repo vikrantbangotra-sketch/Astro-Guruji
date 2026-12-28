@@ -20,25 +20,35 @@ external uploads, zero EXIF retention) using OpenCV, scikit-image, and NumPy:
 
 import base64
 import hashlib
+import io
 import math
 import re
+import threading
 
 import cv2
 import numpy as np
+from PIL import Image
 from skimage.filters import sato
 from skimage.morphology import skeletonize
 
+Image.MAX_IMAGE_PIXELS = 12_000_000
+
 MAX_BASE64_BYTES = 4_000_000
+MAX_RAW_IMAGE_BYTES = 2_400_000
+MAX_INPUT_DIM = 4096
+MAX_INPUT_PIXELS = 12_000_000
+ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 MAX_DIM = 960
 MIN_BLUR_VAR = 40.0
 MIN_SKIN_RATIO = 0.12
 MAX_SKIN_RATIO = 0.94
 
+_DECODE_SEM = threading.Semaphore(2)
 DATA_URL_RE = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,(.+)$", re.I | re.S)
 
 
 def _decode_image_bytes(image_b64):
-    """Decode base64 or data URL strictly in RAM without writing to disk."""
+    """Decode base64 or data URL strictly in RAM with pre-decode dimension & format guards."""
     if not isinstance(image_b64, str) or not image_b64.strip():
         raise ValueError("Provide a non-empty base64 image string or data URL.")
     s = image_b64.strip()
@@ -52,17 +62,42 @@ def _decode_image_bytes(image_b64):
         raise ValueError("Invalid base64 image data.") from exc
     if not raw or len(raw) < 256:
         raise ValueError("Image data is too small to be a valid palm photo.")
-    arr = np.frombuffer(raw, dtype=np.uint8)
-    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-    if bgr is None or bgr.size == 0:
-        raise ValueError("Could not decode image. Use JPEG, PNG, or WebP.")
-    h, w = bgr.shape[:2]
-    if h < 120 or w < 120:
+    if len(raw) > MAX_RAW_IMAGE_BYTES:
+        raise ValueError("Decoded palm image exceeds maximum allowed size.")
+
+    # Inspect container header lazily BEFORE decoding pixels to block decompression bombs
+    try:
+        with Image.open(io.BytesIO(raw)) as pil_img:
+            fmt = (pil_img.format or "").upper()
+            if fmt not in ALLOWED_IMAGE_FORMATS:
+                raise ValueError("Unsupported image format. Use JPEG, PNG, or WebP.")
+            pw, ph = pil_img.size
+    except Image.DecompressionBombError as exc:
+        raise ValueError("Image dimensions exceed safety limits.") from exc
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("Could not read image header. Use a valid JPEG, PNG, or WebP photo.") from exc
+
+    if pw < 120 or ph < 120:
         raise ValueError("Image resolution too low. Capture at least 320x320 pixels.")
-    scale = min(1.0, float(MAX_DIM) / max(h, w))
-    if scale < 1.0:
-        bgr = cv2.resize(bgr, (int(round(w * scale)), int(round(h * scale))), interpolation=cv2.INTER_AREA)
-    return bgr
+    if pw > MAX_INPUT_DIM or ph > MAX_INPUT_DIM or (pw * ph) > MAX_INPUT_PIXELS:
+        raise ValueError("Image dimensions exceed maximum allowed 4096px / 12MP safety cap.")
+
+    with _DECODE_SEM:
+        arr = np.frombuffer(raw, dtype=np.uint8)
+        bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if bgr is None or bgr.size == 0:
+            raise ValueError("Could not decode image. Use JPEG, PNG, or WebP.")
+        h, w = bgr.shape[:2]
+        if h < 120 or w < 120:
+            raise ValueError("Image resolution too low. Capture at least 320x320 pixels.")
+        if h > MAX_INPUT_DIM or w > MAX_INPUT_DIM or (h * w) > MAX_INPUT_PIXELS:
+            raise ValueError("Decoded image dimensions exceed safety limits.")
+        scale = min(1.0, float(MAX_DIM) / max(h, w))
+        if scale < 1.0:
+            bgr = cv2.resize(bgr, (int(round(w * scale)), int(round(h * scale))), interpolation=cv2.INTER_AREA)
+        return bgr
 
 
 def _segment_hand_mask(bgr):

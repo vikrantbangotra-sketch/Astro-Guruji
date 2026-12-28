@@ -4,7 +4,7 @@ This file is the canonical rulebook shared by **Antigravity (Gemini)**, **Claude
 Both [CLAUDE.md](./CLAUDE.md) and [GEMINI.md](./GEMINI.md) point here.
 
 ## Project Overview
-- **Goal:** Build **Gajkesari**, an ethical, shastra-grounded mobile and web astrology & Vastu application powered by the **Guru Ji** persona ([SKILL.md](./SKILL.md)), 17 digested classical/modern Jyotisha & Vastu reference manuals ([references/](./references)), and a deterministic sidereal computation & rule engine ([scripts/cast_chart.py](./scripts/cast_chart.py)).
+- **Goal:** Build **Gajkesari**, an ethical, shastra-grounded mobile and web astrology & Vastu application powered by the **Guru Ji** persona ([SKILL.md](./SKILL.md)), 18 digested classical/modern Jyotisha & Vastu reference manuals ([references/](./references)), and a deterministic sidereal computation & rule engine ([scripts/cast_chart.py](./scripts/cast_chart.py)).
 - **Core Differentiators:**
   1. **Dual-Register Teaching:** Every reading adapts to the user's chosen register — **Saral (Simple)** (warm, everyday language, zero jargon) or **Shastra (Guru)** (full chain of reasoning: graha, bhava, lordship, dignity, drishti, yoga, varga, and dasa with classical citations).
   2. **Deterministic Math First:** Never invent chart positions or hallucinate yogas. Always compute via [scripts/cast_chart.py](./scripts/cast_chart.py) (Swiss Ephemeris `pyswisseph` primary + built-in analytical Meeus/VSOP87/ELP2000 fallback).
@@ -46,3 +46,10 @@ Both [CLAUDE.md](./CLAUDE.md) and [GEMINI.md](./GEMINI.md) point here.
 - Never commit secrets or `.env` files.
 - Never violate the longevity/maraka/medical honesty boundaries defined in [SKILL.md](./SKILL.md) and [references/sources-and-honesty.md](./references/sources-and-honesty.md).
 - Always run verification tests on [scripts/cast_chart.py](./scripts/cast_chart.py) after modifying calculation logic.
+
+## Mandatory Pre Push Verification Gate
+Before running `git push` on ANY change, every agent and contributor MUST run and pass the full local verification suite:
+1. Run `python scripts/pre_push_check.py` (compiles all Python modules, runs `pytest -v tests/`, verifies frontend JS syntax and `static/index.html == static/gajkesari.html` byte parity, and executes the live 8 module Uvicorn HTTP end to end integration suite).
+2. Inspect `git status` and scan `git diff` for secrets, personal test data, or accidental untracked artifacts before committing.
+3. For any UI or route change, also verify live browser rendering with zero uncaught console errors before pushing.
+4. Never push if any test, syntax check, live module check, or privacy scan fails.

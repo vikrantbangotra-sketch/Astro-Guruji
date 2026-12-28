@@ -556,7 +556,8 @@
                   <option value="home_entry">House Warming (Griha Pravesh)</option>
                   <option value="study">Starting Study or Exam Prep</option>
                   <option value="meeting">Important Meeting</option>
-                  <option value="investment">Financial Investment</option>
+                  <option value="financial">Financial Planning or Paperwork</option>
+                  <option value="medical">Routine Wellness or Consultation</option>
                 </select>
               </div>
               <div>
@@ -1064,9 +1065,12 @@
             <input id="amPwd" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" class="field-input" />
           </div>
           <label class="flex items-start gap-2 text-xs muted cursor-pointer">
-            <input id="amImportGuest" type="checkbox" checked class="mt-0.5" />
+            <input id="amImportGuest" type="checkbox" class="mt-0.5" />
             <span>Import my current guest profiles, Palm Memory descriptors, and Home Vastu maps</span>
           </label>
+          <div class="text-[11px] muted">
+            By continuing you confirm you are 18+ and acknowledge our <a href="/privacy" target="_blank" rel="noopener" class="gold underline">Privacy Notice</a> &amp; <a href="/terms" target="_blank" rel="noopener" class="gold underline">Terms</a>.
+          </div>
           <div id="amErr" class="hidden text-xs px-3 py-2 rounded-lg" style="background: rgba(240,138,138,0.12); color: var(--warn);"></div>
           <button type="submit" id="amSubmitBtn" class="btn-gold w-full py-2 text-xs">Sign In &amp; Sync</button>
         </form>
@@ -1115,6 +1119,12 @@
           <summary class="cursor-pointer muted font-medium">Privacy &amp; Data</summary>
           <div class="pt-3 pb-1 space-y-2">
             <a href="/api/account/export" class="btn-ghost w-full py-2 text-xs text-center block no-underline">Download My Data</a>
+            <div class="flex flex-wrap justify-center gap-3 text-[11px] muted pt-1">
+              <a href="/privacy" target="_blank" rel="noopener" class="gold">Privacy</a>
+              <a href="/terms" target="_blank" rel="noopener" class="gold">Terms</a>
+              <a href="/refund" target="_blank" rel="noopener" class="gold">Refunds</a>
+              <a href="/contact" target="_blank" rel="noopener" class="gold">Grievance</a>
+            </div>
             <button type="button" id="amBtnDelete" class="w-full py-1.5 text-xs bg-transparent border-0 cursor-pointer" style="color: var(--warn);">Delete Account Permanently</button>
           </div>
         </details>
@@ -1149,6 +1159,48 @@
     const PALM_MEM_KEY = "gajkesari_palm_profiles_v1";
     const HOME_VASTU_KEY = "gajkesari_home_vastu_v1";
     const WEB_SKIP_KEY = "gajkesari_web_entered_v1";
+    const LOGOUT_SYNC_KEY = "gajkesari_logout_ts_v1";
+
+    function clearAllPersonalLocalData(broadcast = false) {
+      [PROFILES_KEY, ACTIVE_PROFILE_KEY, PALM_MEM_KEY, HOME_VASTU_KEY, "gajkesari_profile_v1"].forEach(k => {
+        try { localStorage.removeItem(k); } catch (_) {}
+      });
+      ACTIVE_CHART = null;
+      LAST_PALM_SCAN = null;
+      if (broadcast) {
+        try { localStorage.setItem(LOGOUT_SYNC_KEY, String(Date.now())); } catch (_) {}
+      }
+      renderRailProfiles();
+      renderSavedPalms();
+      renderHomeVastu();
+    }
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === LOGOUT_SYNC_KEY) {
+        clearAllPersonalLocalData(false);
+        applyServerState({ authenticated: false });
+      }
+    });
+
+    async function downloadKundaliPdfPost(payload) {
+      try {
+        const resp = await fetch("/api/pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(payload),
+        });
+        if (!resp.ok) return;
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Kundali_${String(payload.name || "Seeker").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40) || "Seeker"}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      } catch (_) {}
+    }
     const SIGNS = ["Mesha","Vrishabha","Mithuna","Karkataka","Simha","Kanya","Thula","Vrischika","Dhanus","Makara","Kumbha","Meena"];
     const PLANET_SHORT = { Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me", Jupiter: "Ju", Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke" };
     const LINE_COLORS = { life: "#5BD39A", head: "#7AA8FF", heart: "#F28BA8", fate: "#E5C57B", sun: "#F5C97B", mercury: "#9B8CFF", transverse_single: "#F28BA8" };
@@ -1540,7 +1592,18 @@
       if (!ACTIVE_CHART) return;
       const pdfLink = document.getElementById("wkPdfLink");
       const inp = ACTIVE_CHART.input;
-      pdfLink.href = `/api/pdf?date=${encodeURIComponent(inp.date)}&time=${encodeURIComponent(inp.time)}&city=${encodeURIComponent(inp.city)}&tz=${encodeURIComponent(inp.tz)}&name=${encodeURIComponent(inp.name || "Seeker")}&style=${WEB_STYLE}`;
+      pdfLink.href = "#";
+      pdfLink.onclick = (e) => {
+        e.preventDefault();
+        downloadKundaliPdfPost({
+          date: inp.date,
+          time: inp.time,
+          city: inp.city,
+          tz: inp.tz,
+          name: inp.name || "Seeker",
+          style: WEB_STYLE,
+        });
+      };
       pdfLink.classList.remove("hidden");
 
       const { lagnaIdx, byHouse } = getVargaPlanets();
@@ -2114,8 +2177,11 @@
         setWebTab("vastu");
       } else if (act.type === "switch_tab" && act.tab) {
         setWebTab(act.tab);
-      } else if (act.type === "download_pdf" && act.url) {
-        window.open(act.url, "_blank", "noopener");
+      } else if (act.type === "download_pdf" && act.payload) {
+        downloadKundaliPdfPost(act.payload);
+      } else if (act.type === "download_pdf" && ACTIVE_CHART && ACTIVE_CHART.input) {
+        const inp = ACTIVE_CHART.input;
+        downloadKundaliPdfPost({ date: inp.date, time: inp.time, city: inp.city, tz: inp.tz, name: inp.name || "Seeker", style: WEB_STYLE });
       }
     }
 
@@ -2597,12 +2663,13 @@
     });
     document.getElementById("amBtnLogout").addEventListener("click", async () => {
       await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      clearAllPersonalLocalData(true);
       applyServerState({ authenticated: false });
     });
     document.getElementById("amBtnDelete").addEventListener("click", async () => {
       if (!confirm("Delete your account and all synced data permanently?")) return;
       const r = await fetch("/api/account", { method: "DELETE", credentials: "same-origin" });
-      if (r.ok) { applyServerState({ authenticated: false }); closeWebAccountModal(); }
+      if (r.ok) { clearAllPersonalLocalData(true); applyServerState({ authenticated: false }); closeWebAccountModal(); }
     });
 
     // Boot
