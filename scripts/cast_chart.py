@@ -1856,13 +1856,6 @@ MUHURTA_ACTIVITIES = {
         "horas": {"Moon", "Venus", "Mercury", "Jupiter"},
         "avoid_rikta": True,
     },
-    "financial": {
-        "label": "Financial Planning or Paperwork",
-        "nak_groups": {"sthira", "kshipra", "mridu"},
-        "horas": {"Jupiter", "Mercury", "Venus"},
-        "avoid_rikta": True,
-        "disclaimer": "Traditional Muhurta timing only. Never a substitute for qualified financial or investment advice.",
-    },
     "study": {
         "label": "Starting Study or Creative Work",
         "nak_groups": {"kshipra", "mridu", "chara"},
@@ -1875,12 +1868,22 @@ MUHURTA_ACTIVITIES = {
         "horas": {"Jupiter", "Venus", "Saturn"},
         "avoid_rikta": True,
     },
+}
+
+DECLINED_MUHURTA_ACTIVITIES = {
     "medical": {
-        "label": "Routine Wellness or Consultation",
-        "nak_groups": {"kshipra", "tikshna", "mridu"},
-        "horas": {"Mars", "Sun", "Jupiter"},
-        "avoid_rikta": False,
-        "disclaimer": "Traditional Muhurta timing only. Never delay emergency care or substitute for a qualified doctor's medical advice.",
+        "label": "Medical, Surgical or Clinical Decisions",
+        "reason": (
+            "Under the Gajkesari Zero Fear Charter, Gajkesari does not rate or schedule medical, surgical, "
+            "or clinical timing windows. Please follow your licensed physician or hospital schedule and never delay care."
+        ),
+    },
+    "financial": {
+        "label": "Stock Trading or Financial Investment Decisions",
+        "reason": (
+            "Under the Gajkesari Zero Fear Charter, Gajkesari does not provide Muhurta ratings for stock picking, "
+            "market timing, or investment decisions. Please consult a qualified, registered financial adviser."
+        ),
     },
 }
 
@@ -2095,6 +2098,27 @@ def compute_muhurta(
     natal_moon_lon=None,
 ):
     """Compute Panchang-based Muhurat windows, Dosha Kala, Hora, Abhijit, and personal Tarabala/Chandra Shuddhi."""
+    raw_act = str(activity or "general").strip().lower()
+    if raw_act in DECLINED_MUHURTA_ACTIVITIES:
+        decl = DECLINED_MUHURTA_ACTIVITIES[raw_act]
+        return {
+            "status": "declined",
+            "activity": raw_act,
+            "activity_label": decl["label"],
+            "place": (city or "").strip().title() or "Delhi",
+            "query_date": date_str,
+            "query_time": time_str,
+            "reason": decl["reason"],
+            "disclaimer": decl["reason"],
+            "right_now": {"verdict": "declined", "reasons": [decl["reason"]]},
+            "recommended_windows": [],
+            "avoid_windows": [],
+            "all_windows": [],
+            "activities_catalog": [
+                {"key": k, "label": v["label"]} for k, v in MUHURTA_ACTIVITIES.items()
+            ],
+        }
+
     if lat is not None and lon is not None:
         place_label = city or f"{lat:.2f}, {lon:.2f}"
     elif city:

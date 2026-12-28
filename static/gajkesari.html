@@ -1404,10 +1404,8 @@
                 <option value="buy_goods">Buying Goods / Electronics / Gold</option>
                 <option value="meeting">Important Meeting / Negotiation</option>
                 <option value="travel">Travel or Journey</option>
-                <option value="financial">Financial Planning or Paperwork</option>
                 <option value="study">Starting Study / Creative Work</option>
                 <option value="property">Property / Foundation / Vastu</option>
-                <option value="medical">Routine Wellness or Consultation</option>
               </select>
             </div>
             <div class="grid grid-cols-2 gap-3">
@@ -1430,6 +1428,7 @@
         <div id="muhuratRightNowCard" class="embossed-card rounded-2xl p-5 space-y-1.5">
           <div class="text-xs uppercase tracking-wider chiseled-accent">Right Now</div>
           <div id="muhuratRightNowText" class="text-sm sm:text-base leading-relaxed">Tap "Find Best Time Windows" to compute live Panchang timings.</div>
+          <p id="muhuratDisclaimer" class="text-xs engraved-sub pt-1">Muhurta windows reflect classical Panchanga tradition for reflective planning, never guaranteed outcomes.</p>
         </div>
 
         <div class="space-y-4">
@@ -3383,8 +3382,12 @@
           })
         });
         const data = await resp.json();
+        const discEl = document.getElementById("muhuratDisclaimer");
+        if (discEl && data.disclaimer) discEl.textContent = data.disclaimer;
         if (!resp.ok || data.status !== "ok") {
           document.getElementById("muhuratRightNowText").textContent = data.reason || data.error || "Muhurat unavailable for this location.";
+          clearEl(document.getElementById("muhuratRecommendedList"));
+          clearEl(document.getElementById("muhuratAvoidList"));
           return;
         }
         document.getElementById("muhuratPersonalBadge").textContent = data.personalized ? "Personalized (Tarabala + Chandra)" : "General Panchang";

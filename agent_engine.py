@@ -509,25 +509,29 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
         }
         muh = mcp_server.call_tool("compute_muhurta", m_args)
         tools_used.append({"tool": "compute_muhurta", "arguments": m_args})
-        if muh.get("status") == "ok":
+        if muh.get("status") == "declined":
+            sections.append(muh.get("reason") or muh.get("disclaimer") or "This Muhurat category is outside scope under the Zero Fear Charter.")
+            citations.append("references/sources-and-honesty.md")
+        elif muh.get("status") == "ok":
             rn = muh["right_now"]
             recs = muh.get("recommended_windows", [])[:3]
             rec_str = "; ".join(f"{w['start']}–{w['end']} ({w['hora_lord']} Hora, {w['verdict']})" for w in recs) or "Check tomorrow or Abhijit Muhurta"
             rk = muh["dosha_kala_daytime"]["rahu_kaal"]
             ab = muh["abhijit_muhurta"]
+            disc = muh.get("disclaimer") or "Muhurta windows reflect classical Panchanga tradition for reflective planning, never guaranteed outcomes."
             if register == "saral":
                 sections.append(
                     f"For {muh['activity_label']} in {muh['place']} today ({muh['vara']['day_en']}): "
                     f"Right now ({rn['start']}–{rn['end']}) is {rn['verdict']} under {rn['hora_lord']} Hora. "
                     f"Top upcoming windows: {rec_str}. Avoid Rahu Kaal ({rk['start']}–{rk['end']}). "
-                    f"Abhijit Muhurta is {ab['start']}–{ab['end']}."
+                    f"Abhijit Muhurta is {ab['start']}–{ab['end']}. Note: {disc}"
                 )
             else:
                 sections.append(
                     f"Muhurta ({muh['place']}, Sunrise {muh['solar_events']['sunrise']}, Sunset {muh['solar_events']['sunset']}): "
                     f"Vara {muh['vara']['day_sanskrit']} ({muh['vara']['lord']}); Right now {rn['panchanga']['tithi']}, "
                     f"{rn['panchanga']['nakshatra']}, {rn['hora_lord']} Hora ({rn['verdict']}). "
-                    f"Recommended: {rec_str}. Rahu Kaal: {rk['start']}–{rk['end']}; Abhijit: {ab['start']}–{ab['end']}."
+                    f"Recommended: {rec_str}. Rahu Kaal: {rk['start']}–{rk['end']}; Abhijit: {ab['start']}–{ab['end']}. Note: {disc}"
                 )
             citations.append("references/prashna-and-muhurta.md")
 

@@ -563,13 +563,11 @@
                 <select id="wmActivity" class="field-input">
                   <option value="general">General Auspicious Work</option>
                   <option value="buy_vehicle">Buying Vehicle or Machinery</option>
-                  <option value="business_launch">Business Launch or Deal</option>
+                  <option value="buy_goods">Buying Goods, Electronics or Gold</option>
                   <option value="travel">Starting a Journey</option>
-                  <option value="home_entry">House Warming (Griha Pravesh)</option>
+                  <option value="property">Property, Foundation or Vastu</option>
                   <option value="study">Starting Study or Exam Prep</option>
                   <option value="meeting">Important Meeting</option>
-                  <option value="financial">Financial Planning or Paperwork</option>
-                  <option value="medical">Routine Wellness or Consultation</option>
                 </select>
               </div>
               <div>
@@ -592,6 +590,7 @@
             <div class="bento-card p-5 space-y-1.5">
               <div class="text-xs uppercase tracking-wider muted">Right Now Status</div>
               <div id="wmRightNowText" class="text-sm font-medium">Loading live Panchang...</div>
+              <p id="wmDisclaimer" class="text-xs muted pt-1">Muhurta windows reflect classical Panchanga tradition for reflective planning, never guaranteed outcomes.</p>
             </div>
             <div class="space-y-3">
               <h3 class="text-xs uppercase tracking-wider muted font-medium">Top Recommended Windows</h3>
@@ -1537,6 +1536,14 @@
         });
         if (!resp.ok) return;
         const m = await resp.json();
+        const discEl = document.getElementById("wmDisclaimer");
+        if (discEl && m.disclaimer) discEl.textContent = m.disclaimer;
+        if (m.status !== "ok") {
+          document.getElementById("wmRightNowText").textContent = m.reason || m.error || "Muhurat unavailable for this selection.";
+          clearEl(document.getElementById("wmWindowsGrid"));
+          clearEl(document.getElementById("wmDoshaList"));
+          return;
+        }
         const rn = m.right_now || {};
         const pg = rn.panchanga || {};
         const dk = m.dosha_kala_daytime || {};
