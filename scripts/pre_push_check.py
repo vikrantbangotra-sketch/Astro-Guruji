@@ -33,6 +33,7 @@ if ROOT not in sys.path:
 
 PORT = 8799
 BASE = f"http://127.0.0.1:{PORT}"
+_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 PY_MODULES = [
     "app.py",
@@ -65,7 +66,7 @@ def _req(method, path, body=None, token=None, raw_bytes=None, content_type="appl
         headers["Content-Type"] = content_type
     r = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(r, timeout=20) as resp:
+        with _LOCAL_OPENER.open(r, timeout=20) as resp:
             return resp.status, dict(resp.headers), resp.read()
     except urllib.error.HTTPError as he:
         return he.code, dict(he.headers), he.read()
@@ -163,7 +164,7 @@ def step_live_8_modules():
                 raise RuntimeError(f"Server exited early ({proc.returncode}): {err_b.decode(errors='replace')}")
             try:
                 r = urllib.request.Request(BASE + "/health", method="GET")
-                with urllib.request.urlopen(r, timeout=2) as resp:
+                with _LOCAL_OPENER.open(r, timeout=2) as resp:
                     if resp.status == 200:
                         raw = resp.read()
                         ready = True

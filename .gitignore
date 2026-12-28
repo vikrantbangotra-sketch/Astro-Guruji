@@ -5,6 +5,8 @@ docs/AUDIT_*.md
 .env
 .env.*
 !.env.example
+client_secret_*.json
+Client Id.docx
 data/
 WhatsApp Image*.jpeg
 mobile/node_modules/
