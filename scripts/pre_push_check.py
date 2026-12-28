@@ -269,7 +269,7 @@ def step_live_8_modules():
         m2_txt = json.loads(rawm2.decode())["result"]["contents"][0]["text"].lower()
         assert "alpayu" not in m2_txt and "maraka" not in m2_txt
 
-        subprocess.run([sys.executable, "scripts/promote_admin.py", "--user-id", u1["user"]["id"], "--confirm"], cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([sys.executable, "scripts/promote_admin.py", "--user-id", u1["user"]["id"], "--verify-email", "--confirm"], cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
         assert _req("GET", "/api/admin/acharyas", token=t1)[0] == 401
         adm_tok = json.loads(_req("POST", "/api/auth/login", {"email": "spoof_admin@example.com", "password": "Password123!"})[2].decode())["access_token"]
 

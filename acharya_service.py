@@ -37,8 +37,8 @@ def is_acharya_online(acharya_row):
     try:
         ts = dt.datetime.fromisoformat(str(last_seen).replace("Z", "+00:00"))
         if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=dt.timezone.utc)
-        age = (dt.datetime.now(dt.timezone.utc) - ts).total_seconds()
+            ts = ts.replace(tzinfo=dt.UTC)
+        age = (dt.datetime.now(dt.UTC) - ts).total_seconds()
         return age <= PRESENCE_STALE_SECONDS
     except Exception:
         return False
@@ -73,8 +73,8 @@ def compute_available_slots(weekly_rules, booked_slot_starts_utc, slot_duration_
             while cur + dt.timedelta(minutes=slot_min) <= end_dt:
                 slot_end = cur + dt.timedelta(minutes=slot_min)
                 if cur > cutoff_ist:
-                    start_utc = cur.astimezone(dt.timezone.utc).replace(second=0, microsecond=0).isoformat()
-                    end_utc = slot_end.astimezone(dt.timezone.utc).replace(second=0, microsecond=0).isoformat()
+                    start_utc = cur.astimezone(dt.UTC).replace(second=0, microsecond=0).isoformat()
+                    end_utc = slot_end.astimezone(dt.UTC).replace(second=0, microsecond=0).isoformat()
                     if start_utc[:16] not in booked_set:
                         slots.append({
                             "slot_start_utc": start_utc,
@@ -116,7 +116,7 @@ def generate_acharya_copilot_draft(question, shared_snapshot):
             palm_payload=palm_data,
         )
         return {
-            "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
+            "generated_at": dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat(),
             "key_factors": shastra.get("answer") or "",
             "suggested_saral_reply": saral.get("answer") or "",
             "citations": sorted(set((shastra.get("citations") or []) + (saral.get("citations") or []))),
@@ -125,7 +125,7 @@ def generate_acharya_copilot_draft(question, shared_snapshot):
     except Exception as exc:
         print(f"[acharya_service] Copilot draft error: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
         return {
-            "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
+            "generated_at": dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat(),
             "key_factors": "Could not auto generate Shastra brief. Please review the seeker chart directly.",
             "suggested_saral_reply": "",
             "citations": [],

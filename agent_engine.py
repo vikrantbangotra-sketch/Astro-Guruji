@@ -113,7 +113,7 @@ def _build_gemini_fn_decls(tools):
 
 _BIRTH_CUE_RE = re.compile(
     r"\b(born|dob|date\s+of\s+birth|birth\s+date|birth\s+time|birth\s+place|place\s+of\s+birth|kundali|kundli|janma|my\s+chart|cast\s+chart)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -140,7 +140,7 @@ def _extract_birth_details(text):
             date_iso = f"{y:04d}-{mo:02d}-{d:02d}"
     # Pattern 2: 14th may 1990 / 5 March 1991 / 14 oct 1990
     if not date_iso:
-        m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{2,9})\.?,?\s+(\d{4})\b", s, re.I)
+        m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{2,9})\.?,?\s+(\d{4})\b", s, re.IGNORECASE)
         if m:
             d, mon_raw, y = int(m.group(1)), m.group(2).lower(), int(m.group(3))
             mo = months.get(mon_raw[:3]) or months.get(mon_raw[:2])
@@ -163,7 +163,7 @@ def _extract_birth_details(text):
     time_24 = None
     assumed_time = False
     # Pattern A: HH:MM [am|pm]
-    mt = re.search(r"\b(\d{1,2}):(\d{2})\s*(am|pm)?\b", s, re.I)
+    mt = re.search(r"\b(\d{1,2}):(\d{2})\s*(am|pm)?\b", s, re.IGNORECASE)
     if mt:
         hh, mm = int(mt.group(1)), int(mt.group(2))
         ap = (mt.group(3) or "").lower()
@@ -175,7 +175,7 @@ def _extract_birth_details(text):
             time_24 = f"{hh:02d}:{mm:02d}"
     # Pattern B: bare hour with am/pm (e.g. "6am", "4 pm")
     if not time_24:
-        mt2 = re.search(r"\b(\d{1,2})\s*(am|pm)\b", s, re.I)
+        mt2 = re.search(r"\b(\d{1,2})\s*(am|pm)\b", s, re.IGNORECASE)
         if mt2:
             hh = int(mt2.group(1))
             ap = mt2.group(2).lower()
@@ -193,14 +193,14 @@ def _extract_birth_details(text):
     mc = re.search(
         r"(?:place\s+of\s+birth|birth\s+place|born\s+in|birth\s+city|city)\s*(?:is|:|-)?\s*([A-Za-z][A-Za-z\s]{1,30}?)(?:\s+(?:and|at|on|time|tob|dob)\b|[,.]|$)",
         s,
-        re.I,
+        re.IGNORECASE,
     )
     if not mc:
         # Also match "... at 4:30 pm in Pune" or "... in Mumbai"
         mc = re.search(
             r"\bin\s+([A-Za-z][A-Za-z\s]{1,28}?)(?:\s+(?:and|at|on|at\s+\d|time|tob|dob|india)\b|[,.!?]|$)",
             s,
-            re.I,
+            re.IGNORECASE,
         )
     if mc:
         cand = mc.group(1).strip().title()

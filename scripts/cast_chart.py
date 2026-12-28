@@ -2731,10 +2731,7 @@ def compute(args):
             vh = ((vs - v_lagna) % 12) + 1
             v_planets[nm] = {"sign": SIGNS[vs], "sign_en": SIGNS_EN[vs], "sign_idx": vs, "house": vh}
             # Vimsopaka points: 20=Own/Exalted, 18=Great Friend, 15=Friend, 10=Neutral, 7=Enemy, 5=Debilitated
-            if nm in EXALT and vs == EXALT[nm]:
-                pts = 20.0
-                good_varga_counts[nm] += 1
-            elif nm in OWN and vs in OWN[nm]:
+            if nm in EXALT and vs == EXALT[nm] or nm in OWN and vs in OWN[nm]:
                 pts = 20.0
                 good_varga_counts[nm] += 1
             elif nm in DEBIL and vs == DEBIL[nm]:
@@ -2853,7 +2850,7 @@ def _north_centroids(S):
 
 
 def _draw_chart(data, style="north"):
-    from reportlab.graphics.shapes import Drawing, Line, String, Rect
+    from reportlab.graphics.shapes import Drawing, Line, Rect, String
     S = 212
     dr = Drawing(S, S)
     lagna = data["lagna"]["sign_idx"]
@@ -2992,7 +2989,7 @@ def _make_pdf_fallback(data, path, style="north"):
     for p in data["planets"]:
         r = "(R)" if p["retro"] and p["body"] not in ("Rahu", "Ketu") else ""
         ck = f"[{p['chara_karaka']}]" if p.get("chara_karaka") else ""
-        line = f"{(p['body']+r):<14} {(p['sign']+' ('+p['sign_en']+')'):<21} {p['deg']:<11} {(p['nakshatra']+' ('+str(p['pada'])+')'):<19} {str(p['house']):<6} {p['dignity_detail']} {ck}"
+        line = f"{(p['body']+r):<14} {(p['sign']+' ('+p['sign_en']+')'):<21} {p['deg']:<11} {(p['nakshatra']+' ('+str(p['pada'])+')'):<19} {p['house']!s:<6} {p['dignity_detail']} {ck}"
         cmds.append(f"BT /F1 7.8 Tf 45 {y_cur} Td ({_esc(line)}) Tj ET")
         y_cur -= 11
 
@@ -3043,11 +3040,17 @@ def _make_pdf_fallback(data, path, style="north"):
 
 def make_pdf(data, path, style="north"):
     try:
-        from reportlab.lib.pagesizes import A4
-        from reportlab.lib.units import mm
         from reportlab.lib import colors
-        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.lib.units import mm
+        from reportlab.platypus import (
+            Paragraph,
+            SimpleDocTemplate,
+            Spacer,
+            Table,
+            TableStyle,
+        )
     except ImportError:
         return _make_pdf_fallback(data, path, style=style)
 

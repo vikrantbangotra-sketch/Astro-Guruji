@@ -3,7 +3,14 @@ import path from "node:path";
 import sharp from "sharp";
 
 const ROOT = path.resolve(process.cwd());
-const MANIFEST_PATH = path.join(ROOT, "android", "app", "src", "main", "AndroidManifest.xml");
+const MANIFEST_PATH = path.join(
+  ROOT,
+  "android",
+  "app",
+  "src",
+  "main",
+  "AndroidManifest.xml",
+);
 const RES_DIR = path.join(ROOT, "android", "app", "src", "main", "res");
 const ICON_SVG = path.join(ROOT, "assets", "icon.svg");
 
@@ -25,7 +32,10 @@ const additions = [
 
 const toInsert = additions.filter((line) => !manifest.includes(line));
 if (toInsert.length > 0) {
-  manifest = manifest.replace("</manifest>", `    ${toInsert.join("\n    ")}\n</manifest>`);
+  manifest = manifest.replace(
+    "</manifest>",
+    `    ${toInsert.join("\n    ")}\n</manifest>`,
+  );
   fs.writeFileSync(MANIFEST_PATH, manifest, "utf8");
   console.log(`Patched AndroidManifest.xml (+${toInsert.length} entries)`);
 } else {
@@ -77,6 +87,6 @@ fs.mkdirSync(path.dirname(bgXmlPath), { recursive: true });
 fs.writeFileSync(
   bgXmlPath,
   `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0D1016</color>\n</resources>\n`,
-  "utf8"
+  "utf8",
 );
 console.log("Generated Gajkesari Sacred Geometry Android icons successfully.");

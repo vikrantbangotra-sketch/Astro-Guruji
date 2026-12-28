@@ -14,12 +14,10 @@ import json
 import os
 import re
 import sys
-import tempfile
-import urllib.parse
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT_DIR, "scripts"))
-import cast_chart as cc  # noqa: E402
+import cast_chart as cc
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
 

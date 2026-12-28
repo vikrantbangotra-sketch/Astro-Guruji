@@ -41,11 +41,11 @@ _pg_pool_url = None
 
 
 def _now_iso():
-    return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
+    return dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat()
 
 
 def _expires_iso(days=SESSION_TTL_DAYS):
-    return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=days)).replace(microsecond=0).isoformat()
+    return (dt.datetime.now(dt.UTC) + dt.timedelta(days=days)).replace(microsecond=0).isoformat()
 
 
 def _database_url():
@@ -106,8 +106,8 @@ def _get_pg_pool(url):
     if _pg_pool is not None and _pg_pool_url == norm:
         return _pg_pool
     try:
-        from psycopg_pool import ConnectionPool
         from psycopg.rows import dict_row
+        from psycopg_pool import ConnectionPool
         _pg_pool = ConnectionPool(
             conninfo=norm,
             min_size=1,
@@ -252,7 +252,7 @@ def _safe_json_loads(raw, default):
         return default
 
 
-_IMAGE_DATA_RE = re.compile(r"data\s*:\s*image/", re.I)
+_IMAGE_DATA_RE = re.compile(r"data\s*:\s*image/", re.IGNORECASE)
 _IMAGE_B64_PREFIXES = ("/9j/", "iVBORw0KGgo", "UklGR", "R0lGOD")
 
 
@@ -830,7 +830,7 @@ def upsert_palm_record(user_id, payload):
 
     rec_id = str(payload.get("id") or "").strip()
     if not rec_id or len(rec_id) > 64:
-        rec_id = "plm_" + hashlib.sha256(f"{user_id}:{palm_id}".encode("utf-8")).hexdigest()[:16]
+        rec_id = "plm_" + hashlib.sha256(f"{user_id}:{palm_id}".encode()).hexdigest()[:16]
     now = _now_iso()
 
     with _db_conn() as conn:
@@ -912,7 +912,7 @@ def upsert_vastu_map(user_id, payload):
     map_id = str(payload.get("id") or "").strip()
     if not map_id or len(map_id) > 64:
         slug = re.sub(r"[^a-z0-9]+", "_", f"{prop_type}_{floor_label}".lower()).strip("_") or "home"
-        map_id = "vst_" + hashlib.sha256(f"{user_id}:{slug}".encode("utf-8")).hexdigest()[:16]
+        map_id = "vst_" + hashlib.sha256(f"{user_id}:{slug}".encode()).hexdigest()[:16]
     now = _now_iso()
 
     with _db_conn() as conn:
@@ -1250,7 +1250,7 @@ def _parse_utc_iso(raw_ts):
         raise ValueError("slot_start_utc must be a valid ISO-8601 timestamp with timezone.") from exc
     if parsed.tzinfo is None:
         raise ValueError("slot_start_utc must include an explicit UTC or timezone offset.")
-    return parsed.astimezone(dt.timezone.utc).replace(microsecond=0)
+    return parsed.astimezone(dt.UTC).replace(microsecond=0)
 
 
 def _sanitize_chart_snapshot(raw_chart):
@@ -1433,7 +1433,7 @@ def create_consultation(seeker_user_id, payload):
         if not assigned:
             raise ValueError("Select an approved Acharya to book a scheduled slot.")
         start_utc_dt = _parse_utc_iso(raw_slot_start)
-        now_utc = dt.datetime.now(dt.timezone.utc)
+        now_utc = dt.datetime.now(dt.UTC)
         if start_utc_dt < now_utc - dt.timedelta(minutes=2):
             raise ValueError("Cannot book a slot in the past.")
         slot_start = start_utc_dt.isoformat()
@@ -1578,7 +1578,7 @@ def list_seeker_consultations(seeker_user_id):
 def expire_stale_consultations(ttl_hours=72):
     """DPDP retention sweeper: close and wipe unanswered open consultations older than ttl_hours."""
     _ensure_ready()
-    cutoff = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=float(ttl_hours))).replace(microsecond=0).isoformat()
+    cutoff = (dt.datetime.now(dt.UTC) - dt.timedelta(hours=float(ttl_hours))).replace(microsecond=0).isoformat()
     now = _now_iso()
     with _db_conn() as conn:
         cur = _exec(

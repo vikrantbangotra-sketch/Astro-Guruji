@@ -5,10 +5,10 @@ module.exports = {
     "./static/index.html",
     "./static/acharya.html",
     "./static/legal.html",
-    "./static/js/**/*.js"
+    "./static/js/**/*.js",
   ],
   theme: {
-    extend: {}
+    extend: {},
   },
-  plugins: []
+  plugins: [],
 };

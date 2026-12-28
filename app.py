@@ -19,7 +19,6 @@ import concurrent.futures
 import datetime as dt
 import hashlib
 import hmac
-import http.cookies
 import json
 import os
 import re
@@ -30,23 +29,23 @@ import time
 import traceback
 import urllib.parse
 import urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import anyio
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT_DIR)
 sys.path.insert(0, os.path.join(ROOT_DIR, "scripts"))
-import cast_chart as cc  # noqa: E402
-import db  # noqa: E402
-import rate_limiter  # noqa: E402
+import cast_chart as cc
+
+import db
+import rate_limiter
 
 _COPILOT_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="gk-copilot")
 
 SESSION_COOKIE_NAME = "gajkesari_sid"
 OAUTH_STATE_COOKIE_NAME = "gajkesari_oauth_state"
 _EPHEMERAL_OAUTH_SECRET = secrets.token_hex(32)
-MOBILE_UA_RE = re.compile(r"(android|iphone|ipad|ipod|mobile|opera mini|iemobile)", re.I)
+MOBILE_UA_RE = re.compile(r"(android|iphone|ipad|ipod|mobile|opera mini|iemobile)", re.IGNORECASE)
 DEFAULT_ALLOWED_ORIGINS = {
     "https://thegajakesari.com",
     "https://www.thegajakesari.com",
@@ -471,7 +470,7 @@ MOUNT_TO_GRAHA = {
 def evaluate_palm_reading(body):
     """Evaluate structured palm observations under scripts/hastarekha_rules.py."""
     for forbidden in ("image", "image_base64", "photo", "data_url"):
-        if forbidden in body and body[forbidden]:
+        if body.get(forbidden):
             raise ValueError("Raw palm images must stay on-device and are not accepted by /api/palm. Use /api/palm/scan for RAM-only detection.")
 
     import hastarekha_rules as hr
@@ -667,15 +666,20 @@ def evaluate_palm_reading(body):
 # ----------------------------- FastAPI + Uvicorn ASGI Application -----------------------------
 
 import asyncio
-import threading
 import io
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    RedirectResponse,
+    StreamingResponse,
+)
 
-import acharya_service as acs  # noqa: E402
-import llm_proxy  # noqa: E402
+import acharya_service as acs
+import llm_proxy
 
 
 async def _ttl_sweeper_loop():
@@ -1081,7 +1085,7 @@ async def auth_logout(request: Request):
 
 # ----------------------------- Google OAuth 2.0 + PKCE -----------------------------
 
-_SAFE_OAUTH_NEXT_RE = re.compile(r"^(/|/app|/website|/acharya)(#[a-z0-9_-]{1,32})?$", re.I)
+_SAFE_OAUTH_NEXT_RE = re.compile(r"^(/|/app|/website|/acharya)(#[a-z0-9_-]{1,32})?$", re.IGNORECASE)
 
 
 def _is_production_env() -> bool:
@@ -1119,7 +1123,7 @@ def _oauth_state_secret() -> bytes:
         or os.environ.get("GOOGLE_CLIENT_SECRET")
         or _EPHEMERAL_OAUTH_SECRET
     )
-    return hashlib.sha256(f"gk-oauth-state:{raw}".encode("utf-8")).digest()
+    return hashlib.sha256(f"gk-oauth-state:{raw}".encode()).digest()
 
 
 def _sign_oauth_state(payload: dict) -> str:
@@ -1865,7 +1869,7 @@ async def acharya_stream(request: Request):
                 try:
                     msg = await asyncio.wait_for(q.get(), timeout=20.0)
                     yield f"event: {msg['event']}\ndata: {json.dumps(msg['data'])}\n\n"
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     yield ": keepalive\n\n"
         finally:
             acs.EVENT_HUB.unsubscribe(user["id"], q)

@@ -44,7 +44,7 @@ MIN_SKIN_RATIO = 0.12
 MAX_SKIN_RATIO = 0.94
 
 _DECODE_SEM = threading.Semaphore(2)
-DATA_URL_RE = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,(.+)$", re.I | re.S)
+DATA_URL_RE = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,(.+)$", re.IGNORECASE | re.DOTALL)
 
 
 def _decode_image_bytes(image_b64):
@@ -229,9 +229,7 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
     if not framing_ok:
         issues.append("Palm appears partially cropped or too small in the frame.")
 
-    if not focus_ok and blur_score < 16.0:
-        quality = "retake"
-    elif (glare_pct > 30.0) or (shadow_pct > 50.0):
+    if not focus_ok and blur_score < 16.0 or (glare_pct > 30.0) or (shadow_pct > 50.0):
         quality = "retake"
     elif issues:
         quality = "partial"

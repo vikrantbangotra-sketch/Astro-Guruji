@@ -18,7 +18,6 @@ Supports:
   8. Persistent My Home Vastu Map scoring & before/after simulation
 """
 
-import math
 
 # ----------------------------- 16 Directional Zones (22.5 deg each) -----------------------------
 

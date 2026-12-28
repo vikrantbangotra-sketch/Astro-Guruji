@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-_KEY_QUERY_RE = re.compile(r"([?&]key=)[^&\s\"']+", re.I)
+_KEY_QUERY_RE = re.compile(r"([?&]key=)[^&\s\"']+", re.IGNORECASE)
 
 
 def _redact_secrets(text):

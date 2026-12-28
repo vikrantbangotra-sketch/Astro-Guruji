@@ -31,12 +31,20 @@ async function auditPage(page, label) {
   await page.addScriptTag({ content: AXE_SRC });
   const metrics = await page.evaluate(async () => {
     const axeRes = await window.axe.run(document, {
-      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+      },
     });
 
     const isVis = (el) => {
       const s = getComputedStyle(el);
-      if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) === 0) return false;
+      if (
+        s.display === "none" ||
+        s.visibility === "hidden" ||
+        Number(s.opacity) === 0
+      )
+        return false;
       const r = el.getBoundingClientRect();
       return r.width > 1 && r.height > 1;
     };
@@ -44,7 +52,9 @@ async function auditPage(page, label) {
     let smallText = 0;
     let totalText = 0;
     const smallSamples = [];
-    for (const el of document.querySelectorAll("p, span, label, a, button, div, li, h1, h2, h3, h4")) {
+    for (const el of document.querySelectorAll(
+      "p, span, label, a, button, div, li, h1, h2, h3, h4",
+    )) {
       if (!isVis(el)) continue;
       const directText = Array.from(el.childNodes)
         .filter((n) => n.nodeType === 3)
@@ -55,14 +65,19 @@ async function auditPage(page, label) {
       const fsPx = parseFloat(getComputedStyle(el).fontSize || "16");
       if (fsPx < 13.8) {
         smallText++;
-        if (smallSamples.length < 5) smallSamples.push(`${el.tagName}:${fsPx.toFixed(1)}px:${directText.slice(0, 24)}`);
+        if (smallSamples.length < 5)
+          smallSamples.push(
+            `${el.tagName}:${fsPx.toFixed(1)}px:${directText.slice(0, 24)}`,
+          );
       }
     }
 
     let smallInputs = 0;
     let totalInputs = 0;
     const inputSamples = [];
-    for (const el of document.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea")) {
+    for (const el of document.querySelectorAll(
+      "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea",
+    )) {
       if (!isVis(el)) continue;
       totalInputs++;
       const fsPx = parseFloat(getComputedStyle(el).fontSize || "16");
@@ -72,9 +87,16 @@ async function auditPage(page, label) {
       }
     }
 
-    const overflowPx = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+    const overflowPx = Math.max(
+      0,
+      document.documentElement.scrollWidth - window.innerWidth,
+    );
     return {
-      axeViolations: axeRes.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })),
+      axeViolations: axeRes.violations.map((v) => ({
+        id: v.id,
+        impact: v.impact,
+        nodes: v.nodes.length,
+      })),
       totalText,
       smallText,
       smallSamples,
@@ -101,9 +123,13 @@ async function main() {
 
   try {
     // 1. Desktop Website (/website) + Journey: Guest entry -> Muhurat -> Kundali -> Guru Ji -> Reader Size
-    const desktopCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const desktopCtx = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
     const dPage = await desktopCtx.newPage();
-    dPage.on("console", (msg) => { if (msg.type() === "error") consoleErrors.push(`desktop: ${msg.text()}`); });
+    dPage.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(`desktop: ${msg.text()}`);
+    });
     dPage.on("pageerror", (err) => pageErrors.push(`desktop: ${err.message}`));
 
     await dPage.goto(`${BASE}/website`, { waitUntil: "networkidle" });
@@ -121,24 +147,34 @@ async function main() {
     await dPage.locator('button[data-wtab="muhurat"]').click();
     await dPage.waitForTimeout(400);
     const wmDisc = await dPage.locator("#wmDisclaimer").textContent();
-    if (!wmDisc || wmDisc.trim().length < 20) throw new Error("Desktop Muhurat disclaimer missing");
+    if (!wmDisc || wmDisc.trim().length < 20)
+      throw new Error("Desktop Muhurat disclaimer missing");
 
     // Test Reader Size toggle (Comfort 112% & Large 125% with zero horizontal overflow)
     for (const scale of ["comfort", "large", "standard"]) {
-      const btn = dPage.locator(`button[data-text-scale-btn="${scale}"]`).first();
+      const btn = dPage
+        .locator(`button[data-text-scale-btn="${scale}"]`)
+        .first();
       if (await btn.isVisible()) {
         await btn.click();
         await dPage.waitForTimeout(120);
-        const ov = await dPage.evaluate(() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth));
-        if (ov > 2) throw new Error(`Desktop overflow (${ov}px) at text scale=${scale}`);
+        const ov = await dPage.evaluate(() =>
+          Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+        );
+        if (ov > 2)
+          throw new Error(`Desktop overflow (${ov}px) at text scale=${scale}`);
       }
     }
     await desktopCtx.close();
 
     // 2. Mobile App (/app) at 390x844
-    const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const mobileCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
     const mPage = await mobileCtx.newPage();
-    mPage.on("console", (msg) => { if (msg.type() === "error") consoleErrors.push(`mobile: ${msg.text()}`); });
+    mPage.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(`mobile: ${msg.text()}`);
+    });
     mPage.on("pageerror", (err) => pageErrors.push(`mobile: ${err.message}`));
 
     await mPage.goto(`${BASE}/app`, { waitUntil: "networkidle" });
@@ -153,9 +189,13 @@ async function main() {
     await mobileCtx.close();
 
     // 3. Acharya Console (/acharya)
-    const achCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const achCtx = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
     const aPage = await achCtx.newPage();
-    aPage.on("console", (msg) => { if (msg.type() === "error") consoleErrors.push(`acharya: ${msg.text()}`); });
+    aPage.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(`acharya: ${msg.text()}`);
+    });
     aPage.on("pageerror", (err) => pageErrors.push(`acharya: ${err.message}`));
 
     await aPage.goto(`${BASE}/acharya`, { waitUntil: "networkidle" });
@@ -163,9 +203,13 @@ async function main() {
     await achCtx.close();
 
     // 4. Legal & DPDP Page (/privacy & /grievance)
-    const legCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const legCtx = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+    });
     const lPage = await legCtx.newPage();
-    lPage.on("console", (msg) => { if (msg.type() === "error") consoleErrors.push(`legal: ${msg.text()}`); });
+    lPage.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(`legal: ${msg.text()}`);
+    });
     lPage.on("pageerror", (err) => pageErrors.push(`legal: ${err.message}`));
 
     await lPage.goto(`${BASE}/privacy`, { waitUntil: "networkidle" });
@@ -180,15 +224,21 @@ async function main() {
   let failed = false;
   for (const r of results) {
     if (r.axeViolations.length > 0) {
-      console.error(`[FAIL] ${r.label}: ${r.axeViolations.length} axe-core WCAG violations`);
+      console.error(
+        `[FAIL] ${r.label}: ${r.axeViolations.length} axe-core WCAG violations`,
+      );
       failed = true;
     }
     if (r.smallInputs > 0) {
-      console.error(`[FAIL] ${r.label}: ${r.smallInputs} inputs < 16px (${r.inputSamples.join(", ")})`);
+      console.error(
+        `[FAIL] ${r.label}: ${r.smallInputs} inputs < 16px (${r.inputSamples.join(", ")})`,
+      );
       failed = true;
     }
     if (r.smallText > 0) {
-      console.error(`[FAIL] ${r.label}: ${r.smallText}/${r.totalText} text nodes < 14px (${r.smallSamples.join(", ")})`);
+      console.error(
+        `[FAIL] ${r.label}: ${r.smallText}/${r.totalText} text nodes < 14px (${r.smallSamples.join(", ")})`,
+      );
       failed = true;
     }
     if (r.overflowPx > 2) {
