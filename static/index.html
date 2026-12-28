@@ -710,6 +710,17 @@
 
         <!-- Guest View: Sign In / Create Account -->
         <div id="accountGuestPane" class="space-y-3">
+          <div id="accountGoogleWrap" class="hidden space-y-2.5">
+            <a id="btnAccountGoogle" href="/api/auth/google/start?next=/app" class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2.5 no-underline transition-opacity hover:opacity-95" style="background:#FFFFFF; color:#1F1F1F; border:1px solid rgba(255,255,255,0.22);">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.19 14.97 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+              <span>Continue with Google</span>
+            </a>
+            <div class="flex items-center gap-2 text-[11px] engraved-sub">
+              <span class="flex-1" style="height:1px; background:rgba(255,255,255,0.12);"></span>
+              <span>or use email</span>
+              <span class="flex-1" style="height:1px; background:rgba(255,255,255,0.12);"></span>
+            </div>
+          </div>
           <div class="debossed-well p-1 rounded-xl grid grid-cols-2 gap-1 text-xs">
             <button type="button" id="btnAuthTabLogin" class="shining-btn is-active py-1.5 rounded-lg font-medium">Sign In</button>
             <button type="button" id="btnAuthTabRegister" class="shining-btn py-1.5 rounded-lg font-medium">Create Account</button>
@@ -798,8 +809,67 @@
       </div>
     </div>
 
-    <!-- ==================== 1. LOGIN & BIRTH DETAILS ONBOARDING SCREEN (OPENS FIRST BY DEFAULT WHEN APP IS LAUNCHED!) ==================== -->
-    <div id="loginModalOverlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto" style="background: rgba(15, 38, 48, 0.45); backdrop-filter: blur(10px);">
+    <!-- ==================== 0. SIMPLIFIED MOBILE SIGN IN OVERLAY (Google style calm entry) ==================== -->
+    <div id="welcomeAuthOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto" style="background: rgba(10, 14, 22, 0.82); backdrop-filter: blur(12px);">
+      <div class="embossed-app-shell w-full max-w-sm rounded-[32px] p-6 space-y-5 relative z-10 text-center">
+        <div class="flex flex-col items-center space-y-2">
+          <div class="w-14 h-14 rounded-2xl flex items-center justify-center" style="background: rgba(13,16,22,0.92); border: 1px solid rgba(229,197,123,0.45);">
+            <span data-sg="home" data-sg-size="28" style="color:#E5C57B;"></span>
+          </div>
+          <h2 class="text-2xl font-semibold chiseled-heading leading-tight">Gajkesari</h2>
+          <p class="text-xs engraved-sub">Sign in once to sync your charts, family profiles, and Vastu maps across devices.</p>
+        </div>
+
+        <div id="welcomeAuthNotice" class="hidden text-xs px-3 py-2 rounded-xl text-left" style="background:rgba(220,76,76,0.14); color:#F8A5A5; border:1px solid rgba(220,76,76,0.35);"></div>
+
+        <div id="welcomeGoogleWrap" class="hidden space-y-3">
+          <a id="btnWelcomeGoogle" href="/api/auth/google/start?next=/app" class="w-full py-3 px-4 rounded-2xl text-sm font-semibold flex items-center justify-center gap-2.5 no-underline transition-opacity hover:opacity-95" style="background:#FFFFFF; color:#1F1F1F; border:1px solid rgba(255,255,255,0.25);">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.19 14.97 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+            <span>Continue with Google</span>
+          </a>
+          <div class="flex items-center gap-2.5 text-[11px] engraved-sub">
+            <span class="flex-1" style="height:1px; background:rgba(255,255,255,0.12);"></span>
+            <span>or continue with email</span>
+            <span class="flex-1" style="height:1px; background:rgba(255,255,255,0.12);"></span>
+          </div>
+        </div>
+
+        <div class="space-y-3 text-left">
+          <div class="debossed-well p-1 rounded-xl grid grid-cols-2 gap-1 text-xs">
+            <button type="button" id="btnWelcomeTabLogin" class="shining-btn is-active py-1.5 rounded-lg font-medium">Sign In</button>
+            <button type="button" id="btnWelcomeTabRegister" class="shining-btn py-1.5 rounded-lg font-medium">Create Account</button>
+          </div>
+          <form id="welcomeAuthForm" class="space-y-2.5">
+            <div id="welcomeNameWrap" class="hidden">
+              <label for="welcomeDisplayName" class="text-xs engraved-sub block mb-1">Your Name</label>
+              <input id="welcomeDisplayName" type="text" autocomplete="name" placeholder="e.g. Aarav Sharma" class="debossed-well w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none" />
+            </div>
+            <div>
+              <label for="welcomeEmail" class="text-xs engraved-sub block mb-1">Email</label>
+              <input id="welcomeEmail" type="email" autocomplete="email" required placeholder="you@thegajakesari.com" class="debossed-well w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none" />
+            </div>
+            <div>
+              <label for="welcomePassword" class="text-xs engraved-sub block mb-1">Password</label>
+              <input id="welcomePassword" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters" class="debossed-well w-full rounded-xl px-3.5 py-2.5 text-sm focus:outline-none" />
+            </div>
+            <button type="submit" id="btnWelcomeSubmit" class="shining-btn is-active w-full py-3 rounded-2xl text-sm font-semibold">Sign In</button>
+          </form>
+        </div>
+
+        <div class="pt-1 border-t border-white/10 space-y-2">
+          <button type="button" id="btnWelcomeGuest" class="w-full py-2 text-xs font-semibold engraved-sub hover:text-[var(--accent)] transition-colors">
+            Continue as Guest
+          </button>
+          <div class="text-[11px] engraved-sub flex items-center justify-center gap-1.5">
+            <span data-sg="lock" data-sg-size="12"></span>
+            <span>Birth details are only asked when you cast a Kundali</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 1. BIRTH PROFILE EDITOR MODAL (Opened on demand, never blocks app launch) ==================== -->
+    <div id="loginModalOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto" style="background: rgba(15, 38, 48, 0.45); backdrop-filter: blur(10px);">
       <div class="embossed-app-shell w-full max-w-md rounded-[36px] p-6 space-y-4 relative z-10 text-center overflow-hidden">
 
         <!-- Subtle Background Constellation Lines & Right Mandala Watermark (Exact Composition from share.gemini.google/wa4RWM7ISLC7) -->
@@ -4368,6 +4438,97 @@
       } catch (_) {}
     }
 
+    async function loadMobileAuthConfig() {
+      try {
+        const resp = await fetch("/api/auth/config", { credentials: "same-origin" });
+        if (!resp.ok) return;
+        const cfg = await resp.json();
+        const on = Boolean(cfg && cfg.google_enabled);
+        const wWrap = document.getElementById("welcomeGoogleWrap");
+        const aWrap = document.getElementById("accountGoogleWrap");
+        if (wWrap) wWrap.classList.toggle("hidden", !on);
+        if (aWrap) aWrap.classList.toggle("hidden", !on);
+      } catch (_) {}
+    }
+
+    let WELCOME_AUTH_MODE = "login";
+    function setWelcomeAuthMode(mode) {
+      WELCOME_AUTH_MODE = mode;
+      const isReg = mode === "register";
+      const tL = document.getElementById("btnWelcomeTabLogin");
+      const tR = document.getElementById("btnWelcomeTabRegister");
+      const nW = document.getElementById("welcomeNameWrap");
+      const sub = document.getElementById("btnWelcomeSubmit");
+      const err = document.getElementById("welcomeAuthNotice");
+      if (tL) tL.classList.toggle("is-active", !isReg);
+      if (tR) tR.classList.toggle("is-active", isReg);
+      if (nW) nW.classList.toggle("hidden", !isReg);
+      if (sub) sub.textContent = isReg ? "Create Account" : "Sign In";
+      if (err) err.classList.add("hidden");
+    }
+
+    const _wTabLogin = document.getElementById("btnWelcomeTabLogin");
+    const _wTabReg = document.getElementById("btnWelcomeTabRegister");
+    if (_wTabLogin) _wTabLogin.addEventListener("click", () => setWelcomeAuthMode("login"));
+    if (_wTabReg) _wTabReg.addEventListener("click", () => setWelcomeAuthMode("register"));
+
+    const _wGuestBtn = document.getElementById("btnWelcomeGuest");
+    if (_wGuestBtn) {
+      _wGuestBtn.addEventListener("click", () => {
+        try { localStorage.setItem(ONBOARD_DONE_KEY, "1"); } catch (_) {}
+        const ov = document.getElementById("welcomeAuthOverlay");
+        if (ov) ov.classList.add("hidden");
+        renderAll();
+      });
+    }
+
+    const _wAuthForm = document.getElementById("welcomeAuthForm");
+    if (_wAuthForm) {
+      _wAuthForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById("welcomeAuthNotice");
+        if (errEl) errEl.classList.add("hidden");
+        const endpoint = WELCOME_AUTH_MODE === "register" ? "/api/auth/register" : "/api/auth/login";
+        const payload = {
+          email: (document.getElementById("welcomeEmail").value || "").trim(),
+          password: document.getElementById("welcomePassword").value || "",
+          display_name: (document.getElementById("welcomeDisplayName").value || "").trim()
+        };
+        try {
+          const resp = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify(payload)
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (errEl) {
+              errEl.textContent = data.error || "Sign in failed. Please check your details.";
+              errEl.classList.remove("hidden");
+            }
+            return;
+          }
+          document.getElementById("welcomePassword").value = "";
+          applyServerState(data);
+          try { localStorage.setItem(ONBOARD_DONE_KEY, "1"); } catch (_) {}
+          const ov = document.getElementById("welcomeAuthOverlay");
+          if (ov) ov.classList.add("hidden");
+          const profs = (AUTH_STATE.profiles && AUTH_STATE.profiles.length) ? AUTH_STATE.profiles : loadSavedProfiles();
+          if (profs.length) {
+            activateProfile(profs[0]);
+          } else {
+            renderAll();
+          }
+        } catch (_) {
+          if (errEl) {
+            errEl.textContent = "Could not reach server. Please try again.";
+            errEl.classList.remove("hidden");
+          }
+        }
+      });
+    }
+
     async function syncProfileToServer(profile) {
       if (!AUTH_STATE.authenticated) return;
       try {
@@ -4560,7 +4721,7 @@
     });
 
     applyThemePalette(TAB_THEMES.today);
-    (function bootApp() {
+    (async function bootApp() {
       hydrateSacredIcons();
       initFaceIdRing();
       renderSavedPalms();
@@ -4568,23 +4729,65 @@
       renderHomeVastuMap();
       syncAdaptiveUI();
       renderSavedProfiles();
-      checkAuthSession();
+
+      const params = new URLSearchParams(window.location.search || "");
+      const authErrCode = params.get("auth_error");
+      if (authErrCode) {
+        const errMessages = {
+          google_cancelled: "Google sign in was cancelled.",
+          google_not_configured: "Google sign in is not configured yet. Please use email or continue as guest.",
+          google_email_unverified: "Your Google email address must be verified before signing in.",
+          google_state_invalid: "Sign in session expired. Please try again.",
+          google_auth_failed: "Could not complete Google sign in. Please try again."
+        };
+        const notice = document.getElementById("welcomeAuthNotice");
+        if (notice) {
+          notice.textContent = errMessages[authErrCode] || "Could not complete sign in. Please try again.";
+          notice.classList.remove("hidden");
+        }
+        try {
+          params.delete("auth_error");
+          const cleanUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + (window.location.hash || "");
+          window.history.replaceState({}, "", cleanUrl);
+        } catch (_) {}
+      }
+
+      await Promise.all([checkAuthSession(), loadMobileAuthConfig()]);
+
       const rawHash = (window.location.hash || "").replace("#", "").trim().toLowerCase();
       const validHashTabs = ["today", "muhurat", "palm", "kundali", "guruji", "vastu", "acharyas", "more"];
       const hashTab = validHashTabs.includes(rawHash) ? rawHash : null;
-      const profiles = loadSavedProfiles();
+      const profiles = (AUTH_STATE.authenticated && AUTH_STATE.profiles && AUTH_STATE.profiles.length)
+        ? AUTH_STATE.profiles
+        : loadSavedProfiles();
       const activeId = localStorage.getItem(ACTIVE_PROFILE_KEY);
       const active = profiles.find(p => p.id === activeId) || profiles[0];
-      if (active) {
+
+      const loginOv = document.getElementById("loginModalOverlay");
+      const welcomeOv = document.getElementById("welcomeAuthOverlay");
+      if (loginOv) loginOv.classList.add("hidden");
+
+      if (AUTH_STATE.authenticated) {
+        try { localStorage.setItem(ONBOARD_DONE_KEY, "1"); } catch (_) {}
+        if (welcomeOv) welcomeOv.classList.add("hidden");
+        if (active) {
+          activateProfile(active).then(() => { if (hashTab) navigateToTab(hashTab); });
+        } else {
+          renderAll();
+          if (hashTab) navigateToTab(hashTab);
+        }
+      } else if (authErrCode) {
+        if (welcomeOv) welcomeOv.classList.remove("hidden");
+        renderAll();
+      } else if (active) {
+        if (welcomeOv) welcomeOv.classList.add("hidden");
         activateProfile(active).then(() => { if (hashTab) navigateToTab(hashTab); });
       } else if (hashTab || localStorage.getItem(ONBOARD_DONE_KEY) === "1") {
-        document.getElementById("loginModalOverlay").classList.add("hidden");
+        if (welcomeOv) welcomeOv.classList.add("hidden");
         renderAll();
         if (hashTab) navigateToTab(hashTab);
       } else {
-        document.getElementById("onboardingStep1").classList.remove("hidden");
-        document.getElementById("onboardingStep2").classList.add("hidden");
-        document.getElementById("loginModalOverlay").classList.remove("hidden");
+        if (welcomeOv) welcomeOv.classList.remove("hidden");
         renderAll();
       }
     })();

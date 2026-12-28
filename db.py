@@ -401,6 +401,82 @@ def authenticate_user(email, password):
     return _public_user(d)
 
 
+def upsert_oauth_user(provider, provider_sub, email, display_name="", avatar_url=""):
+    """Sign in or safely link/create a user from a verified external OAuth identity (e.g. Google)."""
+    _ensure_ready()
+    prov = str(provider or "").strip().lower()
+    sub = str(provider_sub or "").strip()
+    if prov not in ("google", "apple") or not sub or len(sub) > 255:
+        raise ValueError("Invalid OAuth identity.")
+    norm_email = _validate_email(email)
+    name = (str(display_name or "").strip() or norm_email.split("@")[0])[:80]
+    avatar = str(avatar_url or "").strip()[:500]
+    if avatar and not (avatar.startswith("https://") or avatar.startswith("http://")):
+        avatar = ""
+    now = _now_iso()
+
+    with _db_conn() as conn:
+        ident = _exec(
+            conn,
+            "SELECT user_id FROM oauth_identities WHERE provider = ? AND provider_sub = ?",
+            (prov, sub),
+        ).fetchone()
+        if ident:
+            uid = _row_to_dict(ident)["user_id"]
+            if avatar:
+                _exec(
+                    conn,
+                    "UPDATE oauth_identities SET email = ?, avatar_url = ? WHERE provider = ? AND provider_sub = ?",
+                    (norm_email, avatar, prov, sub),
+                )
+            u_row = _exec(conn, "SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+            conn.commit()
+            if u_row:
+                return _public_user(u_row)
+
+        existing = _exec(conn, "SELECT * FROM users WHERE email = ?", (norm_email,)).fetchone()
+        if existing:
+            u_dict = _row_to_dict(existing)
+            uid = u_dict["id"]
+            _exec(
+                conn,
+                """
+                INSERT INTO oauth_identities (provider, provider_sub, user_id, email, avatar_url, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(provider, provider_sub) DO UPDATE SET user_id = excluded.user_id, email = excluded.email, avatar_url = excluded.avatar_url
+                """,
+                (prov, sub, uid, norm_email, avatar, now),
+            )
+            conn.commit()
+            return _public_user(u_dict)
+
+        uid = "usr_" + uuid.uuid4().hex
+        unusable_pwd_hash = f"oauth_only${secrets.token_hex(32)}"
+        _exec(
+            conn,
+            "INSERT INTO users (id, email, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (uid, norm_email, unusable_pwd_hash, name, "seeker", now),
+        )
+        _exec(
+            conn,
+            "INSERT INTO oauth_identities (provider, provider_sub, user_id, email, avatar_url, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (prov, sub, uid, norm_email, avatar, now),
+        )
+        conn.commit()
+    return _public_user({"id": uid, "email": norm_email, "display_name": name, "role": "seeker", "created_at": now})
+
+
+def list_oauth_identities(user_id):
+    _ensure_ready()
+    with _db_conn() as conn:
+        rows = _exec(
+            conn,
+            "SELECT provider, email, created_at FROM oauth_identities WHERE user_id = ? ORDER BY created_at ASC",
+            (user_id,),
+        ).fetchall()
+    return [_row_to_dict(r) for r in rows]
+
+
 def create_session(user_id):
     _ensure_ready()
     raw_token = secrets.token_urlsafe(32)
@@ -1487,6 +1563,7 @@ def export_user_data(user_id):
         "exported_at": _now_iso(),
         "domain": os.environ.get("APP_DOMAIN", "https://thegajakesari.com"),
         "user": state["user"],
+        "linked_accounts": list_oauth_identities(user_id),
         "profiles": state["profiles"],
         "palm_records": state["palm_records"],
         "vastu_maps": state["vastu_maps"],
@@ -1498,6 +1575,7 @@ def delete_user_account(user_id):
     _ensure_ready()
     with _db_conn() as conn:
         _exec(conn, "DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        _exec(conn, "DELETE FROM oauth_identities WHERE user_id = ?", (user_id,))
         _exec(conn, "DELETE FROM profiles WHERE user_id = ?", (user_id,))
         _exec(conn, "DELETE FROM palm_records WHERE user_id = ?", (user_id,))
         _exec(conn, "DELETE FROM vastu_maps WHERE user_id = ?", (user_id,))

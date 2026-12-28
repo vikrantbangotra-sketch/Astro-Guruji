@@ -14,16 +14,22 @@ REST APIs backed by `scripts/cast_chart.py` and the 17 classical reference manua
 """
 
 import argparse
+import base64
 import concurrent.futures
 import datetime as dt
+import hashlib
+import hmac
 import http.cookies
 import json
 import os
 import re
+import secrets
 import sys
 import tempfile
+import time
 import traceback
 import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import anyio
@@ -38,6 +44,8 @@ import rate_limiter  # noqa: E402
 _COPILOT_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="gk-copilot")
 
 SESSION_COOKIE_NAME = "gajkesari_sid"
+OAUTH_STATE_COOKIE_NAME = "gajkesari_oauth_state"
+_EPHEMERAL_OAUTH_SECRET = secrets.token_hex(32)
 MOBILE_UA_RE = re.compile(r"(android|iphone|ipad|ipod|mobile|opera mini|iemobile)", re.I)
 DEFAULT_ALLOWED_ORIGINS = {
     "https://thegajakesari.com",
@@ -1026,6 +1034,225 @@ async def auth_logout(request: Request):
     db.revoke_session(_get_session_token(request))
     resp = JSONResponse({"authenticated": False})
     return _attach_session_cookie(resp, request, "", max_age=0)
+
+
+# ----------------------------- Google OAuth 2.0 + PKCE -----------------------------
+
+_SAFE_OAUTH_NEXT_RE = re.compile(r"^(/|/app|/website|/acharya)(#[a-z0-9_-]{1,32})?$", re.I)
+
+
+def _google_oauth_config():
+    cid = (os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
+    csec = (os.environ.get("GOOGLE_CLIENT_SECRET") or "").strip()
+    return cid, csec
+
+
+def _safe_oauth_next(raw_next: str) -> str:
+    val = str(raw_next or "").strip()
+    if _SAFE_OAUTH_NEXT_RE.match(val):
+        return val
+    return "/app"
+
+
+def _oauth_state_secret() -> bytes:
+    raw = (
+        os.environ.get("SESSION_SECRET")
+        or os.environ.get("GOOGLE_CLIENT_SECRET")
+        or _EPHEMERAL_OAUTH_SECRET
+    )
+    return hashlib.sha256(f"gk-oauth-state:{raw}".encode("utf-8")).digest()
+
+
+def _sign_oauth_state(payload: dict) -> str:
+    body = base64.urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    ).decode("ascii").rstrip("=")
+    sig = hmac.new(_oauth_state_secret(), body.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{body}.{sig}"
+
+
+def _verify_oauth_state(raw_cookie: str):
+    if not raw_cookie or "." not in raw_cookie:
+        return None
+    body, sig = raw_cookie.rsplit(".", 1)
+    expected = hmac.new(_oauth_state_secret(), body.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        pad = "=" * (-len(body) % 4)
+        data = json.loads(base64.urlsafe_b64decode(body + pad).decode("utf-8"))
+        if not isinstance(data, dict) or float(data.get("exp") or 0) < time.time():
+            return None
+        return data
+    except Exception:
+        return None
+
+
+def _google_redirect_uri(request: Request) -> str:
+    explicit = (os.environ.get("GOOGLE_REDIRECT_URI") or "").strip()
+    if explicit:
+        return explicit
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc or "").split(",")[0].strip()
+    if host:
+        return f"{proto}://{host}/api/auth/google/callback"
+    domain = (os.environ.get("APP_DOMAIN") or "https://thegajakesari.com").rstrip("/")
+    return f"{domain}/api/auth/google/callback"
+
+
+def _exchange_google_code(code: str, code_verifier: str, redirect_uri: str, client_id: str, client_secret: str) -> dict:
+    form = urllib.parse.urlencode({
+        "code": code,
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": redirect_uri,
+        "grant_type": "authorization_code",
+        "code_verifier": code_verifier,
+    }).encode("utf-8")
+    tok_req = urllib.request.Request(
+        "https://oauth2.googleapis.com/token",
+        data=form,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    with urllib.request.urlopen(tok_req, timeout=12) as resp:
+        tok_data = json.loads(resp.read().decode("utf-8"))
+    access_token = str(tok_data.get("access_token") or "").strip()
+    if not access_token:
+        raise ValueError("Google token exchange did not return an access token.")
+    ui_req = urllib.request.Request(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        headers={"Authorization": f"Bearer {access_token}"},
+        method="GET",
+    )
+    with urllib.request.urlopen(ui_req, timeout=12) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _redirect_with_auth_error(next_path: str, err_code: str, request: Request) -> RedirectResponse:
+    base = next_path.split("#", 1)[0]
+    frag = "#" + next_path.split("#", 1)[1] if "#" in next_path else ""
+    sep = "&" if "?" in base else "?"
+    resp = RedirectResponse(url=f"{base}{sep}auth_error={urllib.parse.quote(err_code)}{frag}", status_code=302)
+    resp.set_cookie(
+        key=OAUTH_STATE_COOKIE_NAME,
+        value="",
+        max_age=0,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_req(request),
+    )
+    return resp
+
+
+@api.get("/api/auth/config")
+async def auth_config():
+    cid, csec = _google_oauth_config()
+    return {
+        "google_enabled": bool(cid and csec),
+        "google_start_url": "/api/auth/google/start",
+    }
+
+
+@api.get("/api/auth/google/start")
+async def auth_google_start(request: Request, next: str = "/app"):
+    rl = _rate_limit_or_429(request, "auth_google_start", 25, 300)
+    if rl:
+        return rl
+    safe_next = _safe_oauth_next(next)
+    cid, csec = _google_oauth_config()
+    if not cid or not csec:
+        return _redirect_with_auth_error(safe_next, "google_not_configured", request)
+
+    state = secrets.token_urlsafe(24)
+    code_verifier = secrets.token_urlsafe(48)
+    code_challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(code_verifier.encode("ascii")).digest()
+    ).decode("ascii").rstrip("=")
+    redirect_uri = _google_redirect_uri(request)
+
+    params = urllib.parse.urlencode({
+        "client_id": cid,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
+        "prompt": "select_account",
+    })
+    signed_state = _sign_oauth_state({
+        "state": state,
+        "verifier": code_verifier,
+        "next": safe_next,
+        "redirect_uri": redirect_uri,
+        "exp": time.time() + 600,
+    })
+    resp = RedirectResponse(url=f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
+    resp.set_cookie(
+        key=OAUTH_STATE_COOKIE_NAME,
+        value=signed_state,
+        max_age=600,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_req(request),
+    )
+    return resp
+
+
+@api.get("/api/auth/google/callback")
+async def auth_google_callback(request: Request, code: str = "", state: str = "", error: str = ""):
+    rl = _rate_limit_or_429(request, "auth_google_callback", 25, 300)
+    if rl:
+        return rl
+    saved = _verify_oauth_state(request.cookies.get(OAUTH_STATE_COOKIE_NAME) or "")
+    safe_next = _safe_oauth_next(saved.get("next") if saved else "/app")
+
+    if error:
+        return _redirect_with_auth_error(safe_next, "google_cancelled", request)
+    if not saved or not state or not hmac.compare_digest(str(saved.get("state") or ""), str(state)):
+        return _redirect_with_auth_error(safe_next, "google_state_invalid", request)
+    if not code:
+        return _redirect_with_auth_error(safe_next, "google_code_missing", request)
+
+    cid, csec = _google_oauth_config()
+    if not cid or not csec:
+        return _redirect_with_auth_error(safe_next, "google_not_configured", request)
+
+    redirect_uri = str(saved.get("redirect_uri") or _google_redirect_uri(request))
+    code_verifier = str(saved.get("verifier") or "")
+    try:
+        userinfo = await anyio.to_thread.run_sync(
+            _exchange_google_code, code, code_verifier, redirect_uri, cid, csec
+        )
+        if userinfo.get("email_verified") is not True:
+            return _redirect_with_auth_error(safe_next, "google_email_unverified", request)
+        user = await anyio.to_thread.run_sync(
+            lambda: db.upsert_oauth_user(
+                provider="google",
+                provider_sub=userinfo.get("sub"),
+                email=userinfo.get("email"),
+                display_name=userinfo.get("name") or userinfo.get("given_name") or "",
+                avatar_url=userinfo.get("picture") or "",
+            )
+        )
+    except Exception:
+        return _redirect_with_auth_error(safe_next, "google_auth_failed", request)
+
+    token, _exp = db.create_session(user["id"])
+    resp = RedirectResponse(url=safe_next, status_code=302)
+    resp.set_cookie(
+        key=OAUTH_STATE_COOKIE_NAME,
+        value="",
+        max_age=0,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_req(request),
+    )
+    return _attach_session_cookie(resp, request, token)
 
 
 @api.get("/api/account/export")
