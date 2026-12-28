@@ -1,0 +1,12 @@
+title = "Gajkesari Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allowlist non-secret localStorage key names and synthetic unit-test fixtures"
+regexTarget = "match"
+regexes = [
+  '''gajkesari_[a-z0-9_]+_v[0-9]+''',
+  '''AIzaSyTESTSECRETKEY12345''',
+]
