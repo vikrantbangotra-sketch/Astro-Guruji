@@ -19,7 +19,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
-COPY app.py db.py llm_proxy.py acharya_service.py agent_engine.py mcp_server.py SOUL.md SKILL.md ./
+COPY app.py db.py llm_proxy.py acharya_service.py agent_engine.py mcp_server.py safety_guard.py rate_limiter.py SOUL.md SKILL.md ./
 COPY migrations/ ./migrations/
 COPY scripts/ ./scripts/
 COPY references/ ./references/

@@ -91,6 +91,29 @@ def step_compile_python():
     print(f"[PASS] Step 1: Compiled {len(PY_MODULES)} Python modules cleanly")
 
 
+def step_dockerfile_completeness():
+    dockerfile_path = os.path.join(ROOT, "Dockerfile")
+    df_text = open(dockerfile_path, "r", encoding="utf-8").read()
+    copy_tokens = set()
+    for line in df_text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("COPY "):
+            parts = stripped.split()[1:-1]
+            copy_tokens.update(parts)
+
+    root_py_files = sorted(
+        f for f in os.listdir(ROOT)
+        if f.endswith(".py") and os.path.isfile(os.path.join(ROOT, f))
+    )
+    missing = [f for f in root_py_files if f not in copy_tokens and "." not in copy_tokens]
+    required_assets = ("SOUL.md", "SKILL.md", "migrations/", "scripts/", "references/", "static/")
+    missing.extend(a for a in required_assets if a not in copy_tokens and a.rstrip("/") not in copy_tokens)
+    assert not missing, f"Dockerfile COPY is missing required runtime files: {missing}"
+    tw_css = os.path.join(ROOT, "static", "css", "tailwind.min.css")
+    assert os.path.isfile(tw_css) and os.path.getsize(tw_css) > 1000, "Missing compiled static/css/tailwind.min.css"
+    print(f"[PASS] Step 1b: Dockerfile copies all {len(root_py_files)} root Python modules & static assets")
+
+
 def step_frontend_js_and_sync():
     idx_b = open(os.path.join(ROOT, "static", "index.html"), "rb").read()
     gaj_b = open(os.path.join(ROOT, "static", "gajkesari.html"), "rb").read()
@@ -286,6 +309,7 @@ def step_live_8_modules():
 
 def main():
     step_compile_python()
+    step_dockerfile_completeness()
     step_frontend_js_and_sync()
     step_pytest()
     step_live_8_modules()

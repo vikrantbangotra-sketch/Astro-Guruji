@@ -3,6 +3,7 @@ import asyncio
 import datetime as dt
 import os
 import sys
+import threading
 import time
 
 import pytest
@@ -40,14 +41,21 @@ def test_p1_1_llm_proxy_total_wall_clock_deadline(monkeypatch):
     for k in ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.delenv(k, raising=False)
 
+    main_tid = threading.get_ident()
     calls = {"n": 0}
 
     def slow_post(url, payload, headers, timeout=20):
+        if threading.get_ident() != main_tid:
+            return {
+                "candidates": [{"content": {"parts": [{"text": "ignored"}]}}],
+                "choices": [{"message": {"content": "ignored"}}],
+            }
         calls["n"] += 1
         time.sleep(1.3)
         raise TimeoutError("simulated slow upstream")
 
     monkeypatch.setattr(llm_proxy, "_post_json", slow_post)
+    llm_proxy.reset_circuits()
     t0 = time.monotonic()
     res = llm_proxy.run_tool_loop(
         system_prompt="Guru Ji",
