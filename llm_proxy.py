@@ -45,7 +45,8 @@ def _safe_tool_call(tool_executor, t_name, t_args):
     except Exception as exc:
         return {"error": f"Tool '{t_name}' failed: {type(exc).__name__}: {exc}"}
 
-DEFAULT_TIMEOUT_SEC = 25
+DEFAULT_TIMEOUT_SEC = 20
+DEFAULT_TOTAL_DEADLINE_SEC = 25.0
 DEFAULT_MAX_TOKENS = 900
 DEFAULT_MAX_ROUNDS = 4
 CIRCUIT_FAIL_THRESHOLD = 2
@@ -237,7 +238,7 @@ def _compact_result(res):
 
 # ----------------------------- Provider Tool Loops -----------------------------
 
-def _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout):
+def _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout, deadline=None):
     model = cfg["model"]
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     headers = {
@@ -259,6 +260,12 @@ def _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, 
     use_tools = bool(fn_decls)
 
     for _ in range(max_rounds):
+        req_timeout = timeout
+        if deadline is not None:
+            rem = deadline - time.monotonic()
+            if rem <= 1.0:
+                raise TimeoutError("Total LLM wall-clock deadline exceeded")
+            req_timeout = min(timeout, rem)
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": contents,
@@ -267,12 +274,12 @@ def _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, 
         if use_tools and fn_decls:
             payload["tools"] = [{"function_declarations": fn_decls}]
         try:
-            data = _post_json(url, payload, headers, timeout=timeout)
+            data = _post_json(url, payload, headers, timeout=req_timeout)
         except urllib.error.HTTPError as he:
             if use_tools and he.code == 400 and not tools_used:
                 use_tools = False
                 payload.pop("tools", None)
-                data = _post_json(url, payload, headers, timeout=timeout)
+                data = _post_json(url, payload, headers, timeout=req_timeout)
             else:
                 raise
         cand = data["candidates"][0]["content"]
@@ -302,7 +309,7 @@ def _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, 
     return out
 
 
-def _run_openai_compat_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout):
+def _run_openai_compat_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout, deadline=None):
     model = cfg["model"]
     headers = {
         "Content-Type": "application/json",
@@ -325,6 +332,12 @@ def _run_openai_compat_loop(cfg, system_prompt, question, context_str, tools, hi
     casted_chart = None
 
     for _ in range(max_rounds):
+        req_timeout = timeout
+        if deadline is not None:
+            rem = deadline - time.monotonic()
+            if rem <= 1.0:
+                raise TimeoutError("Total LLM wall-clock deadline exceeded")
+            req_timeout = min(timeout, rem)
         payload = {
             "model": model,
             "messages": messages,
@@ -333,7 +346,7 @@ def _run_openai_compat_loop(cfg, system_prompt, question, context_str, tools, hi
         }
         if oai_tools:
             payload["tools"] = oai_tools
-        data = _post_json(cfg["url"], payload, headers, timeout=timeout)
+        data = _post_json(cfg["url"], payload, headers, timeout=req_timeout)
         msg = data["choices"][0]["message"]
         messages.append(msg)
         t_calls = msg.get("tool_calls") or []
@@ -360,7 +373,7 @@ def _run_openai_compat_loop(cfg, system_prompt, question, context_str, tools, hi
     return out
 
 
-def _run_anthropic_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout):
+def _run_anthropic_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout, deadline=None):
     model = cfg["model"]
     headers = {
         "Content-Type": "application/json",
@@ -380,6 +393,12 @@ def _run_anthropic_loop(cfg, system_prompt, question, context_str, tools, histor
     casted_chart = None
 
     for _ in range(max_rounds):
+        req_timeout = timeout
+        if deadline is not None:
+            rem = deadline - time.monotonic()
+            if rem <= 1.0:
+                raise TimeoutError("Total LLM wall-clock deadline exceeded")
+            req_timeout = min(timeout, rem)
         payload = {
             "model": model,
             "system": system_prompt,
@@ -389,7 +408,7 @@ def _run_anthropic_loop(cfg, system_prompt, question, context_str, tools, histor
         }
         if ant_tools:
             payload["tools"] = ant_tools
-        data = _post_json(cfg["url"], payload, headers, timeout=timeout)
+        data = _post_json(cfg["url"], payload, headers, timeout=req_timeout)
         blocks = data.get("content") or []
         messages.append({"role": "assistant", "content": blocks})
         tool_uses = [b for b in blocks if b.get("type") == "tool_use"]
@@ -432,21 +451,28 @@ def run_tool_loop(
     max_rounds=DEFAULT_MAX_ROUNDS,
     max_tokens=DEFAULT_MAX_TOKENS,
     timeout=DEFAULT_TIMEOUT_SEC,
+    total_deadline_sec=DEFAULT_TOTAL_DEADLINE_SEC,
 ):
-    """Try configured LLM providers in free-tier-first order with circuit breaker failover."""
+    """Try configured LLM providers in free-tier-first order with circuit breaker failover and total wall-clock deadline."""
+    deadline = time.monotonic() + float(total_deadline_sec)
     for cfg in _provider_configs():
+        rem = deadline - time.monotonic()
+        if rem <= 1.0:
+            print("[llm_proxy] Total wall-clock deadline reached; falling back to deterministic agent.", file=sys.stderr, flush=True)
+            break
         name = cfg["name"]
         if not cfg["api_key"]:
             continue
         if is_circuit_open(name):
             continue
         try:
+            eff_timeout = min(float(timeout), rem)
             if cfg["kind"] == "gemini":
-                res = _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout)
+                res = _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, eff_timeout, deadline=deadline)
             elif cfg["kind"] == "openai_compat":
-                res = _run_openai_compat_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout)
+                res = _run_openai_compat_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, eff_timeout, deadline=deadline)
             elif cfg["kind"] == "anthropic":
-                res = _run_anthropic_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, timeout)
+                res = _run_anthropic_loop(cfg, system_prompt, question, context_str, tools, history, tool_executor, max_rounds, max_tokens, eff_timeout, deadline=deadline)
             else:
                 continue
             if not res or not str(res.get("answer") or "").strip():

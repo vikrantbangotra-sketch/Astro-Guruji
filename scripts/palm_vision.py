@@ -176,10 +176,35 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
             "checks": {"hand_detected": False, "focus_ok": False, "lighting_ok": False, "framing_ok": False},
         }
 
+    bx, by, bw, bh = cv2.boundingRect(contour)
+    area = float(cv2.contourArea(contour))
+    hull = cv2.convexHull(contour)
+    hull_area = float(cv2.contourArea(hull)) or 1.0
+    solidity = area / hull_area
+    extent = area / float(max(1, bw * bh))
+
     gray_roi = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2GRAY)
     lap = cv2.Laplacian(gray_roi, cv2.CV_64F)
     masked_lap = lap[roi_mask > 0] if np.any(roi_mask > 0) else lap.ravel()
     blur_score = float(np.var(masked_lap)) if masked_lap.size else 0.0
+    roi_std = float(np.std(gray_roi[roi_mask > 0])) if np.any(roi_mask > 0) else 0.0
+
+    # Genuine open-hand silhouette gate: reject flat solid rectangles, icons, and non-hand logos
+    is_flat_rect = (solidity >= 0.985 and extent >= 0.94) or (roi_std < 3.5 and blur_score < 5.0)
+    is_non_hand_shape = solidity < 0.42 or (bw < 60 or bh < 60) or (float(bh) / float(max(1, bw)) < 0.45)
+    if is_flat_rect or is_non_hand_shape:
+        return {
+            "quality": "retake",
+            "blur_score": round(blur_score, 1),
+            "glare_pct": 0.0,
+            "shadow_pct": 0.0,
+            "skin_ratio": round(skin_ratio, 3),
+            "solidity": round(solidity, 3),
+            "framing_ok": False,
+            "issues": ["No clear open palm silhouette detected (non-hand shape or flat surface)."],
+            "retake_advice": "Hold an open hand with fingers slightly separated in front of a contrasting background.",
+            "checks": {"hand_detected": False, "focus_ok": False, "lighting_ok": False, "framing_ok": False},
+        }
 
     hsv_roi = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2HSV)
     v_ch = hsv_roi[:, :, 2]
@@ -189,7 +214,6 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
     glare_pct = float(np.sum((v_ch >= 248) & (s_ch <= 28) & valid)) / total_px * 100.0
     shadow_pct = float(np.sum((v_ch <= 38) & valid)) / total_px * 100.0
 
-    bx, by, bw, bh = cv2.boundingRect(contour)
     touch_edges = sum([bx <= 2, by <= 2, (bx + bw) >= (w - 2), (by + bh) >= (h - 2)])
     framing_ok = touch_edges <= 1 and bw >= w * 0.22 and bh >= h * 0.28
 
@@ -392,10 +416,11 @@ def _classify_creases(paths, side="unknown"):
     Classify traced ridge paths into canonical Hastarekha lines using conservative
     anatomical ROI geometry. Returns (named_lines, markings, findings).
     """
-    # Normalize horizontal coordinate so 0 = thumb side, 1 = little-finger side
-    # For a right palm facing camera, thumb is on the LEFT (x -> 0).
-    # For a left palm facing camera, thumb is on the RIGHT (mirror x -> 1 - x).
-    mirror = (side == "left")
+    # Normalize horizontal coordinate so 0 = thumb side, 1 = little-finger side.
+    # Facing the camera (palm open toward lens):
+    # - Right palm has thumb on the RIGHT edge of the image (x -> 1), so mirror x -> 1 - x.
+    # - Left palm has thumb on the LEFT edge of the image (x -> 0), no mirror needed.
+    mirror = (side == "right")
 
     def _tx(x):
         return (1.0 - x) if mirror else x
@@ -728,12 +753,12 @@ def compare_palm_descriptors(desc_a, desc_b):
     denom = float(np.linalg.norm(va) * np.linalg.norm(vb))
     sim = float(np.dot(va, vb) / denom) if denom > 1e-6 else 0.0
     sim = max(0.0, min(1.0, sim))
-    if sim >= 0.92:
-        verdict, label = "same_hand_verified", "Same palm recognized"
-    elif sim >= 0.80:
-        verdict, label = "possible_match", "Possible match (rescan in steady light)"
+    if sim >= 0.95:
+        verdict, label = "high_similarity", "High visual similarity (experimental)"
+    elif sim >= 0.85:
+        verdict, label = "possible_match", "Possible visual similarity (rescan in steady light)"
     else:
-        verdict, label = "different_hand", "Different palm detected"
+        verdict, label = "different_hand", "Different palm appearance"
     return {"similarity": round(sim, 4), "match_pct": round(sim * 100.0, 1), "verdict": verdict, "label": label}
 
 
@@ -815,12 +840,27 @@ def _normalize_upright(bgr, hand_mask, contour):
     if vy > 0:
         vx, vy = -vx, -vy
     tilt_deg = math.degrees(math.atan2(vx, -vy))
-    if not (8.0 <= abs(tilt_deg) <= 35.0):
-        return bgr, hand_mask, contour, None, 0.0
+    rot_deg = tilt_deg if (8.0 <= abs(tilt_deg) <= 35.0) else 0.0
     h, w = bgr.shape[:2]
     center = (w / 2.0, h / 2.0)
-    # Rotate counter to tilt to make major axis vertical
-    rot_mat = cv2.getRotationMatrix2D(center, tilt_deg, 1.0)
+
+    # Detect upside-down hand (fingers at bottom -> larger horizontal perimeter/splits in bottom 30% vs top 30%)
+    bx, by, bw, bh = cv2.boundingRect(contour)
+    if bh >= 80:
+        top_band = hand_mask[by : by + int(bh * 0.28), bx : bx + bw]
+        bot_band = hand_mask[by + int(bh * 0.72) : by + bh, bx : bx + bw]
+        top_fill = float(np.mean(top_band > 0)) if top_band.size else 0.0
+        bot_fill = float(np.mean(bot_band > 0)) if bot_band.size else 0.0
+        top_n, _ = cv2.connectedComponents(top_band)
+        bot_n, _ = cv2.connectedComponents(bot_band)
+        # Upright hand has more separated finger components in the top band; inverted has more in bottom band
+        if bot_n >= top_n + 2 and top_fill > bot_fill + 0.05:
+            rot_deg = rot_deg + 180.0
+
+    if abs(rot_deg) < 1.0:
+        return bgr, hand_mask, contour, None, 0.0
+
+    rot_mat = cv2.getRotationMatrix2D(center, rot_deg, 1.0)
     rot_bgr = cv2.warpAffine(bgr, rot_mat, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     rot_mask = cv2.warpAffine(hand_mask, rot_mat, (w, h), flags=cv2.INTER_NEAREST, borderValue=0)
     contours, _ = cv2.findContours(rot_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -828,7 +868,7 @@ def _normalize_upright(bgr, hand_mask, contour):
         return bgr, hand_mask, contour, None, 0.0
     rot_contour = max(contours, key=cv2.contourArea)
     inv_mat = cv2.invertAffineTransform(rot_mat)
-    return rot_bgr, rot_mask, rot_contour, inv_mat, round(tilt_deg, 1)
+    return rot_bgr, rot_mask, rot_contour, inv_mat, round(rot_deg, 1)
 
 
 def analyze_palm_image(image_b64=None, side="unknown", existing_palms=None, return_enhanced=True, frames_b64=None):
@@ -879,6 +919,27 @@ def analyze_palm_image(image_b64=None, side="unknown", existing_palms=None, retu
 
     smooth_roi, ridge_u8, skel, inner_mask = _enhance_palm_roi(work_bgr, work_mask, work_roi)
     paths = _extract_polylines_from_skeleton(skel, work_roi, work_bgr.shape, inv_matrix=inv_mat)
+    if not paths:
+        return {
+            "version": "2.0",
+            "side": side,
+            "quality": "retake",
+            "quality_details": qual,
+            "issues": ["No clear palm creases could be resolved in this image."],
+            "retake_advice": "Hold an open palm closer in crisp, indirect light so major lines are clearly visible.",
+            "overlay_lines": {},
+            "markings": [],
+            "findings": [],
+            "mounts_contrast": {},
+            "morphology": {},
+            "enhanced_preview": None,
+            "biometric_signature": None,
+            "match_result": None,
+            "burst_selected_index": burst_selected_index,
+            "burst_scores": burst_scores,
+            "rotation_corrected_deg": rot_deg,
+            "stages_completed": ["decode", "segment_hand", "quality_gate", "ridge_gate"],
+        }
     named_lines, markings, findings = _classify_creases(paths, side=side)
     mounts_contrast = _compute_mounts_contrast(smooth_roi, inner_mask, side=side)
     morphology = _compute_morphology(work_contour, work_roi, skel, inner_mask)

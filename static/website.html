@@ -5,10 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gajkesari · thegajakesari.com</title>
   <meta name="description" content="Gajkesari desktop workspace for Vedic Astrology, Panchang Muhurat, Hastarekha Palmistry, and Vastu Shastra." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <style>
     :root {
       --bg-canvas: #0B0E14;
@@ -26,6 +23,9 @@
       --amber: #E5B96B;
     }
     * { box-sizing: border-box; }
+    html, body, button, input, select, textarea, svg text {
+      font-family: "Palatino Linotype", "Book Antiqua", "Georgia", serif !important;
+    }
     html, body {
       margin: 0;
       padding: 0;
@@ -34,9 +34,9 @@
         radial-gradient(760px 460px at 92% 4%, rgba(92, 120, 170, 0.08), transparent 60%),
         var(--bg-canvas);
       color: var(--ink);
-      font-family: "Inter", system-ui, -apple-system, sans-serif;
-      font-size: 14px;
-      line-height: 1.5;
+      font-family: "Palatino Linotype", "Book Antiqua", "Georgia", serif !important;
+      font-size: 15px;
+      line-height: 1.55;
       min-height: 100vh;
     }
     .bento-card {
@@ -643,6 +643,8 @@
             </form>
           </div>
         </div>
+
+        <div id="wkCityWarn" class="hidden bento-well px-3.5 py-2.5 text-xs" style="border-color: rgba(240,138,138,0.45); color: var(--warn);"></div>
 
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div class="xl:col-span-6 bento-card p-5 space-y-4">
@@ -1349,10 +1351,15 @@
       return String(s || "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
     }
 
+    let CHART_REQ_SEQ = 0;
     async function activateWebProfile(profile) {
+      const reqId = ++CHART_REQ_SEQ;
       localStorage.setItem(ACTIVE_PROFILE_KEY, profile.id);
       document.getElementById("webActivePersonName").textContent = profile.name || "Profile";
       document.getElementById("wmCity").value = profile.city || "Delhi";
+      ACTIVE_CHART = null;
+      const warnEl = document.getElementById("wkCityWarn");
+      if (warnEl) { warnEl.textContent = ""; warnEl.classList.add("hidden"); }
       renderRailProfiles();
       try {
         const resp = await fetch("/api/chart", {
@@ -1366,8 +1373,22 @@
             tz: Number(profile.tz || 5.5)
           })
         });
-        if (!resp.ok) return;
+        if (reqId !== CHART_REQ_SEQ) return;
+        if (!resp.ok) {
+          const errD = await resp.json().catch(() => ({}));
+          if (warnEl) { warnEl.textContent = errD.error || "Could not cast Kundali for this profile."; warnEl.classList.remove("hidden"); }
+          renderTodayFromChart();
+          renderWebKundali();
+          return;
+        }
         ACTIVE_CHART = await resp.json();
+        if (ACTIVE_CHART.city_resolved === false) {
+          document.getElementById("wmCity").value = "Delhi";
+        }
+        if (warnEl && ACTIVE_CHART.city_warning) {
+          warnEl.textContent = ACTIVE_CHART.city_warning;
+          warnEl.classList.remove("hidden");
+        }
         renderTodayFromChart();
         renderWebKundali();
       } catch (_) {}
@@ -1728,7 +1749,10 @@
       ys.slice(0, 12).forEach(y => {
         const d = document.createElement("div");
         d.className = "bento-well p-3 space-y-0.5";
-        d.innerHTML = `<div class="font-medium gold">${escapeHtml(y.name || y.title || "Yoga")}</div><div class="muted">${escapeHtml(y.reason || y.description || y.meaning || "")}</div>`;
+        const bodyTxt = WEB_REGISTER === "shastra"
+          ? (y.description_shastra || y.description_saral || y.reason || y.description || y.meaning || "")
+          : (y.description_saral || y.reason || y.description || y.meaning || "");
+        d.innerHTML = `<div class="font-medium gold">${escapeHtml(y.name || y.title || "Yoga")}</div><div class="muted">${escapeHtml(bodyTxt)}</div>`;
         wrap.appendChild(d);
       });
     }
@@ -1765,7 +1789,7 @@
       const svg = document.getElementById("wpOverlaySvg");
       const legend = document.getElementById("wpLineLegend");
       clearEl(svg); clearEl(legend);
-      const lines = scan && scan.overlays && scan.overlays.lines;
+      const lines = scan && (scan.overlay_lines || (scan.overlays && scan.overlays.lines));
       if (!lines) return;
       svg.classList.toggle("hidden", !WP_SHOW_LINES);
       Object.entries(lines).forEach(([name, info]) => {
@@ -2085,7 +2109,7 @@
         }
         const remEl = document.getElementById("wvRemedyList");
         clearEl(remEl);
-        (v.remedy_hierarchy || []).slice(0, 4).forEach(r => {
+        (v.remedies || v.remedy_hierarchy || []).slice(0, 4).forEach(r => {
           const d = document.createElement("div");
           d.className = "bento-well p-2.5 muted";
           d.textContent = typeof r === "string" ? r : (r.action || r.title || JSON.stringify(r));
@@ -2094,7 +2118,7 @@
         const astroEl = document.getElementById("wvAstroBlock");
         if (v.astro_vastu && ACTIVE_CHART) {
           astroEl.classList.remove("hidden");
-          astroEl.innerHTML = `<div class="gold font-medium">Personal Astro Vastu</div><div class="muted">${escapeHtml(v.astro_vastu.summary || v.astro_vastu.d4_note || "Integrated with D1, D4, Dik Bala, and SAV.")}</div>`;
+          astroEl.innerHTML = `<div class="gold font-medium">Personal Astro Vastu</div><div class="muted">${escapeHtml(v.astro_vastu.note || v.astro_vastu.summary || v.astro_vastu.d4_note || "Integrated with D1, D4, and SAV.")}</div>`;
         } else {
           astroEl.classList.add("hidden");
         }
@@ -2329,7 +2353,7 @@
       if (!r.ok || !d.configured) { st.textContent = d.message || d.error || "Calling requires LiveKit Cloud keys in server settings."; return; }
       if (!window.LivekitClient) {
         const s = document.createElement("script");
-        s.src = "https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js";
+        s.src = "https://cdn.jsdelivr.net/npm/livekit-client@2.9.1/dist/livekit-client.umd.min.js";
         await new Promise((res, rej) => { s.onload = res; s.onerror = rej; document.head.appendChild(s); });
       }
       WA_LK_ROOM = new window.LivekitClient.Room();

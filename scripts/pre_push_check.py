@@ -37,6 +37,7 @@ BASE = f"http://127.0.0.1:{PORT}"
 PY_MODULES = [
     "app.py",
     "db.py",
+    "rate_limiter.py",
     "safety_guard.py",
     "acharya_service.py",
     "agent_engine.py",

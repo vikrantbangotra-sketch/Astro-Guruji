@@ -824,9 +824,9 @@ def compute_upagrahas(sun_lon, lagna_sign, local_hours, weekday_idx):
     ]
 
 
-def compute_special_lagnas(sun_lon, asc_lon, local_hours, lagna_sign):
-    # Approximate sunrise at 6:00 local clock time (ghatis since sunrise = (hours - 6)*2.5)
-    mins_since_sunrise = ((local_hours - 6.0) % 24.0) * 60.0
+def compute_special_lagnas(sun_lon, asc_lon, local_hours, lagna_sign, sunrise_local_hours=6.0):
+    # True sunrise elapsed minutes (ghatis since sunrise = (hours - sunrise) * 2.5)
+    mins_since_sunrise = ((local_hours - float(sunrise_local_hours)) % 24.0) * 60.0
     # Bhava Lagna: 1 sign (30 deg) per 120 mins (0.25 deg/min)
     bl_lon = (sun_lon + mins_since_sunrise * 0.25) % 360.0
     # Hora Lagna: 1 sign (30 deg) per 60 mins (0.5 deg/min)
@@ -845,6 +845,7 @@ def compute_special_lagnas(sun_lon, asc_lon, local_hours, lagna_sign):
         }
 
     return {
+        "sunrise_local_hours": round(float(sunrise_local_hours), 4),
         "bhava_lagna": _pack(bl_lon),
         "hora_lagna": _pack(hl_lon),
         "ghati_lagna": _pack(gl_lon),
@@ -2664,25 +2665,34 @@ def compute(args):
         start = end
         yrs = VIM_YEARS[VIM_LORDS[(li + i + 1) % 9]]
 
-    # Yogini Dasa (36-year cycle, Charak Ch. XIV)
+    # Yogini Dasa (repeating 36-year cycle spanning full 120-year human lifespan, Charak Ch. XIV)
     yogini_start_idx = ((nk_idx + 1) + 3 - 1) % 8
     y_lord_yrs = YOGINI_YEARS[yogini_start_idx]
     y_bal = (1.0 - frac_elapsed) * y_lord_yrs
     yogini_seq = []
+    active_yogini_info = None
     y_cur_dt = birth_dt
     y_yrs = y_bal
-    for i in range(8):
+    total_y_yrs = 0.0
+    i = 0
+    while total_y_yrs < 120.0 and i < 40:
         yi = (yogini_start_idx + i) % 8
         y_end = y_cur_dt + dt.timedelta(days=y_yrs * 365.2425)
-        yogini_seq.append({
+        entry = {
             "yogini": YOGINI_NAMES[yi],
             "lord": YOGINI_LORDS[yi],
+            "cycle": (i // 8) + 1,
             "years": round(y_yrs, 2),
             "start": y_cur_dt.isoformat(),
             "end": y_end.isoformat(),
-        })
+        }
+        yogini_seq.append(entry)
+        if y_cur_dt <= query_dt <= y_end and active_yogini_info is None:
+            active_yogini_info = dict(entry)
         y_cur_dt = y_end
-        y_yrs = YOGINI_YEARS[(yogini_start_idx + i + 1) % 8]
+        total_y_yrs += y_yrs
+        i += 1
+        y_yrs = YOGINI_YEARS[(yogini_start_idx + i) % 8]
 
     # Shodasavarga (All 16 divisional charts) + Vimsopaka Bala
     vargas = {}
@@ -2726,9 +2736,27 @@ def compute(args):
             "vaiseshikamsa_title": VAISESHIKAMSA_GRADES.get(gcnt, ""),
         }
 
-    panchanga = compute_panchanga(jd, args.tz, bodies["Sun"][0], bodies["Moon"][0], birth_dt)
-    upagrahas = compute_upagrahas(bodies["Sun"][0], lagna_sign, local_hours, birth_dt.weekday())
-    special_lagnas = compute_special_lagnas(bodies["Sun"][0], asc, local_hours, lagna_sign)
+    # Resolve true local sunrise for Vedic Vara (sunrise-to-sunrise) and Hora/Ghati/Bhava Lagnas
+    sunrise_local_hours = 6.0
+    vedic_dt = birth_dt
+    try:
+        sol_ev = compute_solar_events(birth_dt, lat, lon, tz_val)
+        if sol_ev.get("status") == "ok" and sol_ev.get("sunrise_jd") is not None:
+            sr_jd = float(sol_ev["sunrise_jd"])
+            # Local hours of sunrise on birth_dt
+            jd_local_midnight = _julday_fallback(birth_dt.year, birth_dt.month, birth_dt.day, -tz_val)
+            sunrise_local_hours = ((sr_jd - jd_local_midnight) * 24.0) % 24.0
+            if jd < sr_jd:
+                vedic_dt = birth_dt - dt.timedelta(days=1)
+                if sol_ev.get("prev_sunrise_jd") is not None:
+                    prev_mid = _julday_fallback(vedic_dt.year, vedic_dt.month, vedic_dt.day, -tz_val)
+                    sunrise_local_hours = ((float(sol_ev["prev_sunrise_jd"]) - prev_mid) * 24.0) % 24.0
+    except Exception:
+        pass
+
+    panchanga = compute_panchanga(jd, tz_val, bodies["Sun"][0], bodies["Moon"][0], vedic_dt)
+    upagrahas = compute_upagrahas(bodies["Sun"][0], lagna_sign, local_hours, vedic_dt.weekday())
+    special_lagnas = compute_special_lagnas(bodies["Sun"][0], asc, local_hours, lagna_sign, sunrise_local_hours=sunrise_local_hours)
     arudha_padas = compute_arudha_padas(lagna_sign, sign_map, by_sign_planets)
     aspects_info = compute_aspects_and_argala(recs, lagna_sign, by_house_planets, by_sign_planets)
     ashtakavarga = compute_ashtakavarga(sign_map, lagna_sign)
@@ -2774,6 +2802,7 @@ def compute(args):
         "dasa": seq,
         "active_dasa": active_dasa_info,
         "yogini_dasa": yogini_seq,
+        "active_yogini": active_yogini_info,
     }
 
     if getattr(args, "prashna", False):

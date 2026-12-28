@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sys
 import tempfile
 import urllib.parse
@@ -215,12 +216,35 @@ def _tool_evaluate_palm(args):
     return app_mod.evaluate_palm_reading(payload)
 
 
+_REF_ALIASES = {
+    "gajakesari": ["gajakesari", "gajkesari", "gaja-kesari", "gaja kesari"],
+    "gajkesari": ["gajakesari", "gajkesari", "gaja-kesari", "gaja kesari"],
+    "dasha": ["dasha", "dasa", "mahadasa", "mahadasha"],
+    "dasa": ["dasa", "dasha", "mahadasa"],
+    "navamsa": ["navamsa", "navamsha", "d9"],
+    "navamsha": ["navamsa", "navamsha", "d9"],
+    "vastu": ["vastu", "vaastu", "mandala"],
+    "vaastu": ["vastu", "vaastu", "mandala"],
+    "kundali": ["kundali", "kundli", "natal", "rasi"],
+    "kundli": ["kundali", "kundli", "natal", "rasi"],
+    "muhurat": ["muhurat", "muhurta", "panchanga"],
+    "muhurta": ["muhurta", "muhurat", "panchanga"],
+}
+
+
+def _expand_query_terms(query):
+    raw_terms = [t for t in re.findall(r"[a-z0-9]+", query.lower()) if len(t) >= 2]
+    groups = []
+    for t in raw_terms:
+        groups.append(_REF_ALIASES.get(t, [t]))
+    return groups
+
+
 def _tool_search_references(args):
     import safety_guard
     query = str(args.get("query") or "").strip().lower()
     max_res = min(int(args.get("max_results", 5)), 12)
     ref_dir = os.path.join(ROOT_DIR, "references")
-    hits = []
     if not query:
         return {"query": query, "matches": []}
     if safety_guard.check_crisis_input(query) or safety_guard.check_blocked_topic_input(query):
@@ -229,31 +253,65 @@ def _tool_search_references(args):
             "matches": [],
             "notice": "Longevity, Ayurdaya, Maraka, and medical diagnosis topics are excluded under the Gajkesari Zero Fear Charter.",
         }
-    terms = [t for t in query.split() if len(t) >= 2]
+    term_groups = _expand_query_terms(query)
+    if not term_groups:
+        return {"query": query, "matches": []}
+
+    scored = []
     for fname in sorted(os.listdir(ref_dir)):
         if not fname.endswith(".md"):
             continue
         fpath = os.path.join(ref_dir, fname)
         with open(fpath, "r", encoding="utf-8") as f:
             lines = f.readlines()
+
+        # Chunk markdown by ## / ### headings while skipping restricted longevity/maraka sections
+        chunks = []
+        cur_heading = fname
+        cur_start = 1
+        cur_lines = []
         skip_section = False
-        for idx, line in enumerate(lines):
+        for idx, line in enumerate(lines, start=1):
             stripped = line.strip()
             if stripped.startswith("#"):
+                if cur_lines and not skip_section:
+                    chunks.append((cur_heading, cur_start, "".join(cur_lines).strip()))
                 skip_section = safety_guard.is_restricted_reference_line(stripped)
+                cur_heading = stripped.lstrip("# ").strip()
+                cur_start = idx
+                cur_lines = [] if skip_section else [line]
+                continue
             if skip_section or safety_guard.is_restricted_reference_line(line):
                 continue
-            low = line.lower()
-            if all(t in low for t in terms) or query in low:
-                start = max(0, idx - 1)
-                end = min(len(lines), idx + 3)
-                window = [ln for ln in lines[start:end] if not safety_guard.is_restricted_reference_line(ln)]
-                snippet = "".join(window).strip()
-                if not snippet:
-                    continue
-                hits.append({"file": f"references/{fname}", "line": idx + 1, "snippet": snippet[:450]})
-                if len(hits) >= max_res:
-                    return {"query": query, "matches": hits}
+            cur_lines.append(line)
+        if cur_lines and not skip_section:
+            chunks.append((cur_heading, cur_start, "".join(cur_lines).strip()))
+
+        for heading, start_line, body in chunks:
+            h_low = heading.lower()
+            b_low = body.lower()
+            score = 0.0
+            matched_groups = 0
+            for alts in term_groups:
+                in_h = any(a in h_low for a in alts)
+                in_b = any(a in b_low for a in alts)
+                if in_h or in_b:
+                    matched_groups += 1
+                    score += (3.0 if in_h else 0.0) + (1.0 if in_b else 0.0)
+            if matched_groups == 0:
+                continue
+            # Prefer chunks matching ALL query term groups
+            if matched_groups == len(term_groups):
+                score += 5.0
+            elif len(term_groups) > 1 and matched_groups < max(1, len(term_groups) - 1):
+                continue
+            scored.append((score, fname, start_line, heading, body[:480]))
+
+    scored.sort(key=lambda x: (-x[0], x[1], x[2]))
+    hits = [
+        {"file": f"references/{fn}", "line": ln, "heading": hd, "snippet": sn}
+        for _, fn, ln, hd, sn in scored[:max_res]
+    ]
     return {"query": query, "matches": hits}
 
 

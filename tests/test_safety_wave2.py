@@ -13,11 +13,13 @@ import app as app_mod  # noqa: E402
 import db  # noqa: E402
 import llm_proxy  # noqa: E402
 import mcp_server  # noqa: E402
+import rate_limiter  # noqa: E402
 import safety_guard  # noqa: E402
 
 
 @pytest.fixture
 def isolated_client(tmp_path, monkeypatch):
+    rate_limiter.reset()
     db_file = tmp_path / "test_safety.db"
     monkeypatch.setenv("GAJKESARI_DB_PATH", str(db_file))
     monkeypatch.delenv("DATABASE_URL", raising=False)

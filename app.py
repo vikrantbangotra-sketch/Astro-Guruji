@@ -14,6 +14,7 @@ REST APIs backed by `scripts/cast_chart.py` and the 17 classical reference manua
 """
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import http.cookies
 import json
@@ -25,11 +26,16 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import anyio
+
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT_DIR)
 sys.path.insert(0, os.path.join(ROOT_DIR, "scripts"))
 import cast_chart as cc  # noqa: E402
 import db  # noqa: E402
+import rate_limiter  # noqa: E402
+
+_COPILOT_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="gk-copilot")
 
 SESSION_COOKIE_NAME = "gajkesari_sid"
 MOBILE_UA_RE = re.compile(r"(android|iphone|ipad|ipod|mobile|opera mini|iemobile)", re.I)
@@ -206,37 +212,40 @@ def answer_guruji_question(question, register, chart_data):
     ul_info = chart_data["arudha_padas"]["A12"]
     sav_houses = chart_data["ashtakavarga"]["sarvashtakavarga_by_house"]
 
-    # 2. Vastu / Chair / Desk / Bed / Direction Question
-    if any(k in q_low for k in ("vastu", "chair", "desk", "bed", "sleep", "direction", "compass", "stove", "kitchen", "locker")):
+    # 2. Vastu / Chair / Desk / Bed / Direction Question (single unified block, word-boundary matched, chart-derived)
+    if re.search(r"\b(vastu|vaastu|chair|desk|bed|sleep|direction|compass|stove|kitchen|locker|north|east|south|west|bedroom|study room|puja room)\b", q_low):
         vc = chart_data["vastu_compass"]
         ne = vc["directional_zones"]["NE"]
         e_z = vc["directional_zones"]["E"]
         n_z = vc["directional_zones"]["N"]
+        ne_dig = ne.get("natal_dignity") or "balanced"
+        ne_sav = ne.get("directional_sav_bindus")
+        e_sav = e_z.get("directional_sav_bindus")
         if is_saral:
             return {
                 "register": "saral",
                 "title": "Personalized Vastu & Directional Guidance (Saral View)",
                 "answer": (
                     f"For your work or study chair, face **North-East (45°)** or **East (90°)** with a solid wall behind you. "
-                    f"In your personal chart, Jupiter (which rules the North-East) is exceptionally strong, making North-East and East "
-                    "your most focused, peaceful directions. For your bed, point your pillow toward the **South (180°)** or **East (90°)**. "
-                    "Open the **Vastu Compass tab** below to align your chair live until the screen turns green!"
+                    f"In your computed chart, Jupiter (ruling North-East) sits in House {ne['natal_graha_house']} ({ne_dig}, "
+                    f"Directional SAV {ne_sav} bindus) while East holds {e_sav} SAV bindus. "
+                    "For your bed, point your head toward the **South (180°)** or **East (90°)**. "
+                    "Open the **Vastu Compass tab** to align your furniture live."
                 ),
                 "highlight_houses": [1, 4, 10],
                 "citations": ["Vastu Shastra & Natal Chart Synthesis"],
             }
         return {
             "register": "shastra",
-            "title": "Vastu Purusha Mandala & Natal Dik-Bala Synthesis (Shastra View)",
+            "title": "Vastu Purusha Mandala & Natal Directional Synthesis (Shastra View)",
             "answer": (
                 f"1. **Ishanya (North-East, 45° — Ruled by Guru/Ishana):** In your chart, Guru sits in House {ne['natal_graha_house']} "
-                f"({ne['natal_graha_sign']}, *{ne['natal_dignity']}*, Vimsopaka {ne['vimsopaka_score_20']}/20, Directional SAV {ne['directional_sav_bindus']} bindus). "
-                "Guru and Budha also hold full *Dik-Bala* (directional strength) in the 1st house (Eastern horizon).\n"
-                f"2. **Purva (East, 90° — Ruled by Ravi/Indra):** Directional SAV = {e_z['directional_sav_bindus']} bindus; Ravi holds *Dik-Bala* in the 10th house.\n"
+                f"({ne['natal_graha_sign']}, *{ne_dig}*, Vimsopaka {ne['vimsopaka_score_20']}/20, Directional SAV {ne_sav} bindus).\n"
+                f"2. **Purva (East, 90° — Ruled by Ravi/Indra):** Directional SAV = {e_sav} bindus.\n"
                 f"3. **Uttara (North, 0° — Ruled by Budha/Kubera):** Directional SAV = {n_z['directional_sav_bindus']} bindus. Ideal for commerce and safe/locker opening."
             ),
             "highlight_houses": [1, 4, 10],
-            "citations": ["astronomy-philosophy-and-allied.md (Vastu Directions)", "strength-states-panchanga-vargas.md (Dik-Bala)"],
+            "citations": ["astronomy-philosophy-and-allied.md (Vastu Directions)", "vastu-shastra-complete.md"],
         }
 
     # 3. Career / Profession / Work / 10th House
@@ -355,39 +364,6 @@ def answer_guruji_question(question, register, chart_data):
             ),
             "highlight_houses": [2, 11, p_map[h2_lord]["house"], p_map[h11_lord]["house"]],
             "citations": ["BPHS Ch. 41 (Dhana Yogas)", "Bhavartha Ratnakara Ch. 2", "Jaimini Sutras 1.3"],
-        }
-
-    # 5. Vastu / Chair / Desk / Bed / Direction Question
-    if any(k in q_low for k in ("vastu", "chair", "desk", "bed", "sleep", "direction", "compass", "north", "east", "kitchen", "room")):
-        vc = chart_data["vastu_compass"]
-        ne = vc["directional_zones"]["NE"]
-        e_z = vc["directional_zones"]["E"]
-        n_z = vc["directional_zones"]["N"]
-        if is_saral:
-            return {
-                "register": "saral",
-                "title": "Personalized Vastu & Directional Guidance (Saral View)",
-                "answer": (
-                    f"For your work or study chair, face **North-East (45°)** or **East (90°)** with a solid wall behind you. "
-                    f"In your personal chart, Jupiter (which rules the North-East) is exceptionally strong, making North-East and East "
-                    "your most focused, peaceful directions. For your bed, point your pillow toward the **South (180°)** or **East (90°)**. "
-                    "Open the **Vastu Compass tab** below to align your chair live until the screen turns green!"
-                ),
-                "highlight_houses": [1, 4, 10],
-                "citations": ["Vastu Shastra & Natal Chart Synthesis"],
-            }
-        return {
-            "register": "shastra",
-            "title": "Vastu Purusha Mandala & Natal Dik-Bala Synthesis (Shastra View)",
-            "answer": (
-                f"1. **Ishanya (North-East, 45° — Ruled by Guru/Ishana):** In your chart, Guru sits in House {ne['natal_graha_house']} "
-                f"({ne['natal_graha_sign']}, *{ne['natal_dignity']}*, Vimsopaka {ne['vimsopaka_score_20']}/20, Directional SAV {ne['directional_sav_bindus']} bindus). "
-                "Guru and Budha also hold full *Dik-Bala* (directional strength) in the 1st house (Eastern horizon).\n"
-                f"2. **Purva (East, 90° — Ruled by Ravi/Indra):** Directional SAV = {e_z['directional_sav_bindus']} bindus; Ravi holds *Dik-Bala* in the 10th house.\n"
-                f"3. **Uttara (North, 0° — Ruled by Budha/Kubera):** Directional SAV = {n_z['directional_sav_bindus']} bindus. Ideal for commerce and safe/locker opening."
-            ),
-            "highlight_houses": [1, 4, 10],
-            "citations": ["astronomy-philosophy-and-allied.md (Vastu Directions)", "strength-states-panchanga-vargas.md (Dik-Bala)"],
         }
 
     # 6. Default Comprehensive Chart Overview (Lagna, Moon, Atmakaraka, Top Yogas, Active Dasa)
@@ -729,7 +705,7 @@ async def _security_headers_middleware(request: Request, call_next):
         "Content-Security-Policy-Report-Only",
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' wss: https:; "
-        "script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net; frame-ancestors 'none';",
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; frame-ancestors 'none';",
     )
     return resp
 
@@ -897,6 +873,40 @@ async def serve_acharya_console():
     return FileResponse(os.path.join(ROOT_DIR, "static", "acharya.html"), media_type="text/html; charset=utf-8")
 
 
+def _rate_limit_or_429(request: Request, bucket: str, max_req: int, win_sec: int, identity: str = None):
+    ident = identity or rate_limiter.get_client_ip(request)
+    allowed, retry_after = rate_limiter.check_limit(bucket, ident, max_req, win_sec)
+    if not allowed:
+        return JSONResponse(
+            {"error": f"Too many requests. Please try again in {retry_after} seconds."},
+            status_code=429,
+            headers={"Retry-After": str(retry_after)},
+        )
+    return None
+
+
+@api.get("/static/css/{filename}")
+async def serve_static_css(filename: str):
+    safe = os.path.basename(filename)
+    if not safe.endswith(".css"):
+        return JSONResponse({"error": "Not found."}, status_code=404)
+    fpath = os.path.join(ROOT_DIR, "static", "css", safe)
+    if not os.path.isfile(fpath):
+        return JSONResponse({"error": "Not found."}, status_code=404)
+    return FileResponse(fpath, media_type="text/css; charset=utf-8", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@api.get("/static/vendor/{filename}")
+async def serve_static_vendor(filename: str):
+    safe = os.path.basename(filename)
+    if not safe.endswith(".js"):
+        return JSONResponse({"error": "Not found."}, status_code=404)
+    fpath = os.path.join(ROOT_DIR, "static", "vendor", safe)
+    if not os.path.isfile(fpath):
+        return JSONResponse({"error": "Not found."}, status_code=404)
+    return FileResponse(fpath, media_type="application/javascript; charset=utf-8", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @api.get("/privacy")
 @api.get("/terms")
 @api.get("/refund")
@@ -937,14 +947,19 @@ async def auth_me(request: Request):
 
 @api.post("/api/auth/register")
 async def auth_register(request: Request):
+    rl = _rate_limit_or_429(request, "auth_register", 10, 3600)
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
     try:
-        user = db.create_user(
-            email=body.get("email"),
-            password=body.get("password"),
-            display_name=body.get("display_name") or body.get("name") or "",
+        user = await anyio.to_thread.run_sync(
+            lambda: db.create_user(
+                email=body.get("email"),
+                password=body.get("password"),
+                display_name=body.get("display_name") or body.get("name") or "",
+            )
         )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
@@ -967,12 +982,25 @@ async def auth_register(request: Request):
 
 @api.post("/api/auth/login")
 async def auth_login(request: Request):
+    rl = _rate_limit_or_429(request, "auth_login", 15, 300)
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
-    user = db.authenticate_user(body.get("email"), body.get("password"))
+    email_raw = body.get("email")
+    ok_bo, retry_bo = rate_limiter.check_login_backoff(email_raw)
+    if not ok_bo:
+        return JSONResponse(
+            {"error": f"Too many failed sign-in attempts. Please wait {retry_bo} seconds."},
+            status_code=429,
+            headers={"Retry-After": str(retry_bo)},
+        )
+    user = await anyio.to_thread.run_sync(db.authenticate_user, email_raw, body.get("password"))
     if not user:
+        rate_limiter.record_login_failure(email_raw)
         return JSONResponse({"error": "Invalid email or password."}, status_code=401)
+    rate_limiter.clear_login_failures(email_raw)
     imported = None
     if isinstance(body.get("guest_bundle"), dict):
         try:
@@ -1126,6 +1154,9 @@ async def pdf_download_get_deprecated():
 
 @api.post("/api/pdf")
 async def pdf_download_post(request: Request):
+    rl = _rate_limit_or_429(request, "pdf", 15, 60)
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
@@ -1146,19 +1177,23 @@ async def pdf_download_post(request: Request):
         city=city_s, name=name_s, ayanamsa=ayan_s, node="mean",
         query_date=None, prashna=False, pdf=None, style=style_s,
     )
-    try:
+
+    def _build_pdf_bytes():
         data = cc.compute(args)
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+            tmp_pdf = tf.name
+        try:
+            cc.make_pdf(data, tmp_pdf, style=style_s)
+            with open(tmp_pdf, "rb") as fp:
+                return fp.read()
+        finally:
+            if os.path.exists(tmp_pdf):
+                os.remove(tmp_pdf)
+
+    try:
+        pdf_bytes = await anyio.to_thread.run_sync(_build_pdf_bytes)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
-        tmp_pdf = tf.name
-    try:
-        cc.make_pdf(data, tmp_pdf, style=style_s)
-        with open(tmp_pdf, "rb") as fp:
-            pdf_bytes = fp.read()
-    finally:
-        if os.path.exists(tmp_pdf):
-            os.remove(tmp_pdf)
     safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", name_s)[:40] or "Seeker"
     return Response(
         content=pdf_bytes,
@@ -1199,34 +1234,49 @@ async def cast_chart_api(request: Request):
         query_date=body.get("query_date"),
         prashna=True, pdf=None, style=body.get("style", "north"),
     )
+
+    def _compute_all():
+        cd = cc.compute(args)
+        cd["city_resolved"] = city_resolved
+        if city_warning:
+            cd["city_warning"] = city_warning
+        cd["gochara"] = compute_live_gochara(cd)
+        return cd
+
     try:
-        chart_data = cc.compute(args)
+        return await anyio.to_thread.run_sync(_compute_all)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    chart_data["city_resolved"] = city_resolved
-    if city_warning:
-        chart_data["city_warning"] = city_warning
-    chart_data["gochara"] = compute_live_gochara(chart_data)
-    return chart_data
 
 
 @api.post("/api/ask")
 @api.post("/api/agent")
 async def agent_api(request: Request):
     import agent_engine
+    auth_user = await anyio.to_thread.run_sync(_current_user, request)
+    rl = _rate_limit_or_429(
+        request,
+        "agent_ask",
+        40 if auth_user else 20,
+        60,
+        identity=f"u:{auth_user['id']}" if auth_user else None,
+    )
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
-    auth_user = _current_user(request)
-    return agent_engine.run_server_agent(
-        question=body.get("question", ""),
-        register=body.get("register", "saral"),
-        chart_data=body.get("chart"),
-        city=body.get("city", "Delhi"),
-        palm_payload=body.get("palm"),
-        history=body.get("history"),
-        ui_context=body.get("ui_context"),
-        auth_user_id=auth_user["id"] if auth_user else None,
+    return await anyio.to_thread.run_sync(
+        lambda: agent_engine.run_server_agent(
+            question=body.get("question", ""),
+            register=body.get("register", "saral"),
+            chart_data=body.get("chart"),
+            city=body.get("city", "Delhi"),
+            palm_payload=body.get("palm"),
+            history=body.get("history"),
+            ui_context=body.get("ui_context"),
+            auth_user_id=auth_user["id"] if auth_user else None,
+        )
     )
 
 
@@ -1238,13 +1288,15 @@ async def gochara_api(request: Request):
     chart_data = body.get("chart")
     if not chart_data:
         return JSONResponse({"error": "Provide 'chart' object for Gochara."}, status_code=400)
-    return compute_live_gochara(chart_data, transit_date=body.get("date"), transit_time=body.get("time", "12:00"))
+    return await anyio.to_thread.run_sync(
+        lambda: compute_live_gochara(chart_data, transit_date=body.get("date"), transit_time=body.get("time", "12:00"))
+    )
 
 
 @api.post("/api/mcp/call")
 async def mcp_call_api(request: Request):
     import mcp_server
-    user, err = _require_user(request)
+    user, err = await anyio.to_thread.run_sync(_require_user, request)
     if err:
         return err
     body, err = await _read_json_obj(request)
@@ -1253,7 +1305,7 @@ async def mcp_call_api(request: Request):
     t_name = body.get("tool") or body.get("name")
     t_args = body.get("arguments") or {}
     try:
-        res = mcp_server.call_tool(t_name, t_args, auth_user_id=user["id"])
+        res = await anyio.to_thread.run_sync(lambda: mcp_server.call_tool(t_name, t_args, auth_user_id=user["id"]))
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     return {"tool": t_name, "result": res}
@@ -1262,13 +1314,15 @@ async def mcp_call_api(request: Request):
 @api.post("/mcp")
 async def mcp_jsonrpc(request: Request):
     import mcp_server
-    user, err = _require_user(request)
+    user, err = await anyio.to_thread.run_sync(_require_user, request)
     if err:
         return err
     body, err = await _read_json_obj(request)
     if err:
         return err
-    rpc_resp = mcp_server.handle_jsonrpc(body, auth_user_id=user["id"], require_auth_for_resources=True)
+    rpc_resp = await anyio.to_thread.run_sync(
+        lambda: mcp_server.handle_jsonrpc(body, auth_user_id=user["id"], require_auth_for_resources=True)
+    )
     if rpc_resp is None:
         return Response(status_code=204)
     return rpc_resp
@@ -1283,16 +1337,18 @@ async def muhurta_api(request: Request):
     date_s = str(body.get("date") or now_local.strftime("%Y-%m-%d"))
     time_s = str(body.get("time") or now_local.strftime("%H:%M"))
     try:
-        return cc.compute_muhurta(
-            date_str=date_s,
-            time_str=time_s,
-            tz_hours=float(body.get("tz", 5.5)),
-            lat=float(body["lat"]) if body.get("lat") is not None else None,
-            lon=float(body["lon"]) if body.get("lon") is not None else None,
-            city=str(body.get("city") or "Delhi"),
-            activity=str(body.get("activity") or "general"),
-            ayanamsa=str(body.get("ayanamsa") or "lahiri"),
-            natal_moon_lon=float(body["natal_moon_lon"]) if body.get("natal_moon_lon") is not None else None,
+        return await anyio.to_thread.run_sync(
+            lambda: cc.compute_muhurta(
+                date_str=date_s,
+                time_str=time_s,
+                tz_hours=float(body.get("tz", 5.5)),
+                lat=float(body["lat"]) if body.get("lat") is not None else None,
+                lon=float(body["lon"]) if body.get("lon") is not None else None,
+                city=str(body.get("city") or "Delhi"),
+                activity=str(body.get("activity") or "general"),
+                ayanamsa=str(body.get("ayanamsa") or "lahiri"),
+                natal_moon_lon=float(body["natal_moon_lon"]) if body.get("natal_moon_lon") is not None else None,
+            )
         )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
@@ -1301,18 +1357,23 @@ async def muhurta_api(request: Request):
 @api.post("/api/palm/scan")
 async def palm_scan_api(request: Request):
     import palm_vision as pv
+    rl = _rate_limit_or_429(request, "palm_scan", 12, 60)
+    if rl:
+        return rl
     body, err = await _read_json_obj(request, max_bytes=6291456)
     if err:
         return err
     image_b64 = body.get("image") or body.get("data_url") or ""
     frames_b64 = body.get("frames") if isinstance(body.get("frames"), list) else None
     try:
-        return pv.analyze_palm_image(
-            image_b64=image_b64,
-            side=str(body.get("side") or "unknown"),
-            existing_palms=body.get("existing_palms") or [],
-            return_enhanced=bool(body.get("return_enhanced", True)),
-            frames_b64=frames_b64,
+        return await anyio.to_thread.run_sync(
+            lambda: pv.analyze_palm_image(
+                image_b64=image_b64,
+                side=str(body.get("side") or "unknown"),
+                existing_palms=body.get("existing_palms") or [],
+                return_enhanced=bool(body.get("return_enhanced", True)),
+                frames_b64=frames_b64,
+            )
         )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
@@ -1371,42 +1432,50 @@ async def acharya_slots(acharya_id: str, days: int = 7):
 
 @api.post("/api/consultations")
 async def consultations_create(request: Request):
-    user, err = _require_user(request)
+    user, err = await anyio.to_thread.run_sync(_require_user, request)
     if err:
         return err
+    rl = _rate_limit_or_429(request, "consultations", 15, 60, identity=f"u:{user['id']}")
+    if rl:
+        return rl
     body, jerr = await _read_json_obj(request, max_bytes=1048576)
     if jerr:
         return jerr
     try:
-        consult = db.create_consultation(user["id"], body)
+        consult = await anyio.to_thread.run_sync(db.create_consultation, user["id"], body)
     except FileExistsError as exc:
         return JSONResponse({"error": str(exc)}, status_code=409)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
 
-    def _post_create():
-        draft = acs.generate_acharya_copilot_draft(consult["question_text"], consult.get("shared_snapshot") or {})
-        db.set_consultation_ai_draft(consult["id"], draft)
-        target = [consult["assigned_acharya_id"]] if consult.get("assigned_acharya_id") else None
-        event_name = "slot_booked" if consult["status"] == "scheduled" else "new_ticket"
-        acs.EVENT_HUB.publish(
-            event_name,
-            {
-                "id": consult["id"],
-                "seeker_name": consult.get("seeker_name") or user["display_name"],
-                "question_preview": consult["question_text"][:140],
-                "channel": consult["channel"],
-                "status": consult["status"],
-                "slot_start_utc": consult.get("slot_start_utc"),
-            },
-            target_ids=target,
-        )
-        if consult.get("assigned_acharya_id"):
-            ap = db.get_acharya_profile(consult["assigned_acharya_id"])
-            if ap and ap.get("fcm_token"):
-                acs.send_fcm_alert(ap["fcm_token"], "New Seeker Consultation", consult["question_text"][:120], {"consultation_id": consult["id"]})
+    # Publish real-time alert IMMEDIATELY after DB commit (zero wait on LLM Copilot)
+    target = [consult["assigned_acharya_id"]] if consult.get("assigned_acharya_id") else None
+    event_name = "slot_booked" if consult["status"] == "scheduled" else "new_ticket"
+    acs.EVENT_HUB.publish(
+        event_name,
+        {
+            "id": consult["id"],
+            "seeker_name": consult.get("seeker_name") or user["display_name"],
+            "question_preview": consult["question_text"][:140],
+            "channel": consult["channel"],
+            "status": consult["status"],
+            "slot_start_utc": consult.get("slot_start_utc"),
+        },
+        target_ids=target,
+    )
 
-    threading.Thread(target=_post_create, daemon=True).start()
+    def _copilot_bg():
+        try:
+            draft = acs.generate_acharya_copilot_draft(consult["question_text"], consult.get("shared_snapshot") or {})
+            db.set_consultation_ai_draft(consult["id"], draft)
+            if consult.get("assigned_acharya_id"):
+                ap = db.get_acharya_profile(consult["assigned_acharya_id"])
+                if ap and ap.get("fcm_token"):
+                    acs.send_fcm_alert(ap["fcm_token"], "New Seeker Consultation", consult["question_text"][:120], {"consultation_id": consult["id"]})
+        except Exception as exc:
+            print(f"[app] Copilot worker error: {type(exc).__name__}", file=sys.stderr, flush=True)
+
+    _COPILOT_EXECUTOR.submit(_copilot_bg)
     return {"consultation": consult}
 
 
@@ -1470,10 +1539,11 @@ async def acharya_heartbeat(request: Request):
 
 @api.get("/api/acharya/stream")
 async def acharya_stream(request: Request):
-    user, _prof, err = _require_approved_acharya(request)
+    user, _prof, err = await anyio.to_thread.run_sync(_require_approved_acharya, request)
     if err:
         return err
-    q = acs.EVENT_HUB.subscribe(user["id"])
+    loop = asyncio.get_running_loop()
+    q = acs.EVENT_HUB.subscribe(user["id"], loop=loop)
 
     async def event_gen():
         try:
@@ -1482,9 +1552,9 @@ async def acharya_stream(request: Request):
                 if await request.is_disconnected():
                     break
                 try:
-                    msg = await asyncio.to_thread(q.get, True, 20.0)
+                    msg = await asyncio.wait_for(q.get(), timeout=20.0)
                     yield f"event: {msg['event']}\ndata: {json.dumps(msg['data'])}\n\n"
-                except Exception:
+                except asyncio.TimeoutError:
                     yield ": keepalive\n\n"
         finally:
             acs.EVENT_HUB.unsubscribe(user["id"], q)

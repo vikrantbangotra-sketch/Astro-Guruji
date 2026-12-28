@@ -629,19 +629,41 @@ def _astro_vastu_overlay(chart_data, zone_code):
     }
 
 
+# Separate facing vs location azimuth targets for dual-measurement items (P1-24)
+MODE_TARGETS_SPLIT = {
+    "sofa_seating": {"facing": [0.0, 90.0], "location": [180.0, 270.0, 225.0], "avoid_facing": [180.0], "avoid_location": [45.0]},
+    "kitchen_stove": {"facing": [90.0], "location": [135.0], "avoid_facing": [180.0], "avoid_location": [45.0, 225.0]},
+    "toilet_seat": {"facing": [0.0, 180.0], "location": [202.5, 292.5, 315.0], "avoid_facing": [90.0, 45.0], "avoid_location": [45.0, 0.0, 90.0]},
+    "work_chair": {"facing": [0.0, 45.0, 90.0], "location": [225.0, 270.0, 180.0], "avoid_facing": [180.0], "avoid_location": [112.5]},
+    "study_table": {"facing": [45.0, 90.0, 0.0], "location": [247.5, 90.0, 45.0], "avoid_facing": [180.0], "avoid_location": [202.5]},
+    "cash_locker": {"facing": [0.0, 90.0], "location": [225.0, 180.0, 270.0], "avoid_facing": [180.0], "avoid_location": [45.0, 202.5]},
+    "puja_mandir": {"facing": [45.0, 90.0, 0.0], "location": [45.0, 22.5, 67.5], "avoid_facing": [180.0], "avoid_location": [225.0, 180.0]},
+    "dining_table": {"facing": [90.0, 0.0, 270.0], "location": [270.0, 90.0], "avoid_facing": [180.0], "avoid_location": [225.0]},
+}
+
+
 def evaluate_vastu_heading(item_key, heading_deg, chart_data=None, mode="facing"):
     """Evaluate a live compass heading against one of the 40 Vastu items + 16 zones + 32 Padas."""
     if item_key not in ITEMS_40:
         item_key = "work_chair"
     item = ITEMS_40[item_key]
+    eff_mode = "location" if str(mode or "").strip().lower() == "location" else "facing"
     deg = normalize_deg(heading_deg)
     zone = get_zone_16(deg)
     pada = get_pada_32(deg)
 
+    split_cfg = MODE_TARGETS_SPLIT.get(item_key)
+    if split_cfg:
+        active_targets = split_cfg[eff_mode]
+        active_avoids = split_cfg.get(f"avoid_{eff_mode}", item["avoid_azimuths_deg"])
+    else:
+        active_targets = item["target_azimuths_deg"]
+        active_avoids = item["avoid_azimuths_deg"]
+
     # Shortest signed delta to nearest target azimuth (taking sector tolerance into account)
     best_delta = 180.0
-    best_target = item["target_azimuths_deg"][0]
-    for t in item["target_azimuths_deg"]:
+    best_target = active_targets[0]
+    for t in active_targets:
         d = angular_diff_signed(deg, t)
         if abs(d) < abs(best_delta):
             best_delta = d
@@ -655,8 +677,11 @@ def evaluate_vastu_heading(item_key, heading_deg, chart_data=None, mode="facing"
     if item_key == "main_door":
         in_avoid = pada["verdict"] == "avoid"
         locked = pada["verdict"] in ("highly_auspicious", "auspicious")
+    elif split_cfg:
+        in_avoid = any(abs(angular_diff_signed(deg, a)) <= 14.0 for a in active_avoids)
+        locked = (abs(best_delta) <= tol) and not in_avoid
     else:
-        in_avoid = zone["code"] in item["avoid_zones"] or any(abs(angular_diff_signed(deg, a)) <= 14.0 for a in item["avoid_azimuths_deg"])
+        in_avoid = zone["code"] in item["avoid_zones"] or any(abs(angular_diff_signed(deg, a)) <= 14.0 for a in active_avoids)
         locked = (abs(best_delta) <= tol) and not in_avoid
 
     if in_avoid:
@@ -679,7 +704,7 @@ def evaluate_vastu_heading(item_key, heading_deg, chart_data=None, mode="facing"
         "item_key": item_key,
         "item_label": item["label"],
         "category": item["category"],
-        "mode": mode,
+        "mode": eff_mode,
         "measurement_type": item["measurement_type"],
         "heading_deg": round(deg, 1),
         "zone_16": zone,
@@ -700,8 +725,8 @@ def evaluate_vastu_heading(item_key, heading_deg, chart_data=None, mode="facing"
         "remedies": item["remedies"],
         "ideal_zones": item["ideal_zones"],
         "avoid_zones": item["avoid_zones"],
-        "target_azimuths_deg": item["target_azimuths_deg"],
-        "avoid_azimuths_deg": item["avoid_azimuths_deg"],
+        "target_azimuths_deg": active_targets,
+        "avoid_azimuths_deg": active_avoids,
         "astro_vastu": _astro_vastu_overlay(chart_data, zone["code"]),
         "safety_note": "Structural, electrical, ventilation, and fire safety always take precedence over traditional placement preferences.",
         "source": item["source"],

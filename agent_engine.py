@@ -111,11 +111,22 @@ def _build_gemini_fn_decls(tools):
     return decls
 
 
+_BIRTH_CUE_RE = re.compile(
+    r"\b(born|dob|date\s+of\s+birth|birth\s+date|birth\s+time|birth\s+place|place\s+of\s+birth|kundali|kundli|janma|my\s+chart|cast\s+chart)\b",
+    re.I,
+)
+
+
 def _extract_birth_details(text):
-    """Parse natural-language DOB, TOB, and birth city from a user message."""
+    """
+    Parse natural-language DOB, TOB, and birth city ONLY when an explicit birth cue
+    is present (so incidental meeting/event dates never overwrite the user's natal chart).
+    """
     if not text:
         return None
     s = str(text)
+    if not _BIRTH_CUE_RE.search(s):
+        return None
     months = {
         "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
         "jul": 7, "aug": 8, "sep": 9, "oct": 10, "oc": 10, "nov": 11, "dec": 12,
@@ -127,7 +138,7 @@ def _extract_birth_details(text):
         y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if 1900 <= y <= 2100 and 1 <= mo <= 12 and 1 <= d <= 31:
             date_iso = f"{y:04d}-{mo:02d}-{d:02d}"
-    # Pattern 2: 14th may 1990 / 14 oct 1990 / 14 oc 1990
+    # Pattern 2: 14th may 1990 / 5 March 1991 / 14 oct 1990
     if not date_iso:
         m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{2,9})\.?,?\s+(\d{4})\b", s, re.I)
         if m:
@@ -144,8 +155,14 @@ def _extract_birth_details(text):
                 date_iso = f"{y:04d}-{mo:02d}-{d:02d}"
     if not date_iso:
         return None
+    try:
+        dt.date.fromisoformat(date_iso)
+    except ValueError:
+        return None
 
     time_24 = None
+    assumed_time = False
+    # Pattern A: HH:MM [am|pm]
     mt = re.search(r"\b(\d{1,2}):(\d{2})\s*(am|pm)?\b", s, re.I)
     if mt:
         hh, mm = int(mt.group(1)), int(mt.group(2))
@@ -156,14 +173,89 @@ def _extract_birth_details(text):
             hh = 0
         if 0 <= hh <= 23 and 0 <= mm <= 59:
             time_24 = f"{hh:02d}:{mm:02d}"
+    # Pattern B: bare hour with am/pm (e.g. "6am", "4 pm")
+    if not time_24:
+        mt2 = re.search(r"\b(\d{1,2})\s*(am|pm)\b", s, re.I)
+        if mt2:
+            hh = int(mt2.group(1))
+            ap = mt2.group(2).lower()
+            if ap == "pm" and hh < 12:
+                hh += 12
+            elif ap == "am" and hh == 12:
+                hh = 0
+            if 0 <= hh <= 23:
+                time_24 = f"{hh:02d}:00"
     if not time_24:
         time_24 = "12:00"
+        assumed_time = True
 
     city_val = None
-    mc = re.search(r"(?:place\s+of\s+birth|birth\s+place|born\s+in|birth\s+city|city)\s*(?:is|:|-)?\s*([A-Za-z][A-Za-z\s]{1,30}?)(?:\s+(?:and|at|on|time|tob|dob)\b|[,.]|$)", s, re.I)
+    mc = re.search(
+        r"(?:place\s+of\s+birth|birth\s+place|born\s+in|birth\s+city|city)\s*(?:is|:|-)?\s*([A-Za-z][A-Za-z\s]{1,30}?)(?:\s+(?:and|at|on|time|tob|dob)\b|[,.]|$)",
+        s,
+        re.I,
+    )
+    if not mc:
+        # Also match "... at 4:30 pm in Pune" or "... in Mumbai"
+        mc = re.search(
+            r"\bin\s+([A-Za-z][A-Za-z\s]{1,28}?)(?:\s+(?:and|at|on|at\s+\d|time|tob|dob|india)\b|[,.!?]|$)",
+            s,
+            re.I,
+        )
     if mc:
-        city_val = mc.group(1).strip().title()
-    return {"date": date_iso, "time": time_24, "city": city_val or "Delhi"}
+        cand = mc.group(1).strip().title()
+        if cand.lower() not in ("the", "morning", "evening", "night", "afternoon", "india", "my", "this"):
+            city_val = cand
+    assumed_city = not bool(city_val)
+    return {
+        "date": date_iso,
+        "time": time_24,
+        "city": city_val or "Delhi",
+        "assumed_time": assumed_time,
+        "assumed_city": assumed_city,
+    }
+
+
+def _build_chart_digest(chart_data):
+    """Build a versioned structured digest so the LLM sees real planetary placements without 98 KB dumps."""
+    if not isinstance(chart_data, dict) or not chart_data.get("planets"):
+        return None
+    planets = chart_data.get("planets") or []
+    pl_list = []
+    if isinstance(planets, list):
+        for p in planets[:10]:
+            if isinstance(p, dict):
+                pl_list.append({
+                    "body": p.get("body") or p.get("name"),
+                    "house": p.get("house"),
+                    "sign": p.get("sign"),
+                    "dignity": p.get("dignity"),
+                    "retro": bool(p.get("retro")),
+                })
+    yogas = [
+        {"name": y.get("name"), "saral": (y.get("description_saral") or "")[:140]}
+        for y in (chart_data.get("yogas") or [])[:6]
+        if isinstance(y, dict)
+    ]
+    sav_raw = (chart_data.get("ashtakavarga") or {}).get("sarvashtakavarga_by_house") or {}
+    sav_compact = {
+        k: (v.get("bindus") if isinstance(v, dict) else v)
+        for k, v in sav_raw.items()
+    }
+    return {
+        "schema_version": "1.0",
+        "lagna": {
+            "sign": (chart_data.get("lagna") or {}).get("sign"),
+            "lord": (chart_data.get("lagna") or {}).get("lord"),
+            "deg": (chart_data.get("lagna") or {}).get("deg"),
+        },
+        "janma_nakshatra": chart_data.get("janma_nakshatra"),
+        "planets": pl_list,
+        "active_dasa": chart_data.get("active_dasa"),
+        "active_yogini": chart_data.get("active_yogini"),
+        "yogas": yogas,
+        "sav_houses": sav_compact,
+    }
 
 
 def _call_gemini_chat(question, context_str, register, tools, history=None):
@@ -604,9 +696,8 @@ def run_server_agent(question, register="saral", chart_data=None, city="Delhi", 
     ctx_summary = json.dumps({
         "city": city,
         "has_natal_chart": bool(chart_data and "planets" in chart_data),
-        "lagna": (chart_data or {}).get("lagna", {}).get("sign"),
+        "chart_digest": _build_chart_digest(chart_data),
         "natal_moon_lon": moon_pl.get("lon") if moon_pl else None,
-        "active_dasa": (chart_data or {}).get("active_dasa"),
         "has_palm_payload": bool(palm_payload),
         "signed_in": bool(auth_user_id),
         "ui_context": compact_ui,

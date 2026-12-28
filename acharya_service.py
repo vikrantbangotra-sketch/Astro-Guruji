@@ -7,13 +7,13 @@ Zero heavy dependencies so Render Starter (512 MB RAM) stays lean while remainin
 stateless and multi-worker ready on AWS Mumbai via optional REDIS_URL.
 """
 
+import asyncio
 import base64
 import datetime as dt
 import hashlib
 import hmac
 import json
 import os
-import queue
 import sys
 import threading
 import time
@@ -96,9 +96,13 @@ def generate_acharya_copilot_draft(question, shared_snapshot):
     palm_data = snap.get("palm") if isinstance(snap.get("palm"), dict) else None
     city = (chart_data or {}).get("input", {}).get("city") or "Delhi"
 
+    brief_prompt = (
+        "Prepare a concise third-person Shastra desk brief for the consulting Acharya (do not address the seeker directly; "
+        f"refer to 'the seeker'). Seeker question: {question}"
+    )
     try:
         shastra = agent_engine.run_server_agent(
-            question=question,
+            question=brief_prompt,
             register="shastra",
             chart_data=chart_data,
             city=city,
@@ -199,14 +203,14 @@ def send_fcm_alert(fcm_token, title, body, data=None):
         return False
 
 
-# ----------------------------- Thread-Safe SSE + Optional Redis Hub -----------------------------
+# ----------------------------- Asyncio-Safe SSE + Dedicated Redis Hub -----------------------------
 
 class SSEEventHub:
-    """Delivers real-time alerts to online Acharyas with optional Redis Pub/Sub fan-out."""
+    """Delivers real-time alerts to online Acharyas via asyncio.Queue (zero blocked threads per subscriber)."""
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._subs = {}  # acharya_user_id -> list[queue.Queue]
+        self._subs = {}  # acharya_user_id -> list[tuple[asyncio.AbstractEventLoop, asyncio.Queue]]
         self._redis_pub = None
         self._redis_channel = "gajkesari:acharya_events"
         self._redis_started = False
@@ -220,14 +224,23 @@ class SSEEventHub:
             return
         try:
             import redis
-            client = redis.Redis.from_url(r_url, decode_responses=True, socket_timeout=5)
-            client.ping()
-            self._redis_pub = client
+            pub_client = redis.Redis.from_url(r_url, decode_responses=True, socket_timeout=5, socket_connect_timeout=3)
+            pub_client.ping()
+            self._redis_pub = pub_client
 
             def _listen():
                 while True:
+                    sub_client = None
                     try:
-                        ps = client.pubsub()
+                        # Dedicated Pub/Sub socket with no read timeout so idle streams never drop events
+                        sub_client = redis.Redis.from_url(
+                            r_url,
+                            decode_responses=True,
+                            socket_timeout=None,
+                            socket_keepalive=True,
+                            socket_connect_timeout=5,
+                        )
+                        ps = sub_client.pubsub(ignore_subscribe_messages=True)
                         ps.subscribe(self._redis_channel)
                         for msg in ps.listen():
                             if msg.get("type") == "message":
@@ -235,40 +248,61 @@ class SSEEventHub:
                                 self._deliver_local(data.get("target_ids"), data.get("event"), data.get("payload"))
                     except Exception:
                         time.sleep(3)
+                    finally:
+                        if sub_client is not None:
+                            try:
+                                sub_client.close()
+                            except Exception:
+                                pass
 
             threading.Thread(target=_listen, daemon=True).start()
         except Exception as exc:
             print(f"[acharya_service] Redis unavailable, using local SSE hub: {type(exc).__name__}", file=sys.stderr, flush=True)
             self._redis_pub = None
 
-    def subscribe(self, acharya_user_id):
+    def subscribe(self, acharya_user_id, loop=None):
         self._ensure_redis()
-        q = queue.Queue(maxsize=40)
+        active_loop = loop or asyncio.get_running_loop()
+        q = asyncio.Queue(maxsize=40)
+        entry = (active_loop, q)
         with self._lock:
-            self._subs.setdefault(acharya_user_id, []).append(q)
+            self._subs.setdefault(acharya_user_id, []).append(entry)
         return q
 
     def unsubscribe(self, acharya_user_id, q):
         with self._lock:
             lst = self._subs.get(acharya_user_id)
-            if lst and q in lst:
-                lst.remove(q)
-            if lst == []:
-                self._subs.pop(acharya_user_id, None)
+            if lst:
+                self._subs[acharya_user_id] = [e for e in lst if e[1] is not q]
+                if not self._subs[acharya_user_id]:
+                    self._subs.pop(acharya_user_id, None)
+
+    @staticmethod
+    def _enqueue_on_loop(q, msg):
+        if q.full():
+            try:
+                q.get_nowait()
+            except Exception:
+                pass
+        try:
+            q.put_nowait(msg)
+        except Exception:
+            pass
 
     def _deliver_local(self, target_ids, event_name, payload):
         msg = {"event": event_name, "data": payload}
         with self._lock:
             if target_ids is None:
-                buckets = list(self._subs.values())
+                buckets = [list(v) for v in self._subs.values()]
             else:
-                buckets = [self._subs.get(tid, []) for tid in target_ids]
-            for lst in buckets:
-                for q in list(lst):
-                    try:
-                        q.put_nowait(msg)
-                    except queue.Full:
-                        pass
+                buckets = [list(self._subs.get(tid, [])) for tid in target_ids]
+        for lst in buckets:
+            for loop, q in lst:
+                try:
+                    if not loop.is_closed():
+                        loop.call_soon_threadsafe(self._enqueue_on_loop, q, msg)
+                except Exception:
+                    pass
 
     def publish(self, event_name, payload, target_ids=None):
         self._ensure_redis()

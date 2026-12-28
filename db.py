@@ -1298,8 +1298,31 @@ def list_seeker_consultations(seeker_user_id):
     return [_format_consultation(r, include_ai_draft=False) for r in rows]
 
 
+def expire_stale_consultations(ttl_hours=72):
+    """DPDP retention sweeper: close and wipe unanswered open consultations older than ttl_hours."""
+    _ensure_ready()
+    cutoff = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=float(ttl_hours))).replace(microsecond=0).isoformat()
+    now = _now_iso()
+    with _db_conn() as conn:
+        cur = _exec(
+            conn,
+            """
+            UPDATE consultations
+            SET status = 'closed', shared_snapshot_json = '{}', ai_draft_json = NULL, closed_at = ?, updated_at = ?
+            WHERE status = 'open' AND assigned_acharya_id IS NULL AND created_at <= ?
+            """,
+            (now, now, cutoff),
+        )
+        conn.commit()
+        return cur.rowcount
+
+
 def list_acharya_queue(acharya_user_id):
     _ensure_ready()
+    try:
+        expire_stale_consultations(ttl_hours=72)
+    except Exception:
+        pass
     with _db_conn() as conn:
         rows = _exec(
             conn,
@@ -1310,12 +1333,26 @@ def list_acharya_queue(acharya_user_id):
             LEFT JOIN acharya_profiles ap ON ap.user_id = c.assigned_acharya_id
             WHERE (c.routing_mode = 'queue' AND c.status = 'open' AND c.assigned_acharya_id IS NULL)
                OR c.assigned_acharya_id = ?
-            ORDER BY c.created_at DESC
+            ORDER BY c.created_at ASC
             LIMIT 60
             """,
             (acharya_user_id,),
         ).fetchall()
-    return [_format_consultation(r, include_ai_draft=True) for r in rows]
+    out = []
+    for r in rows:
+        d = _row_to_dict(r)
+        is_assigned_to_me = (d.get("assigned_acharya_id") == acharya_user_id)
+        item = _format_consultation(r, include_ai_draft=is_assigned_to_me)
+        if not is_assigned_to_me:
+            # DPDP minimisation: hide full seeker snapshot & AI brief until Acharya claims ticket
+            item["shared_snapshot"] = {}
+            item["ai_draft"] = None
+            item["question_preview"] = (item.get("question_text") or "")[:160]
+            item["is_preview"] = True
+        else:
+            item["is_preview"] = False
+        out.append(item)
+    return out
 
 
 def claim_consultation(acharya_user_id, consultation_id):
