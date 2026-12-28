@@ -681,6 +681,7 @@ import llm_proxy  # noqa: E402
 @asynccontextmanager
 async def _lifespan(_app):
     db.init_db()
+    rate_limiter.validate_runtime_config()
     yield
 
 
@@ -997,25 +998,27 @@ async def auth_login(request: Request):
     if err:
         return err
     email_raw = body.get("email")
-    ok_bo, retry_bo = rate_limiter.check_login_backoff(email_raw)
+    client_ip = rate_limiter.get_client_ip(request)
+    ok_bo, retry_bo = rate_limiter.check_login_backoff(email_raw, client_ip=client_ip)
     if not ok_bo:
         return JSONResponse(
             {"error": f"Too many failed sign-in attempts. Please wait {retry_bo} seconds."},
             status_code=429,
             headers={"Retry-After": str(retry_bo)},
         )
-    user = await anyio.to_thread.run_sync(db.authenticate_user, email_raw, body.get("password"))
-    if not user:
-        rate_limiter.record_login_failure(email_raw)
+    user, token, exp = await anyio.to_thread.run_sync(
+        db.authenticate_and_create_session, email_raw, body.get("password")
+    )
+    if not user or not token:
+        rate_limiter.record_login_failure(email_raw, client_ip=client_ip)
         return JSONResponse({"error": "Invalid email or password."}, status_code=401)
-    rate_limiter.clear_login_failures(email_raw)
+    rate_limiter.clear_login_failures(email_raw, client_ip=client_ip)
     imported = None
     if isinstance(body.get("guest_bundle"), dict):
         try:
             imported = db.import_guest_bundle(user["id"], body["guest_bundle"])
         except ValueError:
             imported = {"profiles": 0, "palms": 0, "vastu_maps": 0}
-    token, exp = db.create_session(user["id"])
     state = db.get_full_user_state(user["id"])
     state["access_token"] = token
     state["token_type"] = "Bearer"
@@ -1041,9 +1044,25 @@ async def auth_logout(request: Request):
 _SAFE_OAUTH_NEXT_RE = re.compile(r"^(/|/app|/website|/acharya)(#[a-z0-9_-]{1,32})?$", re.I)
 
 
+def _is_production_env() -> bool:
+    return (os.environ.get("APP_ENV") or "").strip().lower() == "production"
+
+
 def _google_oauth_config():
     cid = (os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
     csec = (os.environ.get("GOOGLE_CLIENT_SECRET") or "").strip()
+    if not cid or not csec:
+        return "", ""
+    if _is_production_env():
+        sess_sec = (os.environ.get("SESSION_SECRET") or "").strip()
+        redir = (os.environ.get("GOOGLE_REDIRECT_URI") or "").strip()
+        if not sess_sec or not redir.startswith("https://"):
+            print(
+                "[app] WARNING: Google OAuth disabled in production because SESSION_SECRET or https:// GOOGLE_REDIRECT_URI is missing.",
+                file=sys.stderr,
+                flush=True,
+            )
+            return "", ""
     return cid, csec
 
 
@@ -1092,8 +1111,11 @@ def _google_redirect_uri(request: Request) -> str:
     explicit = (os.environ.get("GOOGLE_REDIRECT_URI") or "").strip()
     if explicit:
         return explicit
-    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
-    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc or "").split(",")[0].strip()
+    if _is_production_env():
+        domain = (os.environ.get("APP_DOMAIN") or "https://thegajakesari.com").rstrip("/")
+        return f"{domain}/api/auth/google/callback"
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("host") or request.url.netloc or "").split(",")[0].strip()
     if host:
         return f"{proto}://{host}/api/auth/google/callback"
     domain = (os.environ.get("APP_DOMAIN") or "https://thegajakesari.com").rstrip("/")
@@ -1431,6 +1453,9 @@ async def pdf_download_post(request: Request):
 
 @api.post("/api/chart")
 async def cast_chart_api(request: Request):
+    rl = _rate_limit_or_429(request, "chart", 30, 60)
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
@@ -1509,6 +1534,9 @@ async def agent_api(request: Request):
 
 @api.post("/api/gochara")
 async def gochara_api(request: Request):
+    rl = _rate_limit_or_429(request, "gochara", 30, 60)
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
@@ -1526,6 +1554,9 @@ async def mcp_call_api(request: Request):
     user, err = await anyio.to_thread.run_sync(_require_user, request)
     if err:
         return err
+    rl = _rate_limit_or_429(request, "mcp_call", 40, 60, identity=f"u:{user['id']}")
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
@@ -1544,6 +1575,9 @@ async def mcp_jsonrpc(request: Request):
     user, err = await anyio.to_thread.run_sync(_require_user, request)
     if err:
         return err
+    rl = _rate_limit_or_429(request, "mcp_rpc", 40, 60, identity=f"u:{user['id']}")
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
@@ -1557,6 +1591,9 @@ async def mcp_jsonrpc(request: Request):
 
 @api.post("/api/muhurta")
 async def muhurta_api(request: Request):
+    rl = _rate_limit_or_429(request, "muhurta", 60, 60)
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
@@ -1609,6 +1646,9 @@ async def palm_scan_api(request: Request):
 @api.post("/api/vastu")
 async def vastu_api(request: Request):
     import vastu_engine as ve
+    rl = _rate_limit_or_429(request, "vastu", 60, 60)
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err
@@ -1629,6 +1669,9 @@ async def vastu_api(request: Request):
 
 @api.post("/api/palm")
 async def palm_eval_api(request: Request):
+    rl = _rate_limit_or_429(request, "palm_eval", 20, 60)
+    if rl:
+        return rl
     body, err = await _read_json_obj(request)
     if err:
         return err

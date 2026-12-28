@@ -18,6 +18,12 @@ services:
           property: connectionString
       - key: APP_DOMAIN
         value: https://thegajakesari.com
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: GOOGLE_REDIRECT_URI
+        value: https://thegajakesari.com/api/auth/google/callback
       - key: GEMINI_API_KEY
         sync: false
       - key: GROQ_API_KEY

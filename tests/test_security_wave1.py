@@ -50,8 +50,10 @@ def test_p0_3_admin_email_auto_elevation_removed(isolated_client, monkeypatch):
     r = isolated_client.get("/api/admin/acharyas", headers={"Authorization": f"Bearer {tok}"})
     assert r.status_code == 403
 
-    # Verify promote_admin CLI promotes by immutable user_id and revokes old token
-    promote_admin.promote_by_user_id(user["id"])
+    # Unverified account is refused by default; verify_email=True promotes by immutable user_id and revokes old token
+    with pytest.raises(ValueError, match="unverified"):
+        promote_admin.promote_by_user_id(user["id"])
+    promote_admin.promote_by_user_id(user["id"], verify_email=True)
     r_revoked = isolated_client.get("/api/admin/acharyas", headers={"Authorization": f"Bearer {tok}"})
     assert r_revoked.status_code == 401
 
@@ -100,7 +102,7 @@ def test_p0_1_chart_snapshot_xss_sanitized_server_side(isolated_client):
 def test_p0_2_slot_normalization_and_overlap_lock(isolated_client):
     # Create and approve an Acharya
     admin_u, _ = _register_and_login(isolated_client, "boss@example.com")
-    promote_admin.promote_by_user_id(admin_u["id"])
+    promote_admin.promote_by_user_id(admin_u["id"], verify_email=True)
     admin_tok = isolated_client.post(
         "/api/auth/login", json={"email": "boss@example.com", "password": "StrongPassword123"}
     ).json()["access_token"]

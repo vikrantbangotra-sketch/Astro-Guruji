@@ -109,7 +109,7 @@ def test_p1_2_rate_limiter_and_login_backoff(isolated_client):
 def test_p1_3_p1_4_queue_preview_oldest_first_and_ttl_sweeper(isolated_client):
     # Setup admin + approved Acharya + seeker
     adm = isolated_client.post("/api/auth/register", json={"email": "adm3@example.com", "password": "Password123!"}).json()["user"]
-    promote_admin.promote_by_user_id(adm["id"])
+    promote_admin.promote_by_user_id(adm["id"], verify_email=True)
     adm_tok = isolated_client.post("/api/auth/login", json={"email": "adm3@example.com", "password": "Password123!"}).json()["access_token"]
 
     ach = isolated_client.post("/api/auth/register", json={"email": "ach3@example.com", "password": "Password123!"}).json()

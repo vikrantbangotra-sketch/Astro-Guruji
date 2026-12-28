@@ -1872,10 +1872,10 @@ MUHURTA_ACTIVITIES = {
 
 DECLINED_MUHURTA_ACTIVITIES = {
     "medical": {
-        "label": "Medical, Surgical or Clinical Decisions",
+        "label": "Medical, Clinical or Wellness Decisions",
         "reason": (
-            "Under the Gajkesari Zero Fear Charter, Gajkesari does not rate or schedule medical, surgical, "
-            "or clinical timing windows. Please follow your licensed physician or hospital schedule and never delay care."
+            "Under the Gajkesari Zero Fear Charter, Gajkesari does not rate or schedule medical, clinical, "
+            "or hospital timing windows. Please follow your licensed doctor or hospital schedule and never delay care."
         ),
     },
     "financial": {

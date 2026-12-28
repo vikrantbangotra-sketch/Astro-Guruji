@@ -281,6 +281,21 @@ def _ensure_users_role_column(conn):
             conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'seeker'")
 
 
+def _ensure_users_security_columns(conn):
+    if _is_postgres():
+        _exec(conn, "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0")
+        _exec(conn, "ALTER TABLE users ADD COLUMN IF NOT EXISTS cred_version INTEGER NOT NULL DEFAULT 1")
+    else:
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+        if "email_verified" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
+        if "cred_version" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN cred_version INTEGER NOT NULL DEFAULT 1")
+
+
+_MIGRATION_LOCK_KEY = 742918273
+
+
 def init_db(force=False):
     global _initialized_target
     target = _target_signature()
@@ -290,6 +305,9 @@ def init_db(force=False):
         if not force and _initialized_target == target:
             return
         with _db_conn() as conn:
+            if _is_postgres():
+                _exec(conn, "SET LOCAL lock_timeout = '10s'")
+                _exec(conn, f"SELECT pg_advisory_xact_lock({_MIGRATION_LOCK_KEY})")
             _exec(
                 conn,
                 """
@@ -299,7 +317,8 @@ def init_db(force=False):
                 )
                 """,
             )
-            conn.commit()
+            if not _is_postgres():
+                conn.commit()
             applied_rows = _exec(conn, "SELECT version FROM schema_migrations").fetchall()
             applied = {_row_to_dict(r)["version"] for r in applied_rows}
 
@@ -314,7 +333,6 @@ def init_db(force=False):
                     with open(fpath, "r", encoding="utf-8") as fp:
                         sql_text = fp.read()
                     for stmt in _split_sql_statements(sql_text):
-                        # If upgrading an existing pre-role users table, ensure role exists before indexes
                         _exec(conn, stmt)
                     _ensure_users_role_column(conn)
                     _exec(
@@ -322,11 +340,13 @@ def init_db(force=False):
                         "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?) ON CONFLICT(version) DO NOTHING",
                         (version, _now_iso()),
                     )
-                    conn.commit()
+                    if not _is_postgres():
+                        conn.commit()
             else:
                 raise RuntimeError(f"Migrations directory missing: {MIGRATIONS_DIR}")
-            # Double check role column on legacy databases created before schema_migrations
+            # Double check security columns on legacy databases
             _ensure_users_role_column(conn)
+            _ensure_users_security_columns(conn)
             conn.commit()
         _initialized_target = target
 
@@ -356,6 +376,7 @@ def _public_user(row):
         "display_name": d["display_name"],
         "role": role,
         "is_admin": adm,
+        "email_verified": bool(d.get("email_verified", 0)),
         "created_at": d["created_at"],
     }
 
@@ -405,6 +426,58 @@ def authenticate_user(email, password):
     return _public_user(d)
 
 
+def authenticate_and_create_session(email, password):
+    """
+    Atomically verify credentials and mint a session only if cred_version and password_hash
+    did not change between PBKDF2 verification and session insertion (eliminates TOCTOU race
+    against concurrent OAuth pre-hijack invalidation or password/role revocation).
+    Returns (public_user, raw_token, expires_at) or (None, None, None).
+    """
+    _ensure_ready()
+    try:
+        norm_email = _validate_email(email)
+    except ValueError:
+        return None, None, None
+    pwd = str(password or "")
+    if not pwd:
+        return None, None, None
+    with _db_conn() as conn:
+        row = _exec(conn, "SELECT * FROM users WHERE email = ?", (norm_email,)).fetchone()
+    d = _row_to_dict(row)
+    if not d or not _verify_password(pwd, d["password_hash"]):
+        return None, None, None
+
+    expected_ver = int(d.get("cred_version") or 1)
+    expected_hash = d["password_hash"]
+    raw_token = secrets.token_urlsafe(32)
+    t_hash = _hash_token(raw_token)
+    now = _now_iso()
+    exp = _expires_iso(SESSION_TTL_DAYS)
+
+    with _db_conn() as conn:
+        if _is_postgres():
+            fresh = _exec(
+                conn,
+                "SELECT * FROM users WHERE id = ? FOR SHARE",
+                (d["id"],),
+            ).fetchone()
+        else:
+            conn.execute("BEGIN IMMEDIATE")
+            fresh = _exec(conn, "SELECT * FROM users WHERE id = ?", (d["id"],)).fetchone()
+        fd = _row_to_dict(fresh)
+        if not fd or int(fd.get("cred_version") or 1) != expected_ver or fd["password_hash"] != expected_hash:
+            conn.rollback()
+            return None, None, None
+        _exec(conn, "DELETE FROM sessions WHERE expires_at < ?", (now,))
+        _exec(
+            conn,
+            "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+            (t_hash, fd["id"], exp, now),
+        )
+        conn.commit()
+    return _public_user(fd), raw_token, exp
+
+
 def upsert_oauth_user(provider, provider_sub, email, display_name="", avatar_url=""):
     """Sign in or safely link/create a user from a verified external OAuth identity (e.g. Google)."""
     _ensure_ready()
@@ -418,6 +491,23 @@ def upsert_oauth_user(provider, provider_sub, email, display_name="", avatar_url
     if avatar and not (avatar.startswith("https://") or avatar.startswith("http://")):
         avatar = ""
     now = _now_iso()
+
+    def _invalidate_unverified_password(conn, user_dict):
+        """Prevent OAuth pre-hijack: invalidate any unverified password and revoke all prior sessions."""
+        uid_inner = user_dict["id"]
+        is_verified = bool(user_dict.get("email_verified", 0))
+        pwd_hash = str(user_dict.get("password_hash") or "")
+        if not is_verified:
+            new_unusable = f"oauth_only${secrets.token_hex(32)}" if pwd_hash.startswith("pbkdf2_sha256$") else pwd_hash
+            _exec(
+                conn,
+                "UPDATE users SET password_hash = ?, email_verified = 1, cred_version = cred_version + 1 WHERE id = ?",
+                (new_unusable, uid_inner),
+            )
+            if pwd_hash.startswith("pbkdf2_sha256$"):
+                _exec(conn, "DELETE FROM sessions WHERE user_id = ?", (uid_inner,))
+            user_dict["email_verified"] = 1
+            user_dict["password_hash"] = new_unusable
 
     with _db_conn() as conn:
         ident = _exec(
@@ -434,23 +524,36 @@ def upsert_oauth_user(provider, provider_sub, email, display_name="", avatar_url
                     (norm_email, avatar, prov, sub),
                 )
             u_row = _exec(conn, "SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
-            conn.commit()
             if u_row:
-                return _public_user(u_row)
+                u_dict = _row_to_dict(u_row)
+                _invalidate_unverified_password(conn, u_dict)
+                conn.commit()
+                return _public_user(u_dict)
+            conn.commit()
 
         existing = _exec(conn, "SELECT * FROM users WHERE email = ?", (norm_email,)).fetchone()
         if existing:
             u_dict = _row_to_dict(existing)
             uid = u_dict["id"]
+            # Immutable ownership: never reassign an existing (provider, provider_sub) to a different user_id
             _exec(
                 conn,
                 """
                 INSERT INTO oauth_identities (provider, provider_sub, user_id, email, avatar_url, created_at)
                 VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(provider, provider_sub) DO UPDATE SET user_id = excluded.user_id, email = excluded.email, avatar_url = excluded.avatar_url
+                ON CONFLICT(provider, provider_sub) DO NOTHING
                 """,
                 (prov, sub, uid, norm_email, avatar, now),
             )
+            owner_check = _exec(
+                conn,
+                "SELECT user_id FROM oauth_identities WHERE provider = ? AND provider_sub = ?",
+                (prov, sub),
+            ).fetchone()
+            if not owner_check or _row_to_dict(owner_check)["user_id"] != uid:
+                conn.rollback()
+                raise ValueError("This OAuth identity is already linked to a different account.")
+            _invalidate_unverified_password(conn, u_dict)
             conn.commit()
             return _public_user(u_dict)
 
@@ -458,7 +561,7 @@ def upsert_oauth_user(provider, provider_sub, email, display_name="", avatar_url
         unusable_pwd_hash = f"oauth_only${secrets.token_hex(32)}"
         _exec(
             conn,
-            "INSERT INTO users (id, email, password_hash, display_name, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO users (id, email, password_hash, display_name, role, email_verified, cred_version, created_at) VALUES (?, ?, ?, ?, ?, 1, 1, ?)",
             (uid, norm_email, unusable_pwd_hash, name, "seeker", now),
         )
         _exec(
@@ -467,7 +570,7 @@ def upsert_oauth_user(provider, provider_sub, email, display_name="", avatar_url
             (prov, sub, uid, norm_email, avatar, now),
         )
         conn.commit()
-    return _public_user({"id": uid, "email": norm_email, "display_name": name, "role": "seeker", "created_at": now})
+    return _public_user({"id": uid, "email": norm_email, "display_name": name, "role": "seeker", "email_verified": 1, "created_at": now})
 
 
 def list_oauth_identities(user_id):
@@ -508,7 +611,7 @@ def get_user_by_session(raw_token):
         row = _exec(
             conn,
             """
-            SELECT u.id, u.email, u.display_name, u.role, u.created_at, s.expires_at
+            SELECT u.id, u.email, u.display_name, u.role, u.email_verified, u.created_at, s.expires_at
             FROM sessions s
             JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = ?
