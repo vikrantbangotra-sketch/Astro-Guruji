@@ -113,7 +113,7 @@ MCP_TOOLS = [
     },
     {
         "name": "generate_pdf",
-        "description": "Generate an A4 North or South Indian Kundali PDF and return the download URL.",
+        "description": "Prepare a secure POST /api/pdf download action for an A4 North or South Indian Kundali PDF (never embeds birth details in a GET URL).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -341,8 +341,14 @@ def _tool_generate_pdf(args):
         "name": str(args.get("name") or "Seeker"),
         "style": str(args.get("style") or "north"),
     }
-    url = "/api/pdf?" + urllib.parse.urlencode(params)
-    return {"status": "ready", "download_url": url, "style": params["style"]}
+    return {
+        "status": "ready",
+        "method": "POST",
+        "endpoint": "/api/pdf",
+        "payload": params,
+        "ui_action": {"type": "download_pdf", "payload": params, "label": "Download Kundali PDF"},
+        "style": params["style"],
+    }
 
 
 def _tool_evaluate_vastu(args):

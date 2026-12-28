@@ -25,6 +25,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from typing import Any
 
 _KEY_QUERY_RE = re.compile(r"([?&]key=)[^&\s\"']+", re.I)
 
@@ -53,7 +54,7 @@ CIRCUIT_FAIL_THRESHOLD = 2
 CIRCUIT_COOLDOWN_SEC = 60
 
 _circuit_lock = threading.Lock()
-_circuit_state = {}
+_circuit_state: dict[str, dict[str, Any]] = {}
 
 
 def _get_state(provider):

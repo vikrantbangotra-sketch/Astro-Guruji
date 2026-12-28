@@ -112,6 +112,9 @@ def step_dockerfile_completeness():
     assert not missing, f"Dockerfile COPY is missing required runtime files: {missing}"
     tw_css = os.path.join(ROOT, "static", "css", "tailwind.min.css")
     assert os.path.isfile(tw_css) and os.path.getsize(tw_css) > 1000, "Missing compiled static/css/tailwind.min.css"
+    tw_txt = open(tw_css, "r", encoding="utf-8").read()
+    for req_cls in ("rounded-\\[32px\\]", "h-14", "sm\\:w-11", "sm\\:h-11"):
+        assert req_cls in tw_txt, f"Compiled Tailwind CSS is missing required class: {req_cls}"
     print(f"[PASS] Step 1b: Dockerfile copies all {len(root_py_files)} root Python modules & static assets")
 
 

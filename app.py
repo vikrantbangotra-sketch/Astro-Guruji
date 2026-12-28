@@ -882,7 +882,7 @@ async def serve_acharya_console():
     return FileResponse(os.path.join(ROOT_DIR, "static", "acharya.html"), media_type="text/html; charset=utf-8")
 
 
-def _rate_limit_or_429(request: Request, bucket: str, max_req: int, win_sec: int, identity: str = None):
+def _rate_limit_or_429(request: Request, bucket: str, max_req: int, win_sec: int, identity: str | None = None):
     ident = identity or rate_limiter.get_client_ip(request)
     allowed, retry_after = rate_limiter.check_limit(bucket, ident, max_req, win_sec)
     if not allowed:

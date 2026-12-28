@@ -2674,22 +2674,35 @@
           if (pBannerEl) pBannerEl.textContent = `Pada ${curPada.code}: ${curPada.deity} — ${curPada.effect || ""}`;
         }
         document.getElementById("vastuMeasureGuide").textContent = `${localRule.stand_instruction || ""} ${localRule.hold_instruction || ""}`.trim();
-        const cueEl = document.getElementById("vastuDirectionCue");
+        const cueEl = document.getElementById("vastuTurnCue");
         const vTitleEl = document.getElementById("vastuVerdictTitle");
-        const ringEl = document.getElementById("compassOuterRing");
+        const ringEl = document.getElementById("vastuWheelRing");
+        const vTextEl = document.getElementById("vastuVerdictText");
         const turnArrow = bestDelta > 0 ? "Turn Right ↷" : "Turn Left ↶";
-        if (inAvoid) {
-          if (ringEl) ringEl.style.boxShadow = "0 0 0 2px rgba(251, 113, 133, 0.75), 0 0 26px rgba(251, 113, 133, 0.35)";
-          if (cueEl) cueEl.textContent = `Avoid Sector · ${turnArrow} ${Math.round(Math.abs(bestDelta))}°`;
-          if (vTitleEl) vTitleEl.textContent = `Avoid Zone (${nearest.code}${curPada ? " · " + curPada.code : ""})`;
-        } else if (isLocked) {
-          if (ringEl) ringEl.style.boxShadow = "0 0 0 2px rgba(52, 211, 153, 0.85), 0 0 28px rgba(52, 211, 153, 0.42)";
-          if (cueEl) cueEl.textContent = "Aligned inside auspicious sector";
-          if (vTitleEl) vTitleEl.textContent = `Aligned (${nearest.code})`;
+        const _applyLocalVastuDom = () => {
+          if (inAvoid) {
+            if (ringEl) ringEl.style.boxShadow = "0 0 0 2px rgba(251, 113, 133, 0.75), 0 0 26px rgba(251, 113, 133, 0.35)";
+            if (cueEl) cueEl.textContent = `Avoid Sector · ${turnArrow} ${Math.round(Math.abs(bestDelta))}°`;
+            if (vTitleEl) vTitleEl.textContent = `Avoid Zone (${nearest.code}${curPada ? " · " + curPada.code : ""})`;
+            if (vTextEl && localRule.saral_avoid) vTextEl.textContent = localRule.saral_avoid;
+          } else if (isLocked) {
+            if (ringEl) ringEl.style.boxShadow = "0 0 0 2px rgba(52, 211, 153, 0.85), 0 0 28px rgba(52, 211, 153, 0.42)";
+            if (cueEl) cueEl.textContent = "Aligned inside auspicious sector";
+            if (vTitleEl) vTitleEl.textContent = `Aligned (${nearest.code})`;
+            if (vTextEl && localRule.saral_aligned) vTextEl.textContent = localRule.saral_aligned;
+          } else {
+            if (ringEl) ringEl.style.boxShadow = "";
+            if (cueEl) cueEl.textContent = `${turnArrow} ${Math.round(Math.abs(bestDelta))}° (${Math.round(distB)}° to zone edge)`;
+            if (vTitleEl) vTitleEl.textContent = `${nearest.code}${curPada ? " · " + curPada.code : ""}`;
+          }
+        };
+        if (typeof requestAnimationFrame === "function") {
+          if (!window._vastuRafPending) {
+            window._vastuRafPending = true;
+            requestAnimationFrame(() => { window._vastuRafPending = false; _applyLocalVastuDom(); });
+          }
         } else {
-          if (ringEl) ringEl.style.boxShadow = "";
-          if (cueEl) cueEl.textContent = `${turnArrow} ${Math.round(Math.abs(bestDelta))}° (${Math.round(distB)}° to zone edge)`;
-          if (vTitleEl) vTitleEl.textContent = `${nearest.code}${curPada ? " · " + curPada.code : ""}`;
+          _applyLocalVastuDom();
         }
         if (isLocked && !wasVastuAligned && USER_HAS_INTERACTED) playVastuLockChime();
         wasVastuAligned = isLocked;
@@ -3721,10 +3734,11 @@
         clearEl(diffBox);
         diffBox.classList.add("hidden");
 
-        if (scan.match_result && scan.match_result.verdict === "same_hand_verified") {
-          matchBanner.textContent = `✓ ${scan.match_result.verdict_label}: ${scan.match_result.label} (${scan.match_result.match_pct}% match)`;
+        const mr = scan.match_result;
+        if (mr && (mr.verdict === "high_similarity" || mr.verdict === "same_hand_verified")) {
+          matchBanner.textContent = `✓ ${mr.verdict_label}: ${mr.label} (${mr.match_pct}% visual similarity — experimental)`;
           saveBar.classList.add("hidden");
-          const diff = scan.match_result.diff;
+          const diff = mr.diff;
           if (diff && (diff.stable.length || diff.changed.length || diff.measurement_uncertainty.length)) {
             diffBox.classList.remove("hidden");
             [...diff.stable.slice(0, 2), ...diff.changed.slice(0, 2), ...diff.measurement_uncertainty.slice(0, 1)].forEach(line => {
@@ -3733,8 +3747,11 @@
               diffBox.appendChild(p);
             });
           }
-        } else if (scan.match_result && scan.match_result.verdict === "possible_match") {
-          matchBanner.textContent = `~ ${scan.match_result.verdict_label}: ${scan.match_result.label} (${scan.match_result.match_pct}%)`;
+        } else if (mr && mr.verdict === "possible_match") {
+          matchBanner.textContent = `~ ${mr.verdict_label}: ${mr.label} (${mr.match_pct}%)`;
+          saveBar.classList.remove("hidden");
+        } else if (mr && (mr.verdict === "different_hand" || mr.verdict === "incompatible")) {
+          matchBanner.textContent = `${mr.verdict_label || "Different palm detected"} (${mr.match_pct || 0}%). Save locally if you want to remember this hand.`;
           saveBar.classList.remove("hidden");
         } else {
           const sigId = scan.biometric_signature ? scan.biometric_signature.signature_hash : "NEW";

@@ -1500,8 +1500,10 @@ def expire_stale_consultations(ttl_hours=72):
         return cur.rowcount
 
 
-def list_acharya_queue(acharya_user_id):
+def list_acharya_queue(acharya_user_id, limit=60, offset=0):
     _ensure_ready()
+    lim = max(1, min(100, int(limit or 60)))
+    off = max(0, int(offset or 0))
     try:
         expire_stale_consultations(ttl_hours=72)
     except Exception:
@@ -1515,11 +1517,11 @@ def list_acharya_queue(acharya_user_id):
             JOIN users su ON su.id = c.seeker_user_id
             LEFT JOIN acharya_profiles ap ON ap.user_id = c.assigned_acharya_id
             WHERE (c.routing_mode = 'queue' AND c.status = 'open' AND c.assigned_acharya_id IS NULL)
-               OR c.assigned_acharya_id = ?
+               OR (c.assigned_acharya_id = ? AND c.status NOT IN ('closed', 'cancelled'))
             ORDER BY c.created_at ASC
-            LIMIT 60
+            LIMIT ? OFFSET ?
             """,
-            (acharya_user_id,),
+            (acharya_user_id, lim, off),
         ).fetchall()
     out = []
     for r in rows:
@@ -1614,35 +1616,72 @@ def close_consultation(consultation_id, final_status="closed"):
 # ----------------------------- Guest Import / Export / Account Deletion -----------------------------
 
 def import_guest_bundle(user_id, bundle):
+    """
+    Idempotently import consented guest profiles, palms, and Vastu maps.
+    Skips unconsented or raw-image palms cleanly without aborting valid profiles or Vastu maps.
+    """
     if not isinstance(bundle, dict):
-        return {"profiles": 0, "palms": 0, "vastu_maps": 0}
-    imported = {"profiles": 0, "palms": 0, "vastu_maps": 0}
-    prof = bundle.get("profile")
-    if isinstance(prof, dict) and prof.get("date") and prof.get("time"):
-        upsert_profile(user_id, {**prof, "is_default": True})
+        return {"profiles": 0, "palms": 0, "vastu_maps": 0, "skipped_palms": 0}
+    imported = {"profiles": 0, "palms": 0, "vastu_maps": 0, "skipped_palms": 0}
+
+    existing_profiles = list_profiles(user_id)
+    seen_prof_sigs = {
+        (p["name"].strip().lower(), p["date"], p["time"], p["city"].strip().lower())
+        for p in existing_profiles
+    }
+
+    def _try_import_profile(p_obj, mark_default=False):
+        if not isinstance(p_obj, dict) or not p_obj.get("date") or not p_obj.get("time"):
+            return
+        sig = (
+            str(p_obj.get("name") or "Seeker").strip().lower(),
+            str(p_obj.get("date") or p_obj.get("birth_date") or "").strip(),
+            str(p_obj.get("time") or p_obj.get("birth_time") or "").strip(),
+            str(p_obj.get("city") or "Delhi").strip().lower(),
+        )
+        if sig in seen_prof_sigs:
+            return
+        payload = {**p_obj, "is_default": True} if mark_default else dict(p_obj)
+        upsert_profile(user_id, payload)
+        seen_prof_sigs.add(sig)
         imported["profiles"] += 1
+
+    _try_import_profile(bundle.get("profile"), mark_default=True)
     for p in bundle.get("profiles") or []:
-        if isinstance(p, dict) and p.get("date") and p.get("time"):
-            upsert_profile(user_id, p)
-            imported["profiles"] += 1
+        _try_import_profile(p, mark_default=False)
+
     for palm in bundle.get("palms") or bundle.get("palm_records") or []:
-        if isinstance(palm, dict) and (palm.get("palm_id") or palm.get("signature_hash")) and not _has_raw_image(palm):
+        if not isinstance(palm, dict) or not (palm.get("palm_id") or palm.get("signature_hash")):
+            continue
+        if palm.get("consent_granted") is not True or _has_raw_image(palm):
+            imported["skipped_palms"] += 1
+            continue
+        try:
             upsert_palm_record(user_id, palm)
             imported["palms"] += 1
+        except ValueError:
+            imported["skipped_palms"] += 1
+
     raw_maps = bundle.get("vastu_maps") or []
     if isinstance(raw_maps, list):
         for vm in raw_maps:
             if isinstance(vm, dict) and isinstance(vm.get("items"), list) and vm["items"]:
-                upsert_vastu_map(user_id, vm)
-                imported["vastu_maps"] += 1
+                try:
+                    upsert_vastu_map(user_id, vm)
+                    imported["vastu_maps"] += 1
+                except ValueError:
+                    pass
     elif isinstance(raw_maps, dict):
         for key, items in raw_maps.items():
             if isinstance(items, list) and items:
                 parts = str(key).split("::", 1)
                 ptype = parts[0] or "Home"
                 flr = parts[1] if len(parts) > 1 else "Ground Floor"
-                upsert_vastu_map(user_id, {"property_type": ptype, "floor_label": flr, "property_name": f"{ptype} · {flr}", "items": items})
-                imported["vastu_maps"] += 1
+                try:
+                    upsert_vastu_map(user_id, {"property_type": ptype, "floor_label": flr, "property_name": f"{ptype} · {flr}", "items": items})
+                    imported["vastu_maps"] += 1
+                except ValueError:
+                    pass
     return imported
 
 

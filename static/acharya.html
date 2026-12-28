@@ -414,7 +414,11 @@
       } else {
         cp.textContent = "AI Copilot brief is being prepared or unavailable.";
       }
-      document.getElementById("achReplyText").value = c.acharya_reply || "";
+      const replyBox = document.getElementById("achReplyText");
+      if (window._LAST_RENDERED_CID !== c.id) {
+        replyBox.value = c.acharya_reply || "";
+        window._LAST_RENDERED_CID = c.id;
+      }
     }
 
     async function loadQueue() {
@@ -608,7 +612,7 @@
       const reply = document.getElementById("achReplyText").value.trim();
       if (!reply) return;
       const r = await fetch(`/api/acharya/consultations/${SELECTED_CID}/reply`, { method:"POST", headers:{"Content-Type":"application/json"}, credentials:"same-origin", body: JSON.stringify({ reply, close_session: closeSession }) });
-      if (r.ok) { showToast(closeSession ? "Reply sent and session closed." : "Reply sent."); await loadQueue(); }
+      if (r.ok) { window._LAST_RENDERED_CID = null; showToast(closeSession ? "Reply sent and session closed." : "Reply sent."); await loadQueue(); }
     }
     document.getElementById("btnSendReplyOpen").onclick = () => submitReply(false);
     document.getElementById("btnSendReplyClose").onclick = () => submitReply(true);
