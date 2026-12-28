@@ -49,6 +49,7 @@ PY_MODULES = [
     "scripts/hastarekha_rules.py",
     "scripts/vastu_engine.py",
     "scripts/promote_admin.py",
+    "scripts/migrate.py",
     "scripts/pre_push_check.py",
 ]
 

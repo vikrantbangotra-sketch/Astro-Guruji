@@ -240,6 +240,67 @@ def _expand_query_terms(query):
     return groups
 
 
+_REF_CHUNKS_CACHE = None
+
+
+def _load_reference_chunks(ref_dir):
+    """Lazily parse and cache sanitized reference chunks once per process (P1-10)."""
+    global _REF_CHUNKS_CACHE
+    if _REF_CHUNKS_CACHE is not None:
+        return _REF_CHUNKS_CACHE
+    import safety_guard
+    all_chunks = []
+    if os.path.isdir(ref_dir):
+        for fname in sorted(os.listdir(ref_dir)):
+            if not fname.endswith(".md"):
+                continue
+            fpath = os.path.join(ref_dir, fname)
+            with open(fpath, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+            cur_heading = fname
+            cur_start = 1
+            cur_lines = []
+            skip_section = False
+            for idx, line in enumerate(lines, start=1):
+                stripped = line.strip()
+                if stripped.startswith("#"):
+                    if cur_lines and not skip_section:
+                        body = "".join(cur_lines).strip()
+                        all_chunks.append((fname, cur_start, cur_heading, cur_heading.lower(), body, body.lower()))
+                    skip_section = safety_guard.is_restricted_reference_line(stripped)
+                    cur_heading = stripped.lstrip("# ").strip()
+                    cur_start = idx
+                    cur_lines = [] if skip_section else [line]
+                    continue
+                if skip_section or safety_guard.is_restricted_reference_line(line):
+                    continue
+                cur_lines.append(line)
+            if cur_lines and not skip_section:
+                body = "".join(cur_lines).strip()
+                all_chunks.append((fname, cur_start, cur_heading, cur_heading.lower(), body, body.lower()))
+    _REF_CHUNKS_CACHE = all_chunks
+    return _REF_CHUNKS_CACHE
+
+
+def _center_snippet(body, body_low, term_groups, width=480):
+    """Extract a match-centered snippet around the earliest matching term."""
+    if len(body) <= width:
+        return body
+    earliest = None
+    for alts in term_groups:
+        for a in alts:
+            pos = body_low.find(a)
+            if pos >= 0 and (earliest is None or pos < earliest):
+                earliest = pos
+    if earliest is None or earliest < 120:
+        return body[:width]
+    start = max(0, earliest - 120)
+    end = min(len(body), start + width)
+    prefix = "..." if start > 0 else ""
+    suffix = "..." if end < len(body) else ""
+    return f"{prefix}{body[start:end].strip()}{suffix}"
+
+
 def _tool_search_references(args):
     import safety_guard
     query = str(args.get("query") or "").strip().lower()
@@ -258,54 +319,22 @@ def _tool_search_references(args):
         return {"query": query, "matches": []}
 
     scored = []
-    for fname in sorted(os.listdir(ref_dir)):
-        if not fname.endswith(".md"):
+    for fname, start_line, heading, h_low, body, b_low in _load_reference_chunks(ref_dir):
+        score = 0.0
+        matched_groups = 0
+        for alts in term_groups:
+            in_h = any(a in h_low for a in alts)
+            in_b = any(a in b_low for a in alts)
+            if in_h or in_b:
+                matched_groups += 1
+                score += (3.0 if in_h else 0.0) + (1.0 if in_b else 0.0)
+        if matched_groups == 0:
             continue
-        fpath = os.path.join(ref_dir, fname)
-        with open(fpath, "r", encoding="utf-8") as f:
-            lines = f.readlines()
-
-        # Chunk markdown by ## / ### headings while skipping restricted longevity/maraka sections
-        chunks = []
-        cur_heading = fname
-        cur_start = 1
-        cur_lines = []
-        skip_section = False
-        for idx, line in enumerate(lines, start=1):
-            stripped = line.strip()
-            if stripped.startswith("#"):
-                if cur_lines and not skip_section:
-                    chunks.append((cur_heading, cur_start, "".join(cur_lines).strip()))
-                skip_section = safety_guard.is_restricted_reference_line(stripped)
-                cur_heading = stripped.lstrip("# ").strip()
-                cur_start = idx
-                cur_lines = [] if skip_section else [line]
-                continue
-            if skip_section or safety_guard.is_restricted_reference_line(line):
-                continue
-            cur_lines.append(line)
-        if cur_lines and not skip_section:
-            chunks.append((cur_heading, cur_start, "".join(cur_lines).strip()))
-
-        for heading, start_line, body in chunks:
-            h_low = heading.lower()
-            b_low = body.lower()
-            score = 0.0
-            matched_groups = 0
-            for alts in term_groups:
-                in_h = any(a in h_low for a in alts)
-                in_b = any(a in b_low for a in alts)
-                if in_h or in_b:
-                    matched_groups += 1
-                    score += (3.0 if in_h else 0.0) + (1.0 if in_b else 0.0)
-            if matched_groups == 0:
-                continue
-            # Prefer chunks matching ALL query term groups
-            if matched_groups == len(term_groups):
-                score += 5.0
-            elif len(term_groups) > 1 and matched_groups < max(1, len(term_groups) - 1):
-                continue
-            scored.append((score, fname, start_line, heading, body[:480]))
+        if matched_groups == len(term_groups):
+            score += 5.0
+        elif len(term_groups) > 1 and matched_groups < max(1, len(term_groups) - 1):
+            continue
+        scored.append((score, fname, start_line, heading, _center_snippet(body, b_low, term_groups, 480)))
 
     scored.sort(key=lambda x: (-x[0], x[1], x[2]))
     hits = [

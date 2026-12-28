@@ -630,15 +630,17 @@ def _astro_vastu_overlay(chart_data, zone_code):
 
 
 # Separate facing vs location azimuth targets for dual-measurement items (P1-24)
+# Keys strictly match ITEMS_40 keys.
 MODE_TARGETS_SPLIT = {
     "sofa_seating": {"facing": [0.0, 90.0], "location": [180.0, 270.0, 225.0], "avoid_facing": [180.0], "avoid_location": [45.0]},
     "kitchen_stove": {"facing": [90.0], "location": [135.0], "avoid_facing": [180.0], "avoid_location": [45.0, 225.0]},
     "toilet_seat": {"facing": [0.0, 180.0], "location": [202.5, 292.5, 315.0], "avoid_facing": [90.0, 45.0], "avoid_location": [45.0, 0.0, 90.0]},
     "work_chair": {"facing": [0.0, 45.0, 90.0], "location": [225.0, 270.0, 180.0], "avoid_facing": [180.0], "avoid_location": [112.5]},
-    "study_table": {"facing": [45.0, 90.0, 0.0], "location": [247.5, 90.0, 45.0], "avoid_facing": [180.0], "avoid_location": [202.5]},
-    "cash_locker": {"facing": [0.0, 90.0], "location": [225.0, 180.0, 270.0], "avoid_facing": [180.0], "avoid_location": [45.0, 202.5]},
-    "puja_mandir": {"facing": [45.0, 90.0, 0.0], "location": [45.0, 22.5, 67.5], "avoid_facing": [180.0], "avoid_location": [225.0, 180.0]},
+    "study_desk": {"facing": [45.0, 90.0, 0.0], "location": [247.5, 90.0, 45.0], "avoid_facing": [180.0], "avoid_location": [202.5]},
+    "locker": {"facing": [0.0, 90.0], "location": [225.0, 180.0, 270.0], "avoid_facing": [180.0], "avoid_location": [45.0, 202.5]},
+    "meditation": {"facing": [45.0, 90.0, 0.0], "location": [45.0, 22.5, 67.5], "avoid_facing": [180.0], "avoid_location": [225.0, 180.0]},
     "dining_table": {"facing": [90.0, 0.0, 270.0], "location": [270.0, 90.0], "avoid_facing": [180.0], "avoid_location": [225.0]},
+    "yoga_exercise": {"facing": [45.0, 90.0, 0.0], "location": [45.0, 90.0, 0.0], "avoid_facing": [180.0], "avoid_location": [225.0]},
 }
 
 

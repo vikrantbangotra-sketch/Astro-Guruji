@@ -2829,6 +2829,12 @@ def compute(args):
         "active_yogini": active_yogini_info,
     }
 
+    if eph_backend != "swisseph":
+        result["accuracy_warning"] = (
+            "Computed using the built-in analytical Meeus/VSOP87 fallback ephemeris because Swiss Ephemeris is unavailable; "
+            "planetary degrees may vary slightly from high-precision Swiss Ephemeris tables."
+        )
+
     if getattr(args, "prashna", False):
         result["prashna_tajika"] = compute_prashna_tajika(recs, lagna_sign)
 

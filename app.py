@@ -678,11 +678,32 @@ import acharya_service as acs  # noqa: E402
 import llm_proxy  # noqa: E402
 
 
+async def _ttl_sweeper_loop():
+    """Periodic background retention sweeper (DPDP Act 2023) every 15 minutes."""
+    while True:
+        try:
+            await asyncio.sleep(900)
+            await anyio.to_thread.run_sync(db.expire_stale_consultations, 72)
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            print(f"[app] TTL sweeper warning: {type(exc).__name__}", file=sys.stderr, flush=True)
+
+
 @asynccontextmanager
 async def _lifespan(_app):
     db.init_db()
     rate_limiter.validate_runtime_config()
-    yield
+    sweeper = asyncio.create_task(_ttl_sweeper_loop())
+    try:
+        yield
+    finally:
+        sweeper.cancel()
+        try:
+            await sweeper
+        except asyncio.CancelledError:
+            pass
+        db.close_pool()
 
 
 _IS_PROD = (os.environ.get("APP_ENV") or "").strip().lower() == "production"
@@ -814,6 +835,24 @@ async def _unhandled_exception_handler(request: Request, exc: Exception):
 
 # ----------------------------- Health, Assets & QR Code -----------------------------
 
+@api.get("/livez")
+async def livez():
+    """Fast zero-DB liveness probe for load balancers and container orchestrators."""
+    return {"status": "alive"}
+
+
+@api.get("/readyz")
+async def readyz():
+    """Readiness probe verifying database connectivity."""
+    try:
+        ok = await anyio.to_thread.run_sync(db.check_db_ready)
+        if ok:
+            return {"status": "ready", "db": db.get_backend_name(), "pool": db.get_pool_status()}
+    except Exception:
+        pass
+    return JSONResponse({"status": "not_ready"}, status_code=503)
+
+
 @api.get("/health")
 async def health():
     return {
@@ -920,6 +959,7 @@ async def serve_static_vendor(filename: str):
 @api.get("/terms")
 @api.get("/refund")
 @api.get("/contact")
+@api.get("/grievance")
 async def serve_legal_pages():
     return FileResponse(os.path.join(ROOT_DIR, "static", "legal.html"), media_type="text/html; charset=utf-8")
 
@@ -1736,12 +1776,13 @@ async def consultations_create(request: Request):
 
     def _copilot_bg():
         try:
-            draft = acs.generate_acharya_copilot_draft(consult["question_text"], consult.get("shared_snapshot") or {})
-            db.set_consultation_ai_draft(consult["id"], draft)
+            # P1-6: Fire push notification immediately before potentially slow LLM Copilot synthesis
             if consult.get("assigned_acharya_id"):
                 ap = db.get_acharya_profile(consult["assigned_acharya_id"])
                 if ap and ap.get("fcm_token"):
                     acs.send_fcm_alert(ap["fcm_token"], "New Seeker Consultation", consult["question_text"][:120], {"consultation_id": consult["id"]})
+            draft = acs.generate_acharya_copilot_draft(consult["question_text"], consult.get("shared_snapshot") or {})
+            db.set_consultation_ai_draft(consult["id"], draft)
         except Exception as exc:
             print(f"[app] Copilot worker error: {type(exc).__name__}", file=sys.stderr, flush=True)
 

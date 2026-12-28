@@ -228,8 +228,50 @@ def _post_json(url, payload, headers, timeout=DEFAULT_TIMEOUT_SEC):
 
 
 def _compact_result(res):
+    """Compact tool responses for LLM context windows (reduces 101 KB cast_chart to ~1.5 KB)."""
     if not isinstance(res, dict):
         return res
+    if "planets" in res and "lagna" in res:
+        planets = res.get("planets") or []
+        pl_list = []
+        if isinstance(planets, list):
+            for p in planets[:10]:
+                if isinstance(p, dict):
+                    pl_list.append({
+                        "body": p.get("body") or p.get("name"),
+                        "house": p.get("house"),
+                        "sign": p.get("sign"),
+                        "dignity": p.get("dignity"),
+                        "retro": bool(p.get("retro")),
+                    })
+        yogas = [
+            {"name": y.get("name"), "saral": (y.get("description_saral") or "")[:140]}
+            for y in (res.get("yogas") or [])[:6]
+            if isinstance(y, dict)
+        ]
+        sav_raw = (res.get("ashtakavarga") or {}).get("sarvashtakavarga_by_house") or {}
+        sav_compact = {
+            k: (v.get("bindus") if isinstance(v, dict) else v)
+            for k, v in sav_raw.items()
+        }
+        digest = {
+            "schema_version": "1.0",
+            "input": res.get("input"),
+            "lagna": {
+                "sign": (res.get("lagna") or {}).get("sign"),
+                "lord": (res.get("lagna") or {}).get("lord"),
+                "deg": (res.get("lagna") or {}).get("deg"),
+            },
+            "janma_nakshatra": res.get("janma_nakshatra"),
+            "planets": pl_list,
+            "active_dasa": res.get("active_dasa"),
+            "active_yogini": res.get("active_yogini"),
+            "yogas": yogas,
+            "sav_houses": sav_compact,
+        }
+        if res.get("accuracy_warning"):
+            digest["accuracy_warning"] = res["accuracy_warning"]
+        return digest
     out = dict(res)
     out.pop("all_windows", None)
     out.pop("vargas", None)
@@ -283,7 +325,28 @@ def _run_gemini_loop(cfg, system_prompt, question, context_str, tools, history, 
                 data = _post_json(url, payload, headers, timeout=req_timeout)
             else:
                 raise
-        cand = data["candidates"][0]["content"]
+        cands = data.get("candidates") or []
+        prompt_block = (data.get("promptFeedback") or {}).get("blockReason")
+        if not cands or prompt_block:
+            return {
+                "answer": (
+                    "I cannot answer that phrasing directly under safety guidelines. "
+                    "Please rephrase your question constructively around your chart themes, daily Muhurat, or Vastu balance."
+                ),
+                "tools_used": tools_used,
+                "backend": f"gemini:{model}:safety_refusal",
+            }
+        first_cand = cands[0]
+        if first_cand.get("finishReason") in ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT") and not (first_cand.get("content") or {}).get("parts"):
+            return {
+                "answer": (
+                    "I cannot answer that phrasing directly under safety guidelines. "
+                    "Please rephrase your question constructively around your chart themes, daily Muhurat, or Vastu balance."
+                ),
+                "tools_used": tools_used,
+                "backend": f"gemini:{model}:safety_refusal",
+            }
+        cand = first_cand.get("content") or {"role": "model", "parts": []}
         contents.append(cand)
         parts = cand.get("parts", [])
         calls = [p["functionCall"] for p in parts if "functionCall" in p]

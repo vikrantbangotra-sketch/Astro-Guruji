@@ -112,6 +112,9 @@ def _get_pg_pool(url):
             conninfo=norm,
             min_size=1,
             max_size=int(os.environ.get("DB_POOL_MAX", "10")),
+            timeout=10.0,
+            max_lifetime=1800.0,
+            max_idle=300.0,
             kwargs={"row_factory": dict_row},
             open=True,
         )
@@ -119,6 +122,26 @@ def _get_pg_pool(url):
         return _pg_pool
     except Exception:
         return None
+
+
+def close_pool():
+    """Gracefully close the PostgreSQL connection pool during server shutdown."""
+    global _pg_pool, _pg_pool_url
+    if _pg_pool is not None:
+        try:
+            _pg_pool.close()
+        except Exception:
+            pass
+        _pg_pool = None
+        _pg_pool_url = None
+
+
+def check_db_ready():
+    """Lightweight readiness probe executing SELECT 1 against active DB."""
+    _ensure_ready()
+    with _db_conn() as conn:
+        row = _exec(conn, "SELECT 1 AS ok").fetchone()
+    return row is not None
 
 
 @contextlib.contextmanager
@@ -1295,6 +1318,73 @@ def _sanitize_chart_snapshot(raw_chart):
     return out if out else None
 
 
+def _clean_text(val, max_len=120):
+    return re.sub(r"[<>]", "", str(val or "").strip())[:max_len]
+
+
+def _sanitize_palm_snapshot(raw_palm):
+    """Strict whitelist sanitizer for consented palm snapshots shared with an Acharya (P0-1)."""
+    if not isinstance(raw_palm, dict):
+        return None
+    out = {}
+    side = str(raw_palm.get("side") or "unknown").strip().lower()
+    if side in ("left", "right", "unknown"):
+        out["side"] = side
+    quality = str(raw_palm.get("quality") or "").strip().lower()
+    if quality in ("ok", "partial", "retake"):
+        out["quality"] = quality
+    if isinstance(raw_palm.get("summary"), str) and raw_palm["summary"].strip():
+        out["summary"] = _clean_text(raw_palm["summary"], 400)
+    findings = raw_palm.get("findings")
+    if isinstance(findings, list):
+        safe_f = []
+        for item in findings[:16]:
+            if isinstance(item, dict):
+                safe_f.append({
+                    "line": _clean_text(item.get("line") or item.get("name"), 40),
+                    "text": _clean_text(item.get("text") or item.get("observation"), 240),
+                })
+            elif isinstance(item, str) and item.strip():
+                safe_f.append({"line": "observation", "text": _clean_text(item, 240)})
+        if safe_f:
+            out["findings"] = safe_f
+    return out if out else None
+
+
+def _sanitize_vastu_snapshot(raw_vastu):
+    """Strict whitelist sanitizer for consented Vastu snapshots shared with an Acharya (P0-1)."""
+    if isinstance(raw_vastu, list):
+        raw_vastu = {"items": raw_vastu}
+    if not isinstance(raw_vastu, dict):
+        return None
+    out = {}
+    if raw_vastu.get("property_name"):
+        out["property_name"] = _clean_text(raw_vastu["property_name"], 80)
+    if raw_vastu.get("property_type"):
+        out["property_type"] = _clean_text(raw_vastu["property_type"], 40)
+    if raw_vastu.get("floor_label"):
+        out["floor_label"] = _clean_text(raw_vastu["floor_label"], 40)
+    items = raw_vastu.get("items")
+    if isinstance(items, list):
+        safe_items = []
+        for it in items[:40]:
+            if not isinstance(it, dict):
+                continue
+            try:
+                heading = round(float(it.get("heading", 0.0)) % 360.0, 1)
+            except (TypeError, ValueError):
+                heading = 0.0
+            safe_items.append({
+                "item": _clean_text(it.get("item") or it.get("key"), 40),
+                "heading": heading,
+                "zone": _clean_text(it.get("zone") or it.get("zone_code"), 24),
+                "status": _clean_text(it.get("status"), 24),
+            })
+        if safe_items:
+            out["items"] = safe_items
+    return out if out else None
+
+
 def _slot_matches_availability(start_utc_dt, end_utc_dt, slot_min, avail_rows):
     """Verify requested slot falls inside an enabled availability window in IST on the slot grid."""
     start_ist = start_utc_dt.astimezone(_IST_TZ)
@@ -1364,9 +1454,13 @@ def create_consultation(seeker_user_id, payload):
         if clean_chart:
             filtered_snap["chart"] = clean_chart
     if safe_consent["palm"] and raw_snap.get("palm"):
-        filtered_snap["palm"] = _strip_raw_images(raw_snap["palm"])
+        clean_palm = _sanitize_palm_snapshot(raw_snap["palm"])
+        if clean_palm:
+            filtered_snap["palm"] = clean_palm
     if safe_consent["vastu"] and raw_snap.get("vastu"):
-        filtered_snap["vastu"] = _strip_raw_images(raw_snap["vastu"])
+        clean_vastu = _sanitize_vastu_snapshot(raw_snap["vastu"])
+        if clean_vastu:
+            filtered_snap["vastu"] = clean_vastu
 
     cid = "cns_" + uuid.uuid4().hex[:16]
     room = f"gk-{cid}"
@@ -1529,10 +1623,12 @@ def list_acharya_queue(acharya_user_id, limit=60, offset=0):
         is_assigned_to_me = (d.get("assigned_acharya_id") == acharya_user_id)
         item = _format_consultation(r, include_ai_draft=is_assigned_to_me)
         if not is_assigned_to_me:
-            # DPDP minimisation: hide full seeker snapshot & AI brief until Acharya claims ticket
+            # DPDP minimisation: mask seeker identity and hide full snapshot/question until Acharya claims ticket
+            item["seeker_name"] = "Seeker"
             item["shared_snapshot"] = {}
             item["ai_draft"] = None
             item["question_preview"] = (item.get("question_text") or "")[:160]
+            item["question_text"] = item["question_preview"]
             item["is_preview"] = True
         else:
             item["is_preview"] = False
