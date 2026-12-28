@@ -2,6 +2,14 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 docs/AUDIT_*.md
+docs/REMEDIATION_*.md
+.tools/
+node_modules/
+.lighthouseci/
+playwright-report/
+test-results/
+.mypy_cache/
+.ruff_cache/
 .env
 .env.*
 !.env.example

@@ -15,6 +15,20 @@ tests/
 mobile/
 mobile-acharya/
 .github/
+.tools/
+node_modules/
+.lighthouseci/
+playwright-report/
+test-results/
+.mypy_cache/
+.ruff_cache/
+requirements-dev.txt
+package.json
+package-lock.json
+tailwind.config.js
+static/css/tailwind.input.css
+client_secret_*.json
+Client Id.docx
 *.jpeg
 *.jpg
 *.png

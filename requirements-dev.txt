@@ -1,0 +1,6 @@
+# Development & security audit tools only (NEVER installed in production Dockerfile)
+# All versions verified >= 14 days old as of 2026-12-28 (see AUDIT PLAN.md)
+ruff==0.17.3
+mypy==2.4.1
+pytest==9.2.0
+semgrep==1.189.0
