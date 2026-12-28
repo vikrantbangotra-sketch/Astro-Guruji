@@ -113,7 +113,7 @@ def test_p1_28_self_hosted_tailwind_and_zero_gstatic_runtime():
     assert "text/css" in r_css.headers.get("content-type", "")
     assert len(r_css.content) > 5000
 
-    for fname in ("website.html", "index.html", "gajkesari.html", "acharya.html"):
+    for fname in ("website.html", "index.html", "acharya.html"):
         html = open(os.path.join(ROOT, "static", fname), "r", encoding="utf-8").read()
         assert "gstatic.com/antigravity" not in html, f"External Tailwind runtime still present in {fname}"
         assert "/static/css/tailwind.min.css" in html, f"Self-hosted Tailwind link missing in {fname}"

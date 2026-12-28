@@ -23,8 +23,6 @@ let manifest = fs.readFileSync(MANIFEST_PATH, "utf8");
 const additions = [
   `<uses-permission android:name="android.permission.CAMERA" />`,
   `<uses-permission android:name="android.permission.VIBRATE" />`,
-  `<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />`,
-  `<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />`,
   `<uses-feature android:name="android.hardware.camera" android:required="false" />`,
   `<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />`,
   `<uses-feature android:name="android.hardware.sensor.compass" android:required="false" />`,

@@ -122,9 +122,8 @@ def step_dockerfile_completeness():
 
 
 def step_frontend_js_and_sync():
-    idx_b = open(os.path.join(ROOT, "static", "index.html"), "rb").read()
-    gaj_b = open(os.path.join(ROOT, "static", "gajkesari.html"), "rb").read()
-    assert idx_b == gaj_b, "static/index.html and static/gajkesari.html are out of sync!"
+    assert os.path.isfile(os.path.join(ROOT, "static", "index.html")), "Missing static/index.html"
+    assert not os.path.exists(os.path.join(ROOT, "static", "gajkesari.html")), "Remove duplicate static/gajkesari.html (route /gajkesari.html serves static/index.html)"
     node_bin = shutil.which("node")
     if node_bin:
         js_check = (
@@ -137,7 +136,7 @@ def step_frontend_js_and_sync():
             "}"
         )
         subprocess.run([node_bin, "-e", js_check], cwd=ROOT, check=True)
-    print("[PASS] Step 2: Frontend JS syntax & mobile HTML parity OK")
+    print("[PASS] Step 2: Frontend JS syntax & single canonical mobile HTML OK")
 
 
 def step_pytest():

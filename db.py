@@ -91,15 +91,6 @@ def _adapt_sql(sql):
     return sql
 
 
-def _admin_email_set():
-    raw = os.environ.get("ADMIN_EMAILS") or ""
-    return {x.strip().lower() for x in raw.split(",") if x.strip()}
-
-
-def is_admin_email(email):
-    return str(email or "").strip().lower() in _admin_email_set()
-
-
 def _get_pg_pool(url):
     global _pg_pool, _pg_pool_url
     norm = _normalize_pg_url(url)

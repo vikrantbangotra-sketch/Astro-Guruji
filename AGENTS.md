@@ -49,7 +49,7 @@ Both [CLAUDE.md](./CLAUDE.md) and [GEMINI.md](./GEMINI.md) point here.
 
 ## Mandatory Pre Push Verification Gate
 Before running `git push` on ANY change, every agent and contributor MUST run and pass the full local verification suite:
-1. Run `python scripts/pre_push_check.py` (compiles all Python modules, runs `pytest -v tests/`, verifies frontend JS syntax and `static/index.html == static/gajkesari.html` byte parity, and executes the live 8 module Uvicorn HTTP end to end integration suite).
+1. Run `python scripts/pre_push_check.py` (compiles all Python modules, runs `pytest -v tests/`, verifies frontend JS syntax and single canonical `static/index.html`, and executes the live 8 module Uvicorn HTTP end to end integration suite).
 2. Inspect `git status` and scan `git diff` for secrets, personal test data, or accidental untracked artifacts before committing.
 3. For any UI or route change, also verify live browser rendering with zero uncaught console errors before pushing.
 4. Never push if any test, syntax check, live module check, or privacy scan fails.
