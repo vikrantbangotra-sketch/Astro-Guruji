@@ -898,18 +898,87 @@
         </div>
       </section>
 
-      <!-- TAB: ACHARYAS -->
-      <section id="wtab-acharyas" class="hidden space-y-4">
-        <div>
-          <h2 class="text-base font-semibold">Verified Acharyas</h2>
-          <p class="text-xs muted mt-0.5">Book human consultations grounded in classical texts.</p>
+      <!-- TAB: ACHARYAS (Live Approved Roster + Queue + Scheduler + Scoped Consent + Calls) -->
+      <section id="wtab-acharyas" class="hidden space-y-5">
+        <div class="bento-card p-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-base font-semibold">Verified Acharyas</h2>
+              <span id="waOnlineBadge" class="bento-well px-3 py-0.5 text-xs gold">0 Acharyas Online</span>
+            </div>
+            <p class="text-xs muted">Connect with Admin approved human Acharyas via question, scheduled slot, or live voice and video call.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="waBtnAskQueue" class="btn-gold px-4 py-2 text-xs">Ask First Available Acharya</button>
+            <a href="/acharya" class="btn-ghost px-3.5 py-2 text-xs no-underline">Acharya Portal</a>
+          </div>
         </div>
+
         <div id="waGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+        <div class="bento-card p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold">My Consultations &amp; Scheduled Calls</h3>
+            <button type="button" id="waBtnRefreshMine" class="btn-ghost px-3 py-1 text-xs">Refresh</button>
+          </div>
+          <div id="waMineList" class="space-y-2.5 text-xs muted">Sign in to view your submitted questions, Acharya replies, and call rooms.</div>
+        </div>
+
+        <div id="waCallModal" class="hidden bento-card p-5 space-y-3" style="border-color: var(--border-strong);">
+          <div class="flex items-center justify-between">
+            <div id="waCallStatus" class="text-xs gold font-medium">Connecting call...</div>
+            <button type="button" id="waBtnEndCall" class="btn-ghost px-3 py-1 text-xs" style="color: var(--warn);">End Call</button>
+          </div>
+          <div id="waCallMedia" class="grid grid-cols-2 gap-2"></div>
+        </div>
       </section>
+
+      <!-- Scoped Consent Modal for Asking or Booking an Acharya -->
+      <div id="waConsultModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(5,7,12,0.78); backdrop-filter: blur(10px);">
+        <div class="bento-card w-full max-w-md p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 id="wcmTitle" class="text-base font-semibold">Ask an Acharya</h3>
+              <div id="wcmSub" class="text-xs muted">Scoped per session consent</div>
+            </div>
+            <button type="button" onclick="document.getElementById('waConsultModal').classList.add('hidden')" class="btn-ghost px-2.5 py-1 text-xs">Close</button>
+          </div>
+          <form id="wcmForm" class="space-y-3 text-xs">
+            <div id="wcmSlotWrap" class="hidden space-y-1">
+              <label for="wcmSlotSelect" class="block muted">Available IST Slots</label>
+              <select id="wcmSlotSelect" class="field-input text-xs"></select>
+            </div>
+            <div>
+              <label for="wcmChannel" class="block muted mb-1">Consultation Type</label>
+              <select id="wcmChannel" class="field-input text-xs">
+                <option value="question">Written Question</option>
+                <option value="voice">Voice Call</option>
+                <option value="video">Video Call</option>
+              </select>
+            </div>
+            <div>
+              <label for="wcmQuestion" class="block muted mb-1">Your Question</label>
+              <textarea id="wcmQuestion" rows="3" required placeholder="Share what guidance you are seeking..." class="field-input text-xs"></textarea>
+            </div>
+            <div class="bento-well p-3 space-y-1.5">
+              <div class="font-medium gold">Choose what to share for this session</div>
+              <label class="flex items-center gap-2 cursor-pointer"><input id="wcmShareKundali" type="checkbox" checked /><span>Active Birth Chart (Kundali)</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input id="wcmSharePalm" type="checkbox" /><span>Structured Palm Observations (never raw photos)</span></label>
+              <label class="flex items-center gap-2 cursor-pointer"><input id="wcmShareVastu" type="checkbox" /><span>Saved Home Vastu Map</span></label>
+              <div class="text-[11px] muted">Access expires automatically once the Acharya closes this session.</div>
+            </div>
+            <div id="wcmErr" class="hidden px-3 py-2 rounded-lg" style="background: rgba(240,138,138,0.12); color: var(--warn);"></div>
+            <button type="submit" class="btn-gold w-full py-2.5 text-xs">Send Consultation Request</button>
+          </form>
+        </div>
+      </div>
 
       <footer class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs muted">
         <span class="flex items-center gap-1.5"><span data-sg="lock" data-sg-size="13"></span><span>thegajakesari.com · Shastra Grounded &amp; Zero Fear Charter</span></span>
-        <a href="/app" class="gold hover:underline">Switch to Mobile App View</a>
+        <div class="flex items-center gap-4">
+          <a href="/acharya" class="muted hover:underline">Acharya Portal</a>
+          <a href="/app" class="gold hover:underline">Switch to Mobile App View</a>
+        </div>
       </footer>
     </main>
 
@@ -950,21 +1019,10 @@
         </div>
         <p class="muted leading-snug">Live palm camera scanning and live magnetometer compass work best on your phone over HTTPS.</p>
         <div class="flex items-center gap-3 bento-well p-2.5">
-          <svg viewBox="0 0 42 42" class="w-12 h-12 shrink-0" aria-hidden="true">
-            <rect x="2" y="2" width="12" height="12" fill="none" stroke="#E5C57B" stroke-width="2" />
-            <rect x="5" y="5" width="6" height="6" fill="#E5C57B" />
-            <rect x="28" y="2" width="12" height="12" fill="none" stroke="#E5C57B" stroke-width="2" />
-            <rect x="31" y="5" width="6" height="6" fill="#E5C57B" />
-            <rect x="2" y="28" width="12" height="12" fill="none" stroke="#E5C57B" stroke-width="2" />
-            <rect x="5" y="31" width="6" height="6" fill="#E5C57B" />
-            <rect x="18" y="6" width="4" height="4" fill="#E5C57B" />
-            <rect x="20" y="16" width="4" height="4" fill="#E5C57B" />
-            <rect x="28" y="20" width="4" height="4" fill="#E5C57B" />
-            <rect x="18" y="28" width="6" height="4" fill="#E5C57B" />
-            <rect x="30" y="30" width="8" height="8" fill="none" stroke="#E5C57B" stroke-width="2" />
-          </svg>
+          <img id="rrQrImg" src="/api/qr?target=palm" alt="Scannable QR code for mobile app" class="w-16 h-16 rounded-lg shrink-0" style="background:#0D1016; border:1px solid rgba(229,197,123,0.28);" />
           <div class="min-w-0 space-y-1">
-            <div id="rrPhoneTargetLabel" class="font-medium truncate">Open /app#palm</div>
+            <div id="rrPhoneTargetLabel" class="font-medium truncate">Scan for /app#palm</div>
+            <div class="text-[11px] muted">Point phone camera to open</div>
             <button type="button" id="btnCopyMobileLink" class="btn-ghost px-2.5 py-1 text-[11px]">Copy Link</button>
           </div>
         </div>
@@ -1150,11 +1208,13 @@
         btn.classList.toggle("is-active", btn.getAttribute("data-wtab") === tab);
       });
       const phoneTarget = tab === "vastu" ? "/app#vastu" : "/app#palm";
-      document.getElementById("rrPhoneTargetLabel").textContent = `Open ${phoneTarget}`;
+      document.getElementById("rrPhoneTargetLabel").textContent = `Scan for ${phoneTarget}`;
+      const qrImg = document.getElementById("rrQrImg");
+      if (qrImg) qrImg.src = `/api/qr?target=${tab === "vastu" ? "vastu" : "palm"}`;
       if (tab === "muhurat") fetchMuhurat();
       if (tab === "kundali") { renderWkFamilyBar(); renderWebKundali(); }
       if (tab === "vastu") { loadVastuCatalog().then(() => evaluateVastu()); renderHomeVastu(); }
-      if (tab === "acharyas") fetchAcharyas();
+      if (tab === "acharyas") { fetchAcharyas(true); loadMyConsultations(); }
       if (tab === "palm") renderSavedPalms();
     }
     window.setWebTab = setWebTab;
@@ -1554,16 +1614,46 @@
       renderWebYogas();
     }
 
+    const BHAVA_MEANINGS = {
+      1: { saral: "Self, vitality, personality, and overall direction.", shastra: "Tanu Bhava (Kendra/Trikona): body, lagnesa strength, temperament." },
+      2: { saral: "Wealth, family values, speech, and food habits.", shastra: "Dhana Bhava (Maraka/Kutumba): accumulated wealth, vak, lineage." },
+      3: { saral: "Courage, communication, siblings, and daily initiative.", shastra: "Sahaja Bhava (Upachaya): parakrama, younger siblings, short journeys." },
+      4: { saral: "Home, peace of mind, mother, and property.", shastra: "Sukha Bhava (Kendra): matru, griha, vehicles, emotional foundation." },
+      5: { saral: "Creativity, intelligence, children, and learning.", shastra: "Putra Bhava (Trikona): purvapunya, buddhi, mantra, progeny." },
+      6: { saral: "Work routine, resilience, problem solving, and service.", shastra: "Ari Bhava (Dusthana/Upachaya): roga, rina, ripu, disciplined effort." },
+      7: { saral: "Partnerships, marriage, and one to one relationships.", shastra: "Kalatra Bhava (Kendra/Maraka): spouse, business alliances, public dealing." },
+      8: { saral: "Deep transformation, research, and shared resources.", shastra: "Randhra Bhava (Dusthana): sudden change, hidden knowledge, occult study." },
+      9: { saral: "Higher purpose, mentors, ethics, and long travel.", shastra: "Dharma Bhava (Trikona): bhagya, guru, pitru, philosophical wisdom." },
+      10: { saral: "Career, reputation, public responsibility, and impact.", shastra: "Karma Bhava (Kendra/Upachaya): profession, rajya, authority, deeds." },
+      11: { saral: "Gains, friendships, networks, and fulfilled goals.", shastra: "Labha Bhava (Upachaya): income, elder siblings, aspirations." },
+      12: { saral: "Rest, reflection, solitude, and foreign connections.", shastra: "Vyaya Bhava (Dusthana): expenses, sleep, moksha, distant lands." }
+    };
+    const SIGN_LORDS = ["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
+
     function renderHousePanel() {
       const panel = document.getElementById("wkHousePanel");
       if (!ACTIVE_CHART) return;
       const { lagnaIdx, byHouse } = getVargaPlanets();
       const si = (lagnaIdx + WEB_SELECTED_HOUSE - 1) % 12;
       const pl = byHouse[WEB_SELECTED_HOUSE] || [];
+      const lord = SIGN_LORDS[si];
+      const meaning = BHAVA_MEANINGS[WEB_SELECTED_HOUSE] || { saral: "", shastra: "" };
+      const planetDetails = (WEB_VARGA === "D1" && Array.isArray(ACTIVE_CHART.planets))
+        ? ACTIVE_CHART.planets.filter(p => p.house === WEB_SELECTED_HOUSE).map(p => {
+            const extra = WEB_REGISTER === "shastra"
+              ? `${p.deg || ""} · ${p.nakshatra || ""} (Pada ${p.pada || ""}) · ${p.dignity_detail || p.dignity || ""}`
+              : `${p.nakshatra || ""}${p.retro ? " · Retrograde" : ""}`;
+            return `<div class="bento-well px-3 py-1.5 text-xs"><span class="gold font-medium">${escapeHtml(p.body)}</span> <span class="muted">· ${escapeHtml(extra)}</span></div>`;
+          }).join("")
+        : (pl.length ? `<div class="bento-well px-3 py-1.5 text-xs">${escapeHtml(pl.join(", "))}</div>` : "");
+
       panel.innerHTML = `
-        <div class="text-xs uppercase tracking-wider gold">${WEB_VARGA} · House ${WEB_SELECTED_HOUSE} (${SIGNS[si]})</div>
-        <div class="text-sm font-medium mt-1">Planets: ${pl.length ? pl.join(", ") : "Empty house"}</div>
-        <div class="text-xs muted mt-1">Click any house in the chart to examine its occupants and sign placement.</div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs uppercase tracking-wider gold">${WEB_VARGA} · House ${WEB_SELECTED_HOUSE} (${SIGNS[si]})</div>
+          <span class="bento-well px-2.5 py-0.5 text-[11px] muted">Lord: ${lord}</span>
+        </div>
+        <div class="text-xs leading-relaxed mt-1">${escapeHtml(WEB_REGISTER === "shastra" ? meaning.shastra : meaning.saral)}</div>
+        <div class="space-y-1.5 pt-2">${planetDetails || `<div class="text-xs muted">No planets occupy this house. Its results flow mainly through its lord, ${lord}.</div>`}</div>
       `;
     }
 
@@ -1586,8 +1676,24 @@
       clearEl(wrap);
       loadPalms().forEach(p => {
         const chip = document.createElement("span");
-        chip.className = "bento-well px-2.5 py-1 text-[11px] flex items-center gap-1.5";
-        chip.innerHTML = `<span class="gold">${escapeHtml(p.label)}</span>`;
+        chip.className = "bento-well px-2.5 py-1 text-[11px] flex items-center gap-2";
+        const nm = document.createElement("span");
+        nm.className = "gold";
+        nm.textContent = p.label || p.palm_id;
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "bg-transparent border-0 cursor-pointer muted hover:underline text-[10px]";
+        del.textContent = "Forget";
+        del.onclick = async () => {
+          const next = loadPalms().filter(x => x.palm_id !== p.palm_id);
+          saveJSON(PALM_MEM_KEY, next);
+          if (AUTH_STATE.authenticated) {
+            try { await fetch(`/api/palms/${encodeURIComponent(p.palm_id)}`, { method: "DELETE", credentials: "same-origin" }); } catch (_) {}
+          }
+          renderSavedPalms();
+        };
+        chip.appendChild(nm);
+        chip.appendChild(del);
         wrap.appendChild(chip);
       });
     }
@@ -2115,38 +2221,172 @@
       }
     }
 
-    let ACH_LOADED = false;
-    async function fetchAcharyas() {
-      if (ACH_LOADED) return;
+    let WCM_TARGET_ACHARYA = null;
+    let WA_LK_ROOM = null;
+
+    async function openConsultModal(acharyaId, acharyaName, isBooking = false) {
+      if (!AUTH_STATE.authenticated) { openWebAccountModal(); return; }
+      WCM_TARGET_ACHARYA = acharyaId || null;
+      document.getElementById("wcmTitle").textContent = acharyaName ? `Consult ${acharyaName}` : "Ask First Available Acharya";
+      document.getElementById("wcmSub").textContent = isBooking ? "Choose an available IST time slot" : "Scoped per session consent";
+      document.getElementById("wcmErr").classList.add("hidden");
+      const slotWrap = document.getElementById("wcmSlotWrap");
+      const slotSel = document.getElementById("wcmSlotSelect");
+      clearEl(slotSel);
+      if (isBooking && acharyaId) {
+        slotWrap.classList.remove("hidden");
+        document.getElementById("wcmChannel").value = "video";
+        const r = await fetch(`/api/acharyas/${encodeURIComponent(acharyaId)}/slots`);
+        const d = await r.json();
+        (d.slots || []).forEach(s => {
+          const o = document.createElement("option");
+          o.value = JSON.stringify({ start: s.slot_start_utc, end: s.slot_end_utc });
+          o.textContent = `${s.day_label} · ${s.time_ist}`;
+          slotSel.appendChild(o);
+        });
+        if (!(d.slots || []).length) {
+          const o = document.createElement("option"); o.value = ""; o.textContent = "No upcoming slots published yet"; slotSel.appendChild(o);
+        }
+      } else {
+        slotWrap.classList.add("hidden");
+      }
+      document.getElementById("waConsultModal").classList.remove("hidden");
+    }
+
+    async function joinSeekerCall(cid) {
+      const box = document.getElementById("waCallModal");
+      const st = document.getElementById("waCallStatus");
+      box.classList.remove("hidden");
+      st.textContent = "Joining secure call room...";
+      const r = await fetch(`/api/consultations/${encodeURIComponent(cid)}/call-token`, { method: "POST", credentials: "same-origin" });
+      const d = await r.json();
+      if (!r.ok || !d.configured) { st.textContent = d.message || d.error || "Calling requires LiveKit Cloud keys in server settings."; return; }
+      if (!window.LivekitClient) {
+        const s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js";
+        await new Promise((res, rej) => { s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      }
+      WA_LK_ROOM = new window.LivekitClient.Room();
+      const media = document.getElementById("waCallMedia");
+      clearEl(media);
+      WA_LK_ROOM.on(window.LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+        const el = track.attach(); el.className = "w-full rounded-lg"; media.appendChild(el);
+      });
+      await WA_LK_ROOM.connect(d.url, d.token);
+      await WA_LK_ROOM.localParticipant.setMicrophoneEnabled(true);
+      await WA_LK_ROOM.localParticipant.setCameraEnabled(true);
+      st.textContent = `Connected in room ${d.room}`;
+    }
+
+    async function loadMyConsultations() {
+      const wrap = document.getElementById("waMineList");
+      if (!wrap) return;
+      if (!AUTH_STATE.authenticated) { wrap.textContent = "Sign in to view your submitted questions, Acharya replies, and call rooms."; return; }
+      try {
+        const r = await fetch("/api/consultations/mine", { credentials: "same-origin" });
+        if (!r.ok) return;
+        const d = await r.json();
+        clearEl(wrap);
+        const list = d.consultations || [];
+        if (!list.length) { wrap.textContent = "You have not submitted any Acharya consultations yet."; return; }
+        list.forEach(c => {
+          const row = document.createElement("div");
+          row.className = "bento-well p-3.5 space-y-1.5";
+          row.innerHTML = `<div class="flex flex-wrap justify-between gap-2"><span class="font-medium">${escapeHtml(c.acharya_name || "Shared Queue")} · ${escapeHtml(c.channel)}</span><span class="gold uppercase text-[11px]">${escapeHtml(c.status)}</span></div>
+            <div>${escapeHtml(c.question_text)}</div>
+            ${c.acharya_reply ? `<div class="pt-1.5 border-t border-white/10" style="color:var(--ok);">Reply: ${escapeHtml(c.acharya_reply)}</div>` : ""}`;
+          if (c.status !== "closed" && c.status !== "cancelled" && c.channel !== "question") {
+            const jb = document.createElement("button");
+            jb.type = "button"; jb.className = "btn-gold px-3 py-1 text-[11px] mt-1"; jb.textContent = "Join Voice / Video Call";
+            jb.onclick = () => joinSeekerCall(c.id);
+            row.appendChild(jb);
+          }
+          wrap.appendChild(row);
+        });
+      } catch (_) {}
+    }
+
+    async function fetchAcharyas(force = false) {
       try {
         const resp = await fetch("/api/acharyas");
         if (!resp.ok) return;
         const data = await resp.json();
+        const badge = document.getElementById("waOnlineBadge");
+        const cnt = Number(data.online_count || 0);
+        if (badge) badge.textContent = `${cnt} ${cnt === 1 ? "Acharya" : "Acharyas"} Online`;
         const grid = document.getElementById("waGrid");
         clearEl(grid);
-        (data.acharyas || []).forEach(a => {
-          const rates = a.rates || {};
+        const list = data.acharyas || [];
+        if (!list.length) {
+          grid.innerHTML = `<div class="bento-card p-6 md:col-span-2 text-xs muted">No verified Acharyas are approved yet. Admins can approve applications at <a href="/acharya" class="gold underline">/acharya</a>.</div>`;
+          return;
+        }
+        list.forEach(a => {
           const card = document.createElement("div");
-          card.className = "bento-card p-5 space-y-2 text-xs";
+          card.className = "bento-card p-5 space-y-3 text-xs";
+          const dotCol = a.status === "online" ? "var(--ok)" : (a.status === "busy" ? "var(--amber)" : "var(--ink-muted)");
           card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="text-sm font-semibold">${escapeHtml(a.name)}</div>
-                <div class="gold">${escapeHtml(a.tier || "Acharya")} · ${a.experience_yrs || 10} yrs</div>
+                <div class="text-sm font-semibold">${escapeHtml(a.display_name)}</div>
+                <div class="muted">${escapeHtml((a.languages || []).join(", "))} · ${a.experience_yrs || 0} yrs</div>
               </div>
-              <span class="bento-well px-2.5 py-0.5 gold">${a.rating || "4.9"}</span>
+              <span class="bento-well px-2.5 py-0.5 uppercase text-[11px]" style="color:${dotCol};">${escapeHtml(a.status)}</span>
             </div>
-            <div class="muted">${escapeHtml(a.specialty || "")}</div>
-            <div class="pt-2 flex flex-wrap gap-2">
-              <span class="bento-well px-2.5 py-1">Chat ₹${rates.chat_per_min || 50}/min</span>
-              <span class="bento-well px-2.5 py-1">Video ₹${rates.video_per_min || 110}/min</span>
-            </div>
-          `;
+            <div class="gold">${escapeHtml((a.specialties || []).join(" · "))}</div>
+            <div class="muted">${escapeHtml(a.bio || "")}</div>`;
+          const btns = document.createElement("div");
+          btns.className = "flex gap-2 pt-1";
+          const bAsk = document.createElement("button"); bAsk.type = "button"; bAsk.className = "btn-ghost px-3 py-1.5 text-xs"; bAsk.textContent = "Ask Question";
+          bAsk.onclick = () => openConsultModal(a.user_id, a.display_name, false);
+          const bBook = document.createElement("button"); bBook.type = "button"; bBook.className = "btn-gold px-3 py-1.5 text-xs"; bBook.textContent = "Book Slot";
+          bBook.onclick = () => openConsultModal(a.user_id, a.display_name, true);
+          btns.appendChild(bAsk); btns.appendChild(bBook);
+          card.appendChild(btns);
           grid.appendChild(card);
         });
-        ACH_LOADED = true;
       } catch (_) {}
     }
+
+    document.getElementById("waBtnAskQueue").addEventListener("click", () => openConsultModal(null, "", false));
+    document.getElementById("waBtnRefreshMine").addEventListener("click", loadMyConsultations);
+    document.getElementById("waBtnEndCall").addEventListener("click", async () => {
+      if (WA_LK_ROOM) { await WA_LK_ROOM.disconnect(); WA_LK_ROOM = null; }
+      document.getElementById("waCallModal").classList.add("hidden");
+    });
+    document.getElementById("wcmForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("wcmErr"); err.classList.add("hidden");
+      const slotVal = document.getElementById("wcmSlotSelect").value;
+      const slotObj = (slotVal && !document.getElementById("wcmSlotWrap").classList.contains("hidden")) ? JSON.parse(slotVal) : null;
+      const consent = {
+        kundali: document.getElementById("wcmShareKundali").checked,
+        palm: document.getElementById("wcmSharePalm").checked,
+        vastu: document.getElementById("wcmShareVastu").checked,
+      };
+      const snap = {};
+      if (consent.kundali && ACTIVE_CHART) snap.chart = ACTIVE_CHART;
+      if (consent.palm && loadPalms().length) snap.palm = { findings: loadPalms()[0].findings || [] };
+      if (consent.vastu) snap.vastu = loadVastuStore().properties || {};
+      const r = await fetch("/api/consultations", {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({
+          acharya_user_id: WCM_TARGET_ACHARYA,
+          routing_mode: WCM_TARGET_ACHARYA ? "direct" : "queue",
+          channel: document.getElementById("wcmChannel").value,
+          question_text: document.getElementById("wcmQuestion").value.trim(),
+          slot_start_utc: slotObj ? slotObj.start : null,
+          slot_end_utc: slotObj ? slotObj.end : null,
+          consent,
+          shared_snapshot: snap,
+        })
+      });
+      const d = await r.json();
+      if (!r.ok) { err.textContent = d.error || "Could not submit request."; err.classList.remove("hidden"); return; }
+      document.getElementById("waConsultModal").classList.add("hidden");
+      document.getElementById("wcmForm").reset();
+      loadMyConsultations();
+    });
 
     // ==================== EVENT WIRING ====================
     document.querySelectorAll(".nav-rail-btn[data-wtab]").forEach(btn => {
@@ -2202,17 +2442,22 @@
       enterWorkspace();
     });
 
+    function refreshRegisterViews() {
+      renderTodayFromChart();
+      renderHousePanel();
+      if (WEB_TAB === "vastu") evaluateVastu();
+    }
     document.getElementById("webBtnSaral").addEventListener("click", () => {
       WEB_REGISTER = "saral";
       document.getElementById("webBtnSaral").classList.add("is-active");
       document.getElementById("webBtnShastra").classList.remove("is-active");
-      if (WEB_TAB === "vastu") evaluateVastu();
+      refreshRegisterViews();
     });
     document.getElementById("webBtnShastra").addEventListener("click", () => {
       WEB_REGISTER = "shastra";
       document.getElementById("webBtnShastra").classList.add("is-active");
       document.getElementById("webBtnSaral").classList.remove("is-active");
-      if (WEB_TAB === "vastu") evaluateVastu();
+      refreshRegisterViews();
     });
 
     document.getElementById("webQuickSearchForm").addEventListener("submit", (e) => {

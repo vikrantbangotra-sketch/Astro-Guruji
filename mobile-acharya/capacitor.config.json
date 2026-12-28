@@ -1,0 +1,19 @@
+{
+  "appId": "com.thegajakesari.acharya",
+  "appName": "Gajkesari Acharya",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://thegajakesari.com/acharya",
+    "cleartext": false,
+    "allowNavigation": [
+      "thegajakesari.com",
+      "*.thegajakesari.com",
+      "*.livekit.cloud"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#0B0E14",
+    "allowMixedContent": false
+  }
+}

@@ -1,0 +1,43 @@
+name: Build Gajkesari Acharya Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "mobile-acharya/**"
+      - ".github/workflows/build-acharya-apk.yml"
+
+jobs:
+  build-acharya-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile-acharya
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - run: npm install --no-audit --no-fund
+      - run: |
+          npx cap add android
+          node scripts/configure-android.mjs
+          npx cap sync android
+      - name: Build Debug APK
+        working-directory: mobile-acharya/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Gajkesari-Acharya.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gajkesari-Acharya-APK
+          path: mobile-acharya/Gajkesari-Acharya.apk
+          retention-days: 30

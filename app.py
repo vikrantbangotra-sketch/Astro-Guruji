@@ -760,577 +760,834 @@ def evaluate_palm_reading(body):
 
 # ----------------------------- HTTP Handler -----------------------------
 
-class AstroGuruJiHandler(BaseHTTPRequestHandler):
-    def log_message(self, fmt, *args):
-        pass
+# ----------------------------- FastAPI + Uvicorn ASGI Application -----------------------------
 
-    def _is_https_request(self):
-        proto = (self.headers.get("X-Forwarded-Proto") or "").lower()
-        return proto == "https" or bool(os.environ.get("FORCE_SECURE_COOKIES"))
+import asyncio
+import threading
+import io
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-    def _cors_headers(self):
-        origin = (self.headers.get("Origin") or "").strip().rstrip("/")
-        if origin and origin in _allowed_origins():
-            return [
-                ("Access-Control-Allow-Origin", origin),
-                ("Access-Control-Allow-Credentials", "true"),
-                ("Vary", "Origin"),
-            ]
-        return []
+import acharya_service as acs  # noqa: E402
+import llm_proxy  # noqa: E402
 
-    def _get_session_token(self):
-        auth_hdr = (self.headers.get("Authorization") or "").strip()
-        if auth_hdr.lower().startswith("bearer "):
-            tok = auth_hdr[7:].strip()
-            if tok:
-                return tok
-        cookie_hdr = self.headers.get("Cookie")
-        if not cookie_hdr:
-            return None
-        jar = http.cookies.SimpleCookie()
+
+@asynccontextmanager
+async def _lifespan(_app):
+    db.init_db()
+    yield
+
+
+api = FastAPI(title="Gajkesari", lifespan=_lifespan)
+api.add_middleware(
+    CORSMiddleware,
+    allow_origins=sorted(_allowed_origins()),
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
+
+def _is_https_req(request: Request):
+    proto = (request.headers.get("x-forwarded-proto") or "").lower()
+    return proto == "https" or request.url.scheme == "https" or bool(os.environ.get("FORCE_SECURE_COOKIES"))
+
+
+def _get_session_token(request: Request):
+    auth_hdr = (request.headers.get("authorization") or "").strip()
+    if auth_hdr.lower().startswith("bearer "):
+        tok = auth_hdr[7:].strip()
+        if tok:
+            return tok
+    return request.cookies.get(SESSION_COOKIE_NAME)
+
+
+def _current_user(request: Request):
+    return db.get_user_by_session(_get_session_token(request))
+
+
+def _require_user(request: Request):
+    user = _current_user(request)
+    if not user:
+        return None, JSONResponse({"error": "Sign in required."}, status_code=401)
+    return user, None
+
+
+def _require_approved_acharya(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return None, None, err
+    prof = db.get_acharya_profile(user["id"])
+    if not prof:
+        return None, None, JSONResponse({"error": "Acharya profile required. Apply at /acharya first."}, status_code=403)
+    if prof["verification_status"] != "approved":
+        return None, None, JSONResponse({"error": f"Acharya verification is {prof['verification_status']}."}, status_code=403)
+    return user, prof, None
+
+
+def _require_admin(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return None, err
+    if not user.get("is_admin"):
+        return None, JSONResponse({"error": "Admin privileges required."}, status_code=403)
+    return user, None
+
+
+def _attach_session_cookie(resp: Response, request: Request, token: str, max_age: int = 2592000):
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        max_age=max_age,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=_is_https_req(request),
+    )
+    return resp
+
+
+async def _read_json_obj(request: Request, max_bytes: int = 524288):
+    raw = await request.body()
+    if len(raw) > max_bytes:
+        return None, JSONResponse({"error": f"Payload exceeds {max_bytes} byte limit."}, status_code=413)
+    if not raw or not raw.strip():
+        return {}, None
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None, JSONResponse({"error": "Malformed JSON body."}, status_code=400)
+    if not isinstance(body, dict):
+        return None, JSONResponse({"error": "JSON body must be an object."}, status_code=400)
+    return body, None
+
+
+@api.exception_handler(Exception)
+async def _unhandled_exception_handler(request: Request, exc: Exception):
+    traceback.print_exc()
+    sys.stderr.flush()
+    return JSONResponse({"error": "Internal server error."}, status_code=500)
+
+
+# ----------------------------- Health, Assets & QR Code -----------------------------
+
+@api.get("/health")
+async def health():
+    return {
+        "status": "ok",
+        "server": "fastapi-uvicorn",
+        "db": db.get_backend_name(),
+        "pool": db.get_pool_status(),
+        "migrations": [m["version"] for m in db.list_applied_migrations()],
+        "domain": os.environ.get("APP_DOMAIN", "https://thegajakesari.com"),
+        "llm_providers": llm_proxy.get_provider_status(),
+        "livekit_configured": bool(
+            os.environ.get("LIVEKIT_URL") and os.environ.get("LIVEKIT_API_KEY") and os.environ.get("LIVEKIT_API_SECRET")
+        ),
+    }
+
+
+@api.get("/favicon.ico")
+async def favicon():
+    svg_icon = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+        '<rect width="64" height="64" rx="16" fill="#0D1016"/>'
+        '<circle cx="32" cy="32" r="11" fill="none" stroke="#E5C57B" stroke-width="2.6"/>'
+        '<circle cx="32" cy="32" r="2.5" fill="#E5C57B"/>'
+        '<path d="M32 7v7M32 50v7M7 32h7M50 32h7M14.3 14.3l5 5M44.7 44.7l5 5M49.7 14.3l-5 5M19.3 44.7l-5 5" '
+        'fill="none" stroke="#E5C57B" stroke-width="2.4" stroke-linecap="round"/></svg>'
+    )
+    return Response(content=svg_icon, media_type="image/svg+xml")
+
+
+@api.get("/api/qr")
+async def generate_qr(target: str = "palm"):
+    domain = (os.environ.get("APP_DOMAIN") or "https://thegajakesari.com").rstrip("/")
+    t = (target or "palm").lower()
+    if t == "vastu":
+        url = f"{domain}/app#vastu"
+    elif t == "acharya":
+        url = f"{domain}/acharya"
+    elif t == "app":
+        url = f"{domain}/app"
+    else:
+        url = f"{domain}/app#palm"
+    try:
+        import segno
+        qr = segno.make(url, error="m")
+        buf = io.BytesIO()
+        qr.save(buf, kind="svg", scale=4, border=1, dark="#E5C57B", light="#0D1016", xmldecl=False)
+        return Response(content=buf.getvalue(), media_type="image/svg+xml")
+    except Exception:
+        fallback = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect width="120" height="40" fill="#0D1016"/><text x="60" y="24" text-anchor="middle" fill="#E5C57B" font-size="10">{t}</text></svg>'
+        return Response(content=fallback, media_type="image/svg+xml")
+
+
+# ----------------------------- Page Routes (Website / Mobile App / Acharya Console) -----------------------------
+
+@api.get("/app")
+@api.get("/app/")
+@api.get("/mobile")
+@api.get("/gajkesari.html")
+async def serve_mobile_app():
+    return FileResponse(os.path.join(ROOT_DIR, "static", "index.html"), media_type="text/html; charset=utf-8")
+
+
+@api.get("/acharya")
+@api.get("/acharya/")
+async def serve_acharya_console():
+    return FileResponse(os.path.join(ROOT_DIR, "static", "acharya.html"), media_type="text/html; charset=utf-8")
+
+
+@api.get("/")
+@api.get("/index.html")
+@api.get("/website")
+async def serve_website(request: Request, view: str = ""):
+    ua = request.headers.get("user-agent") or ""
+    vp = (view or "").lower()
+    if request.url.path != "/website" and (vp == "app" or (vp != "desktop" and MOBILE_UA_RE.search(ua))):
+        return RedirectResponse(url="/app", status_code=302, headers={"Vary": "User-Agent"})
+    web_path = os.path.join(ROOT_DIR, "static", "website.html")
+    if not os.path.exists(web_path):
+        web_path = os.path.join(ROOT_DIR, "static", "index.html")
+    return FileResponse(web_path, media_type="text/html; charset=utf-8", headers={"Vary": "User-Agent"})
+
+
+# ----------------------------- Auth & Cloud Sync APIs -----------------------------
+
+@api.get("/api/auth/me")
+async def auth_me(request: Request):
+    user = _current_user(request)
+    if not user:
+        return {"authenticated": False}
+    state = db.get_full_user_state(user["id"])
+    if not state:
+        return {"authenticated": False}
+    ach_prof = db.get_acharya_profile(user["id"])
+    if ach_prof:
+        state["acharya_profile"] = ach_prof
+    return state
+
+
+@api.post("/api/auth/register")
+async def auth_register(request: Request):
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    try:
+        user = db.create_user(
+            email=body.get("email"),
+            password=body.get("password"),
+            display_name=body.get("display_name") or body.get("name") or "",
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    imported = None
+    if isinstance(body.get("guest_bundle"), dict):
         try:
-            jar.load(cookie_hdr)
-        except http.cookies.CookieError:
-            return None
-        morsel = jar.get(SESSION_COOKIE_NAME)
-        return morsel.value if morsel else None
-
-    def _current_user(self):
-        return db.get_user_by_session(self._get_session_token())
-
-    def _build_session_cookie(self, token, max_age=2592000):
-        parts = [
-            f"{SESSION_COOKIE_NAME}={token}",
-            "Path=/",
-            "HttpOnly",
-            "SameSite=Lax",
-            f"Max-Age={max_age}",
-        ]
-        if self._is_https_request():
-            parts.append("Secure")
-        return "; ".join(parts)
-
-    def _send_json(self, obj, status=200, extra_headers=None, download_name=None):
-        raw = json.dumps(obj).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(raw)))
-        if download_name:
-            self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
-        for k, v in self._cors_headers():
-            self.send_header(k, v)
-        if extra_headers:
-            for k, v in extra_headers:
-                self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(raw)
-
-    def _read_json_body(self, max_bytes=524288):
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
+            imported = db.import_guest_bundle(user["id"], body["guest_bundle"])
         except ValueError:
-            self._send_json({"error": "Invalid Content-Length header."}, status=400)
-            return None
-        if length < 0 or length > max_bytes:
-            self._send_json({"error": f"Payload exceeds {max_bytes} byte limit."}, status=413)
-            return None
+            imported = {"profiles": 0, "palms": 0, "vastu_maps": 0}
+    token, exp = db.create_session(user["id"])
+    state = db.get_full_user_state(user["id"])
+    state["access_token"] = token
+    state["token_type"] = "Bearer"
+    state["expires_at"] = exp
+    if imported is not None:
+        state["imported"] = imported
+    resp = JSONResponse(state)
+    return _attach_session_cookie(resp, request, token)
+
+
+@api.post("/api/auth/login")
+async def auth_login(request: Request):
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    user = db.authenticate_user(body.get("email"), body.get("password"))
+    if not user:
+        return JSONResponse({"error": "Invalid email or password."}, status_code=401)
+    imported = None
+    if isinstance(body.get("guest_bundle"), dict):
         try:
-            raw_body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
-            body = json.loads(raw_body) if raw_body.strip() else {}
-        except Exception:
-            self._send_json({"error": "Malformed JSON body."}, status=400)
-            return None
-        if not isinstance(body, dict):
-            self._send_json({"error": "JSON body must be an object."}, status=400)
-            return None
-        return body
+            imported = db.import_guest_bundle(user["id"], body["guest_bundle"])
+        except ValueError:
+            imported = {"profiles": 0, "palms": 0, "vastu_maps": 0}
+    token, exp = db.create_session(user["id"])
+    state = db.get_full_user_state(user["id"])
+    state["access_token"] = token
+    state["token_type"] = "Bearer"
+    state["expires_at"] = exp
+    ach_prof = db.get_acharya_profile(user["id"])
+    if ach_prof:
+        state["acharya_profile"] = ach_prof
+    if imported is not None:
+        state["imported"] = imported
+    resp = JSONResponse(state)
+    return _attach_session_cookie(resp, request, token)
 
-    def do_OPTIONS(self):
-        self.send_response(204)
-        for k, v in self._cors_headers():
-            self.send_header(k, v)
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
-        self.end_headers()
 
-    def do_DELETE(self):
-        parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
-        user = self._current_user()
-        if not user:
-            self._send_json({"error": "Sign in required."}, status=401)
-            return
+@api.post("/api/auth/logout")
+async def auth_logout(request: Request):
+    db.revoke_session(_get_session_token(request))
+    resp = JSONResponse({"authenticated": False})
+    return _attach_session_cookie(resp, request, "", max_age=0)
 
-        if path == "/api/account":
-            db.delete_user_account(user["id"])
-            clear_hdr = [("Set-Cookie", self._build_session_cookie("", max_age=0))]
-            self._send_json({"deleted": True}, extra_headers=clear_hdr)
-            return
 
-        if path.startswith("/api/profiles/"):
-            pid = urllib.parse.unquote(path[len("/api/profiles/"):]).strip()
-            ok = db.delete_profile(user["id"], pid)
-            self._send_json({"deleted": ok, "profiles": db.list_profiles(user["id"])}, status=200 if ok else 404)
-            return
+@api.get("/api/account/export")
+async def account_export(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    payload = db.export_user_data(user["id"])
+    return JSONResponse(
+        payload,
+        headers={"Content-Disposition": 'attachment; filename="gajkesari_account_export.json"'},
+    )
 
-        if path.startswith("/api/palms/"):
-            rec_id = urllib.parse.unquote(path[len("/api/palms/"):]).strip()
-            ok = db.delete_palm_record(user["id"], rec_id)
-            self._send_json({"deleted": ok, "palm_records": db.list_palm_records(user["id"])}, status=200 if ok else 404)
-            return
 
-        if path.startswith("/api/vastu/maps/"):
-            map_id = urllib.parse.unquote(path[len("/api/vastu/maps/"):]).strip()
-            ok = db.delete_vastu_map(user["id"], map_id)
-            self._send_json({"deleted": ok, "vastu_maps": db.list_vastu_maps(user["id"])}, status=200 if ok else 404)
-            return
+@api.delete("/api/account")
+async def account_delete(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    db.delete_user_account(user["id"])
+    resp = JSONResponse({"deleted": True})
+    return _attach_session_cookie(resp, request, "", max_age=0)
 
-        self.send_error(404, "Not Found")
 
-    def do_GET(self):
+@api.post("/api/profiles")
+async def profiles_upsert(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    body, jerr = await _read_json_obj(request)
+    if jerr:
+        return jerr
+    try:
+        saved = db.upsert_profile(user["id"], body)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"profile": saved, "profiles": db.list_profiles(user["id"])}
+
+
+@api.delete("/api/profiles/{profile_id}")
+async def profiles_delete(profile_id: str, request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    ok = db.delete_profile(user["id"], profile_id)
+    return JSONResponse({"deleted": ok, "profiles": db.list_profiles(user["id"])}, status_code=200 if ok else 404)
+
+
+@api.post("/api/palms/sync")
+async def palms_sync(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    body, jerr = await _read_json_obj(request)
+    if jerr:
+        return jerr
+    try:
+        saved = db.upsert_palm_record(user["id"], body)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"record": saved, "palm_records": db.list_palm_records(user["id"])}
+
+
+@api.delete("/api/palms/{rec_id}")
+async def palms_delete(rec_id: str, request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    ok = db.delete_palm_record(user["id"], rec_id)
+    return JSONResponse({"deleted": ok, "palm_records": db.list_palm_records(user["id"])}, status_code=200 if ok else 404)
+
+
+@api.post("/api/vastu/maps")
+async def vastu_maps_upsert(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    body, jerr = await _read_json_obj(request)
+    if jerr:
+        return jerr
+    try:
+        saved = db.upsert_vastu_map(user["id"], body)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"map": saved, "vastu_maps": db.list_vastu_maps(user["id"])}
+
+
+@api.delete("/api/vastu/maps/{map_id}")
+async def vastu_maps_delete(map_id: str, request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    ok = db.delete_vastu_map(user["id"], map_id)
+    return JSONResponse({"deleted": ok, "vastu_maps": db.list_vastu_maps(user["id"])}, status_code=200 if ok else 404)
+
+
+# ----------------------------- Core Astrology, Muhurat, Palm, Vastu, MCP & Agent APIs -----------------------------
+
+@api.get("/api/vastu/items")
+async def vastu_items():
+    import vastu_engine as ve
+    return ve.get_vastu_catalog()
+
+
+@api.get("/api/references")
+async def references_list():
+    return {"references": load_references_summary()}
+
+
+@api.get("/api/mcp/tools")
+async def mcp_tools_list():
+    import mcp_server
+    return {"tools": mcp_server.MCP_TOOLS, "resources": mcp_server.list_resources()}
+
+
+@api.get("/api/pdf")
+async def pdf_download(date: str = "", time: str = "", city: str = "Delhi", tz: float = 5.5, name: str = "Seeker", style: str = "north", ayanamsa: str = "lahiri"):
+    if not date or not time:
+        return JSONResponse({"error": "Provide 'date' and 'time' query parameters for PDF."}, status_code=400)
+    args = argparse.Namespace(
+        date=date, time=time, tz=tz, lat=None, lon=None,
+        city=city, name=name, ayanamsa=ayanamsa, node="mean",
+        query_date=None, prashna=False, pdf=None, style=style,
+    )
+    data = cc.compute(args)
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
+        tmp_pdf = tf.name
+    try:
+        cc.make_pdf(data, tmp_pdf, style=style)
+        with open(tmp_pdf, "rb") as fp:
+            pdf_bytes = fp.read()
+    finally:
+        if os.path.exists(tmp_pdf):
+            os.remove(tmp_pdf)
+    safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", name)[:40] or "Seeker"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="Kundali_{safe_name}.pdf"'},
+    )
+
+
+@api.post("/api/chart")
+async def cast_chart_api(request: Request):
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    date_s = body.get("date")
+    time_s = body.get("time")
+    if not date_s or not time_s:
+        return JSONResponse({"error": "Provide 'date' and 'time' in birth profile."}, status_code=400)
+    tz_val = float(body.get("tz", 5.5))
+    city_s = body.get("city") or "Delhi"
+    lat_val = body.get("lat")
+    lon_val = body.get("lon")
+    city_raw = (city_s or "").strip()
+    city_resolved = True
+    city_warning = ""
+    if city_raw and city_raw.lower() in cc.CITIES:
+        lat_val, lon_val = None, None
+    elif lat_val is None or lon_val is None:
+        city_resolved = False
+        city_warning = f"City '{city_raw}' was not found in the offline gazetteer; fell back to Delhi coordinates."
+        city_s = "Delhi"
+    args = argparse.Namespace(
+        date=date_s, time=time_s, tz=tz_val,
+        lat=float(lat_val) if lat_val is not None else None,
+        lon=float(lon_val) if lon_val is not None else None,
+        city=city_s, name=body.get("name", "Seeker"),
+        ayanamsa=body.get("ayanamsa", "lahiri"),
+        node=body.get("node", "mean"),
+        query_date=body.get("query_date"),
+        prashna=True, pdf=None, style=body.get("style", "north"),
+    )
+    chart_data = cc.compute(args)
+    chart_data["city_resolved"] = city_resolved
+    if city_warning:
+        chart_data["city_warning"] = city_warning
+    chart_data["gochara"] = compute_live_gochara(chart_data)
+    return chart_data
+
+
+@api.post("/api/ask")
+@api.post("/api/agent")
+async def agent_api(request: Request):
+    import agent_engine
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    auth_user = _current_user(request)
+    return agent_engine.run_server_agent(
+        question=body.get("question", ""),
+        register=body.get("register", "saral"),
+        chart_data=body.get("chart"),
+        city=body.get("city", "Delhi"),
+        palm_payload=body.get("palm"),
+        history=body.get("history"),
+        ui_context=body.get("ui_context"),
+        auth_user_id=auth_user["id"] if auth_user else None,
+    )
+
+
+@api.post("/api/gochara")
+async def gochara_api(request: Request):
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    chart_data = body.get("chart")
+    if not chart_data:
+        return JSONResponse({"error": "Provide 'chart' object for Gochara."}, status_code=400)
+    return compute_live_gochara(chart_data, transit_date=body.get("date"), transit_time=body.get("time", "12:00"))
+
+
+@api.post("/api/mcp/call")
+async def mcp_call_api(request: Request):
+    import mcp_server
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    auth_user = _current_user(request)
+    t_name = body.get("tool") or body.get("name")
+    t_args = body.get("arguments") or {}
+    try:
+        res = mcp_server.call_tool(t_name, t_args, auth_user_id=auth_user["id"] if auth_user else None)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"tool": t_name, "result": res}
+
+
+@api.post("/mcp")
+async def mcp_jsonrpc(request: Request):
+    import mcp_server
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    rpc_resp = mcp_server.handle_jsonrpc(body)
+    if rpc_resp is None:
+        return Response(status_code=204)
+    return rpc_resp
+
+
+@api.post("/api/muhurta")
+async def muhurta_api(request: Request):
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    now_local = dt.datetime.now()
+    date_s = str(body.get("date") or now_local.strftime("%Y-%m-%d"))
+    time_s = str(body.get("time") or now_local.strftime("%H:%M"))
+    try:
+        return cc.compute_muhurta(
+            date_str=date_s,
+            time_str=time_s,
+            tz_hours=float(body.get("tz", 5.5)),
+            lat=float(body["lat"]) if body.get("lat") is not None else None,
+            lon=float(body["lon"]) if body.get("lon") is not None else None,
+            city=str(body.get("city") or "Delhi"),
+            activity=str(body.get("activity") or "general"),
+            ayanamsa=str(body.get("ayanamsa") or "lahiri"),
+            natal_moon_lon=float(body["natal_moon_lon"]) if body.get("natal_moon_lon") is not None else None,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@api.post("/api/palm/scan")
+async def palm_scan_api(request: Request):
+    import palm_vision as pv
+    body, err = await _read_json_obj(request, max_bytes=6291456)
+    if err:
+        return err
+    image_b64 = body.get("image") or body.get("data_url") or ""
+    frames_b64 = body.get("frames") if isinstance(body.get("frames"), list) else None
+    try:
+        return pv.analyze_palm_image(
+            image_b64=image_b64,
+            side=str(body.get("side") or "unknown"),
+            existing_palms=body.get("existing_palms") or [],
+            return_enhanced=bool(body.get("return_enhanced", True)),
+            frames_b64=frames_b64,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@api.post("/api/vastu")
+async def vastu_api(request: Request):
+    import vastu_engine as ve
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    if isinstance(body.get("home_map"), list):
+        return ve.evaluate_home_map(body["home_map"], chart_data=body.get("chart"))
+    item_key = str(body.get("item") or "work_chair")
+    try:
+        heading_val = float(body.get("heading", 0.0))
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "Invalid 'heading' degrees value."}, status_code=400)
+    return ve.evaluate_vastu_heading(
+        item_key=item_key,
+        heading_deg=heading_val,
+        chart_data=body.get("chart"),
+        mode=str(body.get("mode") or "facing"),
+    )
+
+
+@api.post("/api/palm")
+async def palm_eval_api(request: Request):
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    try:
+        return evaluate_palm_reading(body)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+# ----------------------------- Acharya Platform & Live Consultation APIs -----------------------------
+
+@api.get("/api/acharyas")
+async def acharyas_public():
+    """Returns ONLY Admin-approved real Acharyas from DB plus accurate live online_count."""
+    return db.get_public_acharyas()
+
+
+@api.get("/api/acharyas/{acharya_id}/slots")
+async def acharya_slots(acharya_id: str, days: int = 7):
+    prof = db.get_acharya_profile(acharya_id)
+    if not prof or prof["verification_status"] != "approved":
+        return JSONResponse({"error": "Acharya not found."}, status_code=404)
+    sched = db.get_acharya_schedule(acharya_id)
+    booked = db.get_booked_slot_starts(acharya_id)
+    slots = acs.compute_available_slots(sched["rules"], booked, sched["slot_duration_min"], days_ahead=min(14, max(1, days)))
+    return {"acharya_user_id": acharya_id, "slot_duration_min": sched["slot_duration_min"], "slots": slots}
+
+
+@api.post("/api/consultations")
+async def consultations_create(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    body, jerr = await _read_json_obj(request, max_bytes=1048576)
+    if jerr:
+        return jerr
+    try:
+        consult = db.create_consultation(user["id"], body)
+    except FileExistsError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=409)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+    def _post_create():
+        draft = acs.generate_acharya_copilot_draft(consult["question_text"], consult.get("shared_snapshot") or {})
+        db.set_consultation_ai_draft(consult["id"], draft)
+        target = [consult["assigned_acharya_id"]] if consult.get("assigned_acharya_id") else None
+        event_name = "slot_booked" if consult["status"] == "scheduled" else "new_ticket"
+        acs.EVENT_HUB.publish(
+            event_name,
+            {
+                "id": consult["id"],
+                "seeker_name": consult.get("seeker_name") or user["display_name"],
+                "question_preview": consult["question_text"][:140],
+                "channel": consult["channel"],
+                "status": consult["status"],
+                "slot_start_utc": consult.get("slot_start_utc"),
+            },
+            target_ids=target,
+        )
+        if consult.get("assigned_acharya_id"):
+            ap = db.get_acharya_profile(consult["assigned_acharya_id"])
+            if ap and ap.get("fcm_token"):
+                acs.send_fcm_alert(ap["fcm_token"], "New Seeker Consultation", consult["question_text"][:120], {"consultation_id": consult["id"]})
+
+    threading.Thread(target=_post_create, daemon=True).start()
+    return {"consultation": consult}
+
+
+@api.get("/api/consultations/mine")
+async def consultations_mine(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    return {"consultations": db.list_seeker_consultations(user["id"])}
+
+
+@api.post("/api/consultations/{cid}/call-token")
+async def consultation_call_token(cid: str, request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    consult = db.get_consultation_by_id(cid)
+    if not consult:
+        return JSONResponse({"error": "Consultation not found."}, status_code=404)
+    allowed_ids = {consult["seeker_user_id"], consult.get("assigned_acharya_id")}
+    if user["id"] not in allowed_ids:
+        return JSONResponse({"error": "You are not authorized for this call room."}, status_code=403)
+    if consult["status"] in ("closed", "cancelled"):
+        return JSONResponse({"error": "This consultation session is closed."}, status_code=400)
+    return acs.mint_livekit_token(consult["livekit_room"], user["id"], user["display_name"])
+
+
+# ----------------------------- Acharya Console Routes (RBAC Protected) -----------------------------
+
+@api.post("/api/acharya/apply")
+async def acharya_apply(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    body, jerr = await _read_json_obj(request)
+    if jerr:
+        return jerr
+    prof = db.apply_acharya(user["id"], body)
+    return {"acharya_profile": prof}
+
+
+@api.get("/api/acharya/me")
+async def acharya_me(request: Request):
+    user, err = _require_user(request)
+    if err:
+        return err
+    return {"user": user, "acharya_profile": db.get_acharya_profile(user["id"])}
+
+
+@api.post("/api/acharya/heartbeat")
+async def acharya_heartbeat(request: Request):
+    user, _prof, err = _require_approved_acharya(request)
+    if err:
+        return err
+    body, jerr = await _read_json_obj(request)
+    if jerr:
+        return jerr
+    updated = db.heartbeat_acharya(user["id"], body.get("availability_status", "online"), fcm_token=body.get("fcm_token"))
+    return {"acharya_profile": updated, "online_count": db.get_public_acharyas()["online_count"]}
+
+
+@api.get("/api/acharya/stream")
+async def acharya_stream(request: Request):
+    user, _prof, err = _require_approved_acharya(request)
+    if err:
+        return err
+    q = acs.EVENT_HUB.subscribe(user["id"])
+
+    async def event_gen():
         try:
-            self._handle_get()
-        except Exception:
-            traceback.print_exc()
-            sys.stderr.flush()
-            try:
-                self._send_json({"error": "Internal server error."}, status=500)
-            except Exception:
-                pass
-
-    def _handle_get(self):
-        parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
-
-        if path == "/health":
-            import llm_proxy
-            self._send_json({
-                "status": "ok",
-                "db": db.get_backend_name(),
-                "domain": os.environ.get("APP_DOMAIN", "https://thegajakesari.com"),
-                "llm_providers": llm_proxy.get_provider_status(),
-            })
-            return
-
-        if path in ("/app", "/app/", "/mobile", "/gajkesari.html"):
-            app_path = os.path.join(ROOT_DIR, "static", "index.html")
-            with open(app_path, "rb") as f:
-                content = f.read()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(content)))
-            self.end_headers()
-            self.wfile.write(content)
-            return
-
-        if path in ("/", "/index.html", "/website"):
-            qs = urllib.parse.parse_qs(parsed.query)
-            view_pref = (qs.get("view", [""])[0] or "").lower()
-            ua = self.headers.get("User-Agent") or ""
-            if path != "/website" and (view_pref == "app" or (view_pref != "desktop" and MOBILE_UA_RE.search(ua))):
-                self.send_response(302)
-                self.send_header("Location", "/app")
-                self.send_header("Vary", "User-Agent")
-                self.end_headers()
-                return
-            web_path = os.path.join(ROOT_DIR, "static", "website.html")
-            if not os.path.exists(web_path):
-                web_path = os.path.join(ROOT_DIR, "static", "index.html")
-            with open(web_path, "rb") as f:
-                content = f.read()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(content)))
-            self.send_header("Vary", "User-Agent")
-            self.end_headers()
-            self.wfile.write(content)
-            return
-
-        if path == "/favicon.ico":
-            svg_icon = (
-                b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-                b'<rect width="64" height="64" rx="16" fill="#0D1016"/>'
-                b'<circle cx="32" cy="32" r="11" fill="none" stroke="#E5C57B" stroke-width="2.6"/>'
-                b'<circle cx="32" cy="32" r="2.5" fill="#E5C57B"/>'
-                b'<path d="M32 7v7M32 50v7M7 32h7M50 32h7M14.3 14.3l5 5M44.7 44.7l5 5M49.7 14.3l-5 5M19.3 44.7l-5 5" '
-                b'fill="none" stroke="#E5C57B" stroke-width="2.4" stroke-linecap="round"/></svg>'
-            )
-            self.send_response(200)
-            self.send_header("Content-Type", "image/svg+xml")
-            self.send_header("Content-Length", str(len(svg_icon)))
-            self.end_headers()
-            self.wfile.write(svg_icon)
-            return
-
-        if path == "/api/auth/me":
-            user = self._current_user()
-            if not user:
-                self._send_json({"authenticated": False})
-                return
-            state = db.get_full_user_state(user["id"])
-            self._send_json(state or {"authenticated": False})
-            return
-
-        if path == "/api/account/export":
-            user = self._current_user()
-            if not user:
-                self._send_json({"error": "Sign in required."}, status=401)
-                return
-            payload = db.export_user_data(user["id"])
-            self._send_json(payload, download_name="gajkesari_account_export.json")
-            return
-
-        if path == "/api/vastu/items":
-            import vastu_engine as ve
-            self._send_json(ve.get_vastu_catalog())
-            return
-
-        if path == "/api/acharyas":
-            self._send_json({"acharyas": ACHARYAS_ROSTER})
-            return
-
-        if path == "/api/references":
-            self._send_json({"references": load_references_summary()})
-            return
-
-        if path == "/api/mcp/tools":
-            import mcp_server
-            self._send_json({"tools": mcp_server.MCP_TOOLS, "resources": mcp_server.list_resources()})
-            return
-
-        if path == "/api/pdf":
-            qs = urllib.parse.parse_qs(parsed.query)
-            date_s = qs.get("date", [""])[0]
-            time_s = qs.get("time", [""])[0]
-            city_s = qs.get("city", ["Delhi"])[0]
-            tz_s = float(qs.get("tz", ["5.5"])[0])
-            name_s = qs.get("name", ["Seeker"])[0]
-            if not date_s or not time_s:
-                self._send_json({"error": "Provide 'date' and 'time' query parameters for PDF."}, status=400)
-                return
-            style_s = qs.get("style", ["north"])[0]
-            ayan_s = qs.get("ayanamsa", ["lahiri"])[0]
-            args = argparse.Namespace(
-                date=date_s, time=time_s, tz=tz_s, lat=None, lon=None,
-                city=city_s, name=name_s, ayanamsa=ayan_s, node="mean",
-                query_date=None, prashna=False, pdf=None, style=style_s
-            )
-            data = cc.compute(args)
-            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
-                tmp_pdf = tf.name
-            try:
-                cc.make_pdf(data, tmp_pdf, style=style_s)
-                with open(tmp_pdf, "rb") as fp:
-                    pdf_bytes = fp.read()
-            finally:
-                if os.path.exists(tmp_pdf):
-                    os.remove(tmp_pdf)
-            safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", name_s)[:40] or "Seeker"
-            self.send_response(200)
-            self.send_header("Content-Type", "application/pdf")
-            self.send_header("Content-Disposition", f'attachment; filename="Kundali_{safe_name}.pdf"')
-            self.send_header("Content-Length", str(len(pdf_bytes)))
-            self.end_headers()
-            self.wfile.write(pdf_bytes)
-            return
-
-        self.send_error(404, "Not Found")
-
-    def do_POST(self):
-        try:
-            self._handle_post()
-        except Exception:
-            traceback.print_exc()
-            sys.stderr.flush()
-            try:
-                self._send_json({"error": "Internal server error."}, status=500)
-            except Exception:
-                pass
-
-    def _handle_post(self):
-        parsed = urllib.parse.urlparse(self.path)
-        MAX_POST_BYTES = 6291456 if parsed.path == "/api/palm/scan" else 524288
-        body = self._read_json_body(max_bytes=MAX_POST_BYTES)
-        if body is None:
-            return
-
-        if parsed.path == "/api/auth/register":
-            try:
-                user = db.create_user(
-                    email=body.get("email"),
-                    password=body.get("password"),
-                    display_name=body.get("display_name") or body.get("name") or "",
-                )
-            except ValueError as exc:
-                self._send_json({"error": str(exc)}, status=400)
-                return
-            imported = None
-            if isinstance(body.get("guest_bundle"), dict):
+            yield f"event: connected\ndata: {json.dumps({'ok': True, 'user_id': user['id']})}\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
                 try:
-                    imported = db.import_guest_bundle(user["id"], body["guest_bundle"])
-                except ValueError:
-                    imported = {"profiles": 0, "palms": 0, "vastu_maps": 0}
-            token, exp = db.create_session(user["id"])
-            state = db.get_full_user_state(user["id"])
-            state["access_token"] = token
-            state["token_type"] = "Bearer"
-            state["expires_at"] = exp
-            if imported is not None:
-                state["imported"] = imported
-            self._send_json(state, extra_headers=[("Set-Cookie", self._build_session_cookie(token))])
-            return
+                    msg = await asyncio.to_thread(q.get, True, 20.0)
+                    yield f"event: {msg['event']}\ndata: {json.dumps(msg['data'])}\n\n"
+                except Exception:
+                    yield ": keepalive\n\n"
+        finally:
+            acs.EVENT_HUB.unsubscribe(user["id"], q)
 
-        if parsed.path == "/api/auth/login":
-            user = db.authenticate_user(body.get("email"), body.get("password"))
-            if not user:
-                self._send_json({"error": "Invalid email or password."}, status=401)
-                return
-            imported = None
-            if isinstance(body.get("guest_bundle"), dict):
-                try:
-                    imported = db.import_guest_bundle(user["id"], body["guest_bundle"])
-                except ValueError:
-                    imported = {"profiles": 0, "palms": 0, "vastu_maps": 0}
-            token, exp = db.create_session(user["id"])
-            state = db.get_full_user_state(user["id"])
-            state["access_token"] = token
-            state["token_type"] = "Bearer"
-            state["expires_at"] = exp
-            if imported is not None:
-                state["imported"] = imported
-            self._send_json(state, extra_headers=[("Set-Cookie", self._build_session_cookie(token))])
-            return
+    return StreamingResponse(event_gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
-        if parsed.path == "/api/auth/logout":
-            db.revoke_session(self._get_session_token())
-            self._send_json({"authenticated": False}, extra_headers=[("Set-Cookie", self._build_session_cookie("", max_age=0))])
-            return
 
-        if parsed.path == "/api/profiles":
-            user = self._current_user()
-            if not user:
-                self._send_json({"error": "Sign in required to save profiles to server."}, status=401)
-                return
-            try:
-                saved = db.upsert_profile(user["id"], body)
-            except ValueError as exc:
-                self._send_json({"error": str(exc)}, status=400)
-                return
-            self._send_json({"profile": saved, "profiles": db.list_profiles(user["id"])})
-            return
+@api.get("/api/acharya/queue")
+async def acharya_queue(request: Request):
+    user, _prof, err = _require_approved_acharya(request)
+    if err:
+        return err
+    return {"consultations": db.list_acharya_queue(user["id"]), "online_count": db.get_public_acharyas()["online_count"]}
 
-        if parsed.path == "/api/palms/sync":
-            user = self._current_user()
-            if not user:
-                self._send_json({"error": "Sign in required to sync Palm Memory."}, status=401)
-                return
-            try:
-                saved = db.upsert_palm_record(user["id"], body)
-            except ValueError as exc:
-                self._send_json({"error": str(exc)}, status=400)
-                return
-            self._send_json({"record": saved, "palm_records": db.list_palm_records(user["id"])})
-            return
 
-        if parsed.path == "/api/vastu/maps":
-            user = self._current_user()
-            if not user:
-                self._send_json({"error": "Sign in required to sync Home Vastu maps."}, status=401)
-                return
-            try:
-                saved = db.upsert_vastu_map(user["id"], body)
-            except ValueError as exc:
-                self._send_json({"error": str(exc)}, status=400)
-                return
-            self._send_json({"map": saved, "vastu_maps": db.list_vastu_maps(user["id"])})
-            return
+@api.post("/api/acharya/consultations/{cid}/claim")
+async def acharya_claim(cid: str, request: Request):
+    user, _prof, err = _require_approved_acharya(request)
+    if err:
+        return err
+    claimed = db.claim_consultation(user["id"], cid)
+    if not claimed:
+        return JSONResponse({"error": "Consultation already claimed or unavailable."}, status_code=409)
+    return {"consultation": claimed}
 
-        if parsed.path == "/api/chart":
-            date_s = body.get("date")
-            time_s = body.get("time")
-            if not date_s or not time_s:
-                self._send_json({"error": "Provide 'date' and 'time' in birth profile."}, status=400)
-                return
-            tz_val = float(body.get("tz", 5.5))
-            city_s = body.get("city") or "Delhi"
-            lat_val = body.get("lat")
-            lon_val = body.get("lon")
-            city_raw = (city_s or "").strip()
-            city_resolved = True
-            city_warning = ""
-            if city_raw and city_raw.lower() in cc.CITIES:
-                lat_val, lon_val = None, None
-            elif lat_val is None or lon_val is None:
-                city_resolved = False
-                city_warning = f"City '{city_raw}' was not found in the offline gazetteer; fell back to Delhi coordinates."
-                city_s = "Delhi"
-            args = argparse.Namespace(
-                date=date_s, time=time_s, tz=tz_val,
-                lat=float(lat_val) if lat_val is not None else None,
-                lon=float(lon_val) if lon_val is not None else None,
-                city=city_s, name=body.get("name", "Seeker"),
-                ayanamsa=body.get("ayanamsa", "lahiri"),
-                node=body.get("node", "mean"),
-                query_date=body.get("query_date"),
-                prashna=True, pdf=None, style=body.get("style", "north")
-            )
-            chart_data = cc.compute(args)
-            chart_data["city_resolved"] = city_resolved
-            if city_warning:
-                chart_data["city_warning"] = city_warning
-            chart_data["gochara"] = compute_live_gochara(chart_data)
-            self._send_json(chart_data)
-            return
 
-        if parsed.path in ("/api/ask", "/api/agent"):
-            import agent_engine
-            chart_data = body.get("chart")
-            auth_user = self._current_user()
-            resp = agent_engine.run_server_agent(
-                question=body.get("question", ""),
-                register=body.get("register", "saral"),
-                chart_data=chart_data,
-                city=body.get("city", "Delhi"),
-                palm_payload=body.get("palm"),
-                history=body.get("history"),
-                ui_context=body.get("ui_context"),
-                auth_user_id=auth_user["id"] if auth_user else None,
-            )
-            self._send_json(resp)
-            return
+@api.post("/api/acharya/consultations/{cid}/reply")
+async def acharya_reply(cid: str, request: Request):
+    user, _prof, err = _require_approved_acharya(request)
+    if err:
+        return err
+    body, jerr = await _read_json_obj(request)
+    if jerr:
+        return jerr
+    try:
+        updated = db.reply_consultation(user["id"], cid, body.get("reply", ""), close_session=bool(body.get("close_session", True)))
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    if not updated:
+        return JSONResponse({"error": "Consultation not found or not assigned to you."}, status_code=404)
+    return {"consultation": updated}
 
-        if parsed.path == "/api/gochara":
-            chart_data = body.get("chart")
-            if not chart_data:
-                self._send_json({"error": "Provide 'chart' object for Gochara."}, status=400)
-                return
-            res = compute_live_gochara(
-                chart_data,
-                transit_date=body.get("date"),
-                transit_time=body.get("time", "12:00"),
-            )
-            self._send_json(res)
-            return
 
-        if parsed.path == "/api/mcp/call":
-            import mcp_server
-            t_name = body.get("tool") or body.get("name")
-            t_args = body.get("arguments") or {}
-            try:
-                res = mcp_server.call_tool(t_name, t_args)
-            except ValueError as exc:
-                self._send_json({"error": str(exc)}, status=400)
-                return
-            self._send_json({"tool": t_name, "result": res})
-            return
+@api.get("/api/acharya/schedule")
+async def acharya_get_schedule(request: Request):
+    user, _prof, err = _require_approved_acharya(request)
+    if err:
+        return err
+    return db.get_acharya_schedule(user["id"])
 
-        if parsed.path == "/mcp":
-            import mcp_server
-            rpc_resp = mcp_server.handle_jsonrpc(body)
-            if rpc_resp is None:
-                self.send_response(204)
-                self.end_headers()
-            else:
-                self._send_json(rpc_resp)
-            return
 
-        if parsed.path == "/api/muhurta":
-            now_local = dt.datetime.now()
-            date_s = str(body.get("date") or now_local.strftime("%Y-%m-%d"))
-            time_s = str(body.get("time") or now_local.strftime("%H:%M"))
-            try:
-                tz_val = float(body.get("tz", 5.5))
-                lat_val = float(body["lat"]) if body.get("lat") is not None else None
-                lon_val = float(body["lon"]) if body.get("lon") is not None else None
-                city_s = str(body.get("city") or "Delhi")
-                activity_s = str(body.get("activity") or "general")
-                ayan_s = str(body.get("ayanamsa") or "lahiri")
-                natal_moon = float(body["natal_moon_lon"]) if body.get("natal_moon_lon") is not None else None
-                res = cc.compute_muhurta(
-                    date_str=date_s,
-                    time_str=time_s,
-                    tz_hours=tz_val,
-                    lat=lat_val,
-                    lon=lon_val,
-                    city=city_s,
-                    activity=activity_s,
-                    ayanamsa=ayan_s,
-                    natal_moon_lon=natal_moon,
-                )
-            except ValueError as exc:
-                self._send_json({"error": str(exc)}, status=400)
-                return
-            self._send_json(res)
-            return
+@api.post("/api/acharya/schedule")
+async def acharya_save_schedule(request: Request):
+    user, _prof, err = _require_approved_acharya(request)
+    if err:
+        return err
+    body, jerr = await _read_json_obj(request)
+    if jerr:
+        return jerr
+    sched = db.save_acharya_schedule(user["id"], body.get("slot_duration_min", 15), body.get("rules") or [])
+    return sched
 
-        if parsed.path == "/api/palm/scan":
-            import palm_vision as pv
-            image_b64 = body.get("image") or body.get("data_url") or ""
-            frames_b64 = body.get("frames") if isinstance(body.get("frames"), list) else None
-            try:
-                res = pv.analyze_palm_image(
-                    image_b64=image_b64,
-                    side=str(body.get("side") or "unknown"),
-                    existing_palms=body.get("existing_palms") or [],
-                    return_enhanced=bool(body.get("return_enhanced", True)),
-                    frames_b64=frames_b64,
-                )
-            except ValueError as exc:
-                self._send_json({"error": str(exc)}, status=400)
-                return
-            except Exception as exc:
-                self._send_json({"error": f"Palm image analysis error: {exc}"}, status=500)
-                return
-            self._send_json(res)
-            return
 
-        if parsed.path == "/api/vastu":
-            import vastu_engine as ve
-            if isinstance(body.get("home_map"), list):
-                self._send_json(ve.evaluate_home_map(body["home_map"], chart_data=body.get("chart")))
-                return
-            item_key = str(body.get("item") or "work_chair")
-            try:
-                heading_val = float(body.get("heading", 0.0))
-            except (TypeError, ValueError):
-                self._send_json({"error": "Invalid 'heading' degrees value."}, status=400)
-                return
-            res = ve.evaluate_vastu_heading(
-                item_key=item_key,
-                heading_deg=heading_val,
-                chart_data=body.get("chart"),
-                mode=str(body.get("mode") or "facing"),
-            )
-            self._send_json(res)
-            return
+# ----------------------------- Admin Approval Routes (ADMIN_EMAILS Only) -----------------------------
 
-        if parsed.path == "/api/palm":
-            try:
-                res = evaluate_palm_reading(body)
-            except ValueError as exc:
-                self._send_json({"error": str(exc)}, status=400)
-                return
-            self._send_json(res)
-            return
+@api.get("/api/admin/acharyas")
+async def admin_list_acharyas(request: Request):
+    _user, err = _require_admin(request)
+    if err:
+        return err
+    return {"acharyas": db.list_all_acharyas_admin()}
 
-        self.send_error(404, "Not Found")
+
+@api.post("/api/admin/acharyas/{acharya_user_id}/status")
+async def admin_set_acharya_status(acharya_user_id: str, request: Request):
+    _user, err = _require_admin(request)
+    if err:
+        return err
+    body, jerr = await _read_json_obj(request)
+    if jerr:
+        return jerr
+    try:
+        updated = db.set_acharya_verification(acharya_user_id, str(body.get("status") or ""))
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    if not updated:
+        return JSONResponse({"error": "Acharya not found."}, status_code=404)
+    return {"acharya": updated}
 
 
 def main():
+    import uvicorn
     env_port = os.environ.get("PORT")
     default_port = int(env_port) if env_port and env_port.isdigit() else 8765
     default_host = "0.0.0.0" if env_port else "127.0.0.1"
-    ap = argparse.ArgumentParser(description="Run the Gajkesari Server.")
+    ap = argparse.ArgumentParser(description="Run the Gajkesari ASGI Server.")
     ap.add_argument("--port", type=int, default=default_port)
     ap.add_argument("--host", default=default_host)
     args = ap.parse_args()
     db.init_db()
-    server = ThreadingHTTPServer((args.host, args.port), AstroGuruJiHandler)
-    print(f"Gajkesari Server running at http://{args.host}:{args.port} (db={db.get_backend_name()})")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
+    print(f"Gajkesari FastAPI Server running at http://{args.host}:{args.port} (db={db.get_backend_name()})")
+    uvicorn.run(api, host=args.host, port=args.port, log_level="warning")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,9 @@ WhatsApp Image*.jpeg
 mobile/node_modules/
 mobile/android/
 mobile/*.apk
+mobile-acharya/node_modules/
+mobile-acharya/android/
+mobile-acharya/*.apk
 .DS_Store
 Thumbs.db
 Astrology/*.pdf

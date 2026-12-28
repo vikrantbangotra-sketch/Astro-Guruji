@@ -2699,50 +2699,47 @@
 
     async function renderAcharyas() {
       const listEl = document.getElementById("acharyaCardsList");
-      if (!ACHARYAS_CACHE) {
-        try {
-          const resp = await fetch("/api/acharyas");
-          const data = await resp.json();
-          ACHARYAS_CACHE = data.acharyas || [];
-        } catch (_) {
-          ACHARYAS_CACHE = [];
-        }
+      let onlineCount = 0;
+      let list = [];
+      try {
+        const resp = await fetch("/api/acharyas");
+        const data = await resp.json();
+        list = data.acharyas || [];
+        onlineCount = Number(data.online_count || 0);
+      } catch (_) {
+        list = [];
       }
       clearEl(listEl);
-      ACHARYAS_CACHE.forEach(a => {
+      const bar = document.createElement("div");
+      bar.className = "embossed-card p-4 rounded-2xl flex flex-wrap items-center justify-between gap-2";
+      bar.innerHTML = `<div class="text-xs font-semibold chiseled-accent">${onlineCount} ${onlineCount === 1 ? "Acharya" : "Acharyas"} Online</div>
+        <div class="flex gap-2">
+          <a href="/acharya" class="shining-btn px-3 py-1.5 rounded-xl text-xs no-underline">Acharya Portal</a>
+          <a href="/?view=desktop" class="shining-btn is-active px-3 py-1.5 rounded-xl text-xs no-underline">Book &amp; Call on Web</a>
+        </div>`;
+      listEl.appendChild(bar);
+      if (!list.length) {
+        const empty = document.createElement("div");
+        empty.className = "embossed-card p-5 rounded-3xl text-xs engraved-sub";
+        empty.textContent = "No verified Acharyas are approved yet. Admins can approve applications at /acharya.";
+        listEl.appendChild(empty);
+        return;
+      }
+      list.forEach(a => {
         const card = document.createElement("div");
-        card.className = "embossed-card p-5 rounded-3xl space-y-4";
-        const info = document.createElement("div");
+        card.className = "embossed-card p-5 rounded-3xl space-y-2";
         const h3 = document.createElement("h3");
-        h3.className = "text-2xl font-bold chiseled-heading";
-        h3.textContent = a.name;
+        h3.className = "text-lg font-semibold chiseled-heading";
+        h3.textContent = a.display_name || "Acharya";
         const role = document.createElement("div");
-        role.className = "text-sm font-bold chiseled-accent";
-        role.textContent = `${a.title || "Acharya"} · ${a.experience_yrs || a.experience_years || ""} yrs · ★ ${a.rating || "4.9"}`;
+        role.className = "text-xs chiseled-accent uppercase";
+        role.textContent = `${a.status || "offline"} · ${(a.languages || []).join(", ")} · ${a.experience_yrs || 0} yrs`;
         const desc = document.createElement("p");
-        desc.className = "text-base mt-1";
-        desc.textContent = a.specialty || (a.specialties || []).join(" · ");
-        info.appendChild(h3);
-        info.appendChild(role);
-        info.appendChild(desc);
-        card.appendChild(info);
-
-        const rates = a.rates || {};
-        const grid = document.createElement("div");
-        grid.className = "grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-sm";
-        [
-          ["Chat", `Live Chat · ₹${rates.chat_per_min || 50}/min`, `₹${rates.chat_per_min || 50}/min`, false],
-          ["Audio", `Audio Call · ₹${rates.audio_per_min || 75}/min`, `₹${rates.audio_per_min || 75}/min`, false],
-          ["Video", `Video + Shared Chart · ₹${rates.video_per_min || 110}/min`, `₹${rates.video_per_min || 110}/min`, true],
-          ["Visit", `In Person · ₹${rates.in_person_60m || 5100}`, `₹${rates.in_person_60m || 5100}`, false],
-        ].forEach(([lbl, ch, sub, act]) => {
-          const b = document.createElement("button");
-          b.className = `shining-btn ${act ? "is-active" : ""} py-2.5 px-3 rounded-2xl font-bold`;
-          b.textContent = `${lbl} (${sub})`;
-          b.addEventListener("click", () => connectCall(a.name, ch));
-          grid.appendChild(b);
-        });
-        card.appendChild(grid);
+        desc.className = "text-xs engraved-sub";
+        desc.textContent = (a.specialties || []).join(" · ") || a.bio || "";
+        card.appendChild(h3);
+        card.appendChild(role);
+        card.appendChild(desc);
         listEl.appendChild(card);
       });
     }
