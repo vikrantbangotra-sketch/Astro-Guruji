@@ -4770,6 +4770,9 @@
         try { localStorage.removeItem(k); } catch (_) {}
       });
       ACTIVE_CHART = null;
+      AGENT_HISTORY = [];
+      const chatWrap = document.getElementById("chatMessages");
+      if (chatWrap) clearEl(chatWrap);
       if (broadcast) {
         try { localStorage.setItem(LOGOUT_SYNC_KEY, String(Date.now())); } catch (_) {}
       }

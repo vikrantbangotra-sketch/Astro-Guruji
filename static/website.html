@@ -1191,6 +1191,15 @@
       });
       ACTIVE_CHART = null;
       LAST_PALM_SCAN = null;
+      if (Array.isArray(WEB_CHAT_HISTORY)) WEB_CHAT_HISTORY.length = 0;
+      const chatFeedEl = document.getElementById("webChatFeed");
+      if (chatFeedEl) clearEl(chatFeedEl);
+      const rrAnsEl = document.getElementById("rrChatAns");
+      if (rrAnsEl) rrAnsEl.textContent = "Ask a quick question while browsing any module.";
+      const chartCanvasEl = document.getElementById("webChartCanvas");
+      if (chartCanvasEl) clearEl(chartCanvasEl);
+      const yogasEl = document.getElementById("webYogasList");
+      if (yogasEl) clearEl(yogasEl);
       if (broadcast) {
         try { localStorage.setItem(LOGOUT_SYNC_KEY, String(Date.now())); } catch (_) {}
       }
@@ -1407,8 +1416,8 @@
         if (ACTIVE_CHART.city_resolved === false) {
           document.getElementById("wmCity").value = "Delhi";
         }
-        if (warnEl && ACTIVE_CHART.city_warning) {
-          warnEl.textContent = ACTIVE_CHART.city_warning;
+        if (warnEl && (ACTIVE_CHART.city_warning || ACTIVE_CHART.accuracy_warning)) {
+          warnEl.textContent = [ACTIVE_CHART.city_warning, ACTIVE_CHART.accuracy_warning].filter(Boolean).join(" ");
           warnEl.classList.remove("hidden");
         }
         renderTodayFromChart();
