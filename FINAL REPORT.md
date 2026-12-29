@@ -33,7 +33,7 @@ Every tool was verified against its exact official repository, publisher, commit
 
 | Category | Metric | Baseline (`ce95009`) | After Audit (`audit/commercial-release`) | Delta / Outcome |
 |---|---|---|---|---|
-| **Security: Secrets** | `gitleaks` tracked repo leaks | `6` false positive matches (`0` real) | **`0`** tracked leaks (`1` local untracked gitignored file on disk) | Clean `.gitleaks.toml`; `0` tracked secrets |
+| **Security: Secrets** | `gitleaks` workspace scan | `6` false positive matches (`0` real) | **`0` leaks found (`exit 0`)** across entire workspace | Clean `.gitleaks.toml` + local credential files removed |
 | **Security: Packages** | `osv-scanner` (`requirements.txt`) | `61` vulns (`8` Critical, `34` High, `59` fixable) | **`0` Critical, `0` High, `0` fixable** (`1` upstream unfixed Medium Pillow advisory) | **100%** of Critical, High, and fixable vulns resolved |
 | **Security: Node Packages** | `osv-scanner` (`package-lock.json`) | `0` vulns across `382` packages | **`0`** vulns | Clean |
 | **Errors: Unit & Integration** | `pytest` automated tests | `30` passed | **`48` passed, `0` failed** | `+18` security, regression, efficiency & a11y tests |
@@ -87,14 +87,13 @@ All 5 items below were proved unused and removed only after explicit user approv
    * `zaproxy v2.17.1`: Docker is not installed on this Windows workstation; configured in Ubuntu CI against ephemeral `http://127.0.0.1:8765/website` only.
    * `@lhci/cli 0.17.0`: `chrome-launcher` timed out inside the Windows sandbox; configured in Ubuntu CI alongside Playwright + `axe-core`.
 3. **Remaining 93 `ruff` Notices:** `63` of `93` are intentional defensive `BLE001` (`except Exception`) and `S110` (`try-except-pass`) fallbacks around Redis, external HTTP, and SQLite WAL recovery; `30` are low priority style hints. Zero unused imports, zero unsorted imports, and zero `mypy` type errors remain.
-4. **Local Untracked Secret File on Disk:** `client_secret_527515710738-j3rrmjpok6qr6hqacsuni1lra2pcj613.apps.googleusercontent.com.json` is gitignored and never committed, but still sits locally in the repository root.
+4. **Local Credential Files (Resolved):** Confirmed `client_secret_*.json` and `Client Id.docx` were moved outside the repository root; `gitleaks detect --source . --no-git --redact` now returns **`0` leaks (`exit 0`)**.
 
 ---
 
 ## 6. Decisions Only a Human Owner Can Make
 
-1. **Render Production Environment Variables Before Merging:** Before merging `audit/commercial-release` into `main`, verify in **Render → `gajkesari-web` → Environment** that both `SESSION_SECRET` (random 32+ byte secret) and `GOOGLE_REDIRECT_URI=https://thegajakesari.com/api/auth/google/callback` are set; otherwise the new production OAuth safety check (`NEW-11`) will deliberately disable Google Sign In rather than trusting untrusted `Host` headers.
-2. **Move & Rotate Local OAuth JSON:** Move `client_secret_*.json` (and `Client Id.docx`) out of the repository directory to an encrypted password manager or safe folder, and rotate the client secret in Google Cloud Console if it was ever shared.
-3. **Branch Merge & Deployment:** Decide when to open a pull request from `audit/commercial-release` to `main`, let GitHub Actions CI complete its Ubuntu security/a11y/Lighthouse/ZAP run, and approve deploying to Render.
-4. **Helpline Verification (`P0-6`):** Confirm current active operational status of KIRAN (`1800 599 0019`) alongside Tele MANAS (`14416` / `1800 891 4416`).
-5. **Commercial Scaling Decisions:** Provision managed Redis (`REDIS_URL`) before raising `WEB_CONCURRENCY > 1`, select a transactional email/OTP provider for password email verification (`P1-35`), and confirm Swiss Ephemeris (`pyswisseph`) commercial vs AGPL licence strategy (`P1-34`) prior to commercial acquisition handoff.
+1. **Render Production Environment Variables (Completed by Owner):** `SESSION_SECRET` and `GOOGLE_REDIRECT_URI=https://thegajakesari.com/api/auth/google/callback` confirmed set in **Render → `gajkesari-web` → Environment**.
+2. **Branch Merge & Deployment:** Decide when to push `audit/commercial-release` to GitHub, let GitHub Actions CI complete its Ubuntu security/a11y/Lighthouse/ZAP run, merge into `main`, and trigger a Render deploy.
+3. **Helpline Verification (`P0-6`):** Confirm current active operational status of KIRAN (`1800 599 0019`) alongside Tele MANAS (`14416` / `1800 891 4416`).
+4. **Commercial Scaling Decisions:** Provision managed Redis (`REDIS_URL`) before raising `WEB_CONCURRENCY > 1`, select a transactional email/OTP provider for password email verification (`P1-35`), and confirm Swiss Ephemeris (`pyswisseph`) commercial vs AGPL licence strategy (`P1-34`) prior to commercial acquisition handoff.
