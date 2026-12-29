@@ -4,7 +4,10 @@ title = "Gajkesari Gitleaks Configuration"
 useDefault = true
 
 [[allowlists]]
-description = "Allowlist non-secret localStorage key names and synthetic unit-test fixtures"
+description = "Allowlist non-secret localStorage key names, synthetic unit-test fixtures, and third-party node_modules"
+paths = [
+  '''^node_modules/''',
+]
 regexTarget = "match"
 regexes = [
   '''gajkesari_[a-z0-9_]+_v[0-9]+''',
