@@ -69,7 +69,7 @@ jobs:
 
       - name: Frontend JS formatting and ESLint check
         run: |
-          npx --no-install prettier --check tailwind.config.js mobile/scripts/configure-android.mjs tests/e2e/audit_journeys.mjs
+          npx --no-install prettier --check tailwind.config.js mobile/scripts/configure-android.mjs static/vendor/help_tips.js static/vendor/muhurat_clock.js tests/e2e/audit_journeys.mjs tests/e2e/muhurat_clock_24h.mjs
 
   tests_e2e_and_dast:
     name: Unit Tests, Playwright + axe-core, Lighthouse CI & Local ZAP Baseline
@@ -114,6 +114,7 @@ jobs:
           done
 
           E2E_BASE_URL=http://127.0.0.1:8765 node tests/e2e/audit_journeys.mjs
+          E2E_BASE_URL=http://127.0.0.1:8765 node tests/e2e/muhurat_clock_24h.mjs
 
           npx --no-install lhci collect --url=http://127.0.0.1:8765/website --url=http://127.0.0.1:8765/app --numberOfRuns=1 --settings.chromeFlags="--no-sandbox --headless"
           npx --no-install lhci assert --assertions.categories:accessibility='["error",{"minScore":0.9}]' --assertions.categories:best-practices='["warn",{"minScore":0.85}]'
