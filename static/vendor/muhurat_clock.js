@@ -73,21 +73,21 @@
   }
 
   /**
-   * Continuous jewel traffic spectrum for Obsidian dark mode:
-   *  0..28  : Coral Crimson (#EF4444) -> Deep Orange (#F97316)
-   *  28..52 : Deep Orange (#F97316)   -> Warm Saffron Amber (#F59E0B)
-   *  52..72 : Warm Saffron (#F59E0B)  -> Soft Chartreuse (#84CC16)
-   *  72..100: Soft Chartreuse (#84CC16) -> Luminous Emerald (#22C55E -> #34D399)
+   * Refined Luxury Pastel Spectrum for Obsidian dark mode (calm, non-gaudy):
+   *  0..28  : Soft Dusty Rose (#D9868A)    -> Muted Peach (#E5A98A)
+   *  28..52 : Muted Peach (#E5A98A)        -> Champagne Honey (#E8CE8E)
+   *  52..72 : Champagne Honey (#E8CE8E)    -> Soft Pistachio Sage (#B3D6A4)
+   *  72..100: Soft Pistachio (#B3D6A4)     -> Pastel Jade (#8AD1B3 -> #9FE0C8)
    */
   function spectrumRGB(pct) {
     const p = Math.max(0, Math.min(100, Number(pct || 0)));
     const stops = [
-      [0, [239, 68, 68]],
-      [28, [249, 115, 22]],
-      [52, [245, 180, 38]],
-      [72, [132, 204, 82]],
-      [88, [34, 197, 94]],
-      [100, [52, 211, 153]],
+      [0, [217, 134, 138]],
+      [28, [229, 169, 138]],
+      [52, [232, 206, 142]],
+      [72, [179, 214, 164]],
+      [88, [138, 209, 179]],
+      [100, [159, 224, 200]],
     ];
     for (let i = 0; i < stops.length - 1; i++) {
       const [p0, c0] = stops[i];
@@ -101,16 +101,16 @@
         ];
       }
     }
-    return [52, 211, 153];
+    return [159, 224, 200];
   }
 
   function slotDisplayColor(pct, isRest) {
     const [r, g, b] = spectrumRGB(pct);
     if (!isRest) return rgbHex(r, g, b);
-    // Dimmed dusk slate blend (~32% tint over #1B2336) so Rest Hours clearly differ from Red Rahu Kaal
-    const dr = lerp(27, r, 0.28);
-    const dg = lerp(35, g, 0.28);
-    const db = lerp(54, b, 0.3);
+    // Velvety twilight slate blend (~20% pastel whisper over #222B3E)
+    const dr = lerp(34, r, 0.2);
+    const dg = lerp(43, g, 0.2);
+    const db = lerp(62, b, 0.22);
     return rgbHex(dr, dg, db);
   }
 
@@ -118,9 +118,9 @@
     if (isRest) {
       return {
         label: "Rest Hours",
-        tone: "#94A3B8",
-        bg: "rgba(148, 163, 184, 0.16)",
-        border: "rgba(148, 163, 184, 0.42)",
+        tone: "#B4C2D8",
+        bg: "rgba(180, 194, 216, 0.12)",
+        border: "rgba(180, 194, 216, 0.32)",
         shortNote: "Off hours for waking decisions",
       };
     }
@@ -128,9 +128,9 @@
     if (f.rahu || f.yama || f.vishti || slot.verdict === "avoid") {
       return {
         label: "Avoid",
-        tone: "#FCA5A5",
-        bg: "rgba(239, 68, 68, 0.16)",
-        border: "rgba(239, 68, 68, 0.48)",
+        tone: "#E7A8AC",
+        bg: "rgba(217, 134, 138, 0.15)",
+        border: "rgba(217, 134, 138, 0.42)",
         shortNote: f.rahu
           ? "Rahu Kaal"
           : f.yama
@@ -141,18 +141,18 @@
     if (slot.is_transition) {
       return {
         label: "Transition",
-        tone: "#FCD34D",
-        bg: "rgba(245, 180, 38, 0.16)",
-        border: "rgba(245, 180, 38, 0.48)",
+        tone: "#EED79E",
+        bg: "rgba(232, 206, 142, 0.14)",
+        border: "rgba(232, 206, 142, 0.40)",
         shortNote: "Sandhi boundary shift",
       };
     }
     if (slot.raw_pct >= 78) {
       return {
         label: "Auspicious",
-        tone: "#6EE7B7",
-        bg: "rgba(34, 197, 94, 0.16)",
-        border: "rgba(52, 211, 153, 0.50)",
+        tone: "#A6E2CA",
+        bg: "rgba(138, 209, 179, 0.15)",
+        border: "rgba(159, 224, 200, 0.42)",
         shortNote: f.abhijit
           ? "Abhijit Muhurta"
           : f.brahma
@@ -163,17 +163,17 @@
     if (slot.raw_pct >= 60) {
       return {
         label: "Favorable",
-        tone: "#86EFAC",
-        bg: "rgba(34, 197, 94, 0.14)",
-        border: "rgba(74, 222, 128, 0.42)",
+        tone: "#BFE0B2",
+        bg: "rgba(179, 214, 164, 0.14)",
+        border: "rgba(179, 214, 164, 0.38)",
         shortNote: `${slot.hora} Hora`,
       };
     }
     return {
       label: "Neutral",
-      tone: "#FDE68A",
-      bg: "rgba(245, 180, 38, 0.14)",
-      border: "rgba(245, 180, 38, 0.40)",
+      tone: "#EED8A2",
+      bg: "rgba(232, 206, 142, 0.13)",
+      border: "rgba(232, 206, 142, 0.36)",
       shortNote: f.gulika ? "Gulika Kaal" : `${slot.hora} Hora`,
     };
   }
@@ -444,10 +444,14 @@
     jumps.forEach((j) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "px-3 py-2 rounded-xl text-xs font-medium cursor-pointer";
+      btn.className =
+        "px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer";
       btn.style.minHeight = "44px";
-      btn.style.background = "rgba(14, 19, 29, 0.85)";
-      btn.style.border = "1px solid rgba(184, 196, 214, 0.30)";
+      btn.style.background =
+        "linear-gradient(160deg, rgba(28, 36, 54, 0.92), rgba(14, 19, 30, 0.96))";
+      btn.style.border = "1px solid rgba(229, 206, 150, 0.22)";
+      btn.style.boxShadow =
+        "inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 3px 8px rgba(0, 0, 0, 0.32)";
       btn.style.color = "var(--ink, #F3EFE6)";
       btn.textContent = j.label;
       btn.addEventListener("click", () => {
@@ -457,11 +461,14 @@
       jumpGrid.appendChild(btn);
     });
 
-    // Inline Adjustable Rest Hours Card
+    // Inline Adjustable Rest Hours Card (subtle embossed bezel)
     const restCard = document.createElement("div");
     restCard.className = "rounded-xl p-3.5 space-y-2";
-    restCard.style.background = "rgba(14, 19, 29, 0.72)";
-    restCard.style.border = "1px solid rgba(184, 196, 214, 0.24)";
+    restCard.style.background =
+      "linear-gradient(165deg, rgba(22, 29, 44, 0.88), rgba(12, 16, 26, 0.94))";
+    restCard.style.border = "1px solid rgba(184, 196, 214, 0.20)";
+    restCard.style.boxShadow =
+      "inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.28)";
 
     const restHdr = document.createElement("div");
     restHdr.className = "flex items-center justify-between gap-2";
@@ -512,15 +519,15 @@
     restCard.appendChild(restHdr);
     restCard.appendChild(restInputsRow);
 
-    // Compact Color Legend (Multi-cue for accessibility)
+    // Compact Pastel Legend (Multi-cue for accessibility)
     const legendRow = document.createElement("div");
     legendRow.className = "flex flex-wrap items-center gap-3 text-xs";
     legendRow.style.color = "var(--ink-muted, #B8C4D6)";
     [
-      { col: "#22C55E", txt: "Auspicious" },
-      { col: "#F5B426", txt: "Neutral / Transition" },
-      { col: "#EF4444", txt: "Avoid (Rahu / Bhadra)" },
-      { col: "#374151", txt: "Rest Hours" },
+      { col: "#8AD1B3", txt: "Auspicious" },
+      { col: "#E8CE8E", txt: "Neutral / Transition" },
+      { col: "#D9868A", txt: "Avoid (Rahu / Bhadra)" },
+      { col: "#3A4660", txt: "Rest Hours" },
     ].forEach((lg) => {
       const item = document.createElement("span");
       item.className = "inline-flex items-center gap-1.5";
@@ -529,6 +536,8 @@
       dot.style.height = "10px";
       dot.style.borderRadius = "999px";
       dot.style.background = lg.col;
+      dot.style.boxShadow =
+        "inset 0 1px 1px rgba(255,255,255,0.45), 0 1px 3px rgba(0,0,0,0.45)";
       dot.style.display = "inline-block";
       item.appendChild(dot);
       item.appendChild(document.createTextNode(lg.txt));
@@ -542,11 +551,14 @@
     clockStage.appendChild(ctrlWrap);
     root.appendChild(clockStage);
 
-    // 3. Synchronized Weather-Style 24h Favorability Wave
+    // 3. Synchronized Weather-Style 24h Favorability Wave (embossed satin card)
     const waveCard = document.createElement("div");
     waveCard.className = "rounded-2xl p-4 space-y-2";
-    waveCard.style.background = "rgba(14, 19, 29, 0.78)";
-    waveCard.style.border = "1px solid rgba(184, 196, 214, 0.24)";
+    waveCard.style.background =
+      "linear-gradient(165deg, rgba(22, 29, 44, 0.90), rgba(11, 16, 26, 0.96))";
+    waveCard.style.border = "1px solid rgba(229, 206, 150, 0.20)";
+    waveCard.style.boxShadow =
+      "inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 8px 20px rgba(0, 0, 0, 0.34)";
 
     const waveHdr = document.createElement("div");
     waveHdr.className = "flex items-center justify-between gap-2 text-xs";
@@ -573,11 +585,14 @@
     waveCard.appendChild(waveSvgWrap);
     root.appendChild(waveCard);
 
-    // 4. Adaptive Saral / Shastra Detail Card + Zero Fear Disclaimer
+    // 4. Adaptive Saral / Shastra Detail Card + Zero Fear Disclaimer (embossed satin)
     const detailCard = document.createElement("div");
     detailCard.className = "rounded-2xl p-4 space-y-2";
-    detailCard.style.background = "rgba(19, 25, 38, 0.88)";
-    detailCard.style.border = "1px solid rgba(229, 197, 123, 0.28)";
+    detailCard.style.background =
+      "linear-gradient(160deg, rgba(25, 33, 50, 0.92), rgba(14, 19, 31, 0.96))";
+    detailCard.style.border = "1px solid rgba(229, 206, 150, 0.26)";
+    detailCard.style.boxShadow =
+      "inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 20px rgba(0, 0, 0, 0.34)";
 
     const detailTop = document.createElement("div");
     detailTop.className = "flex flex-wrap items-center justify-between gap-2";
@@ -629,19 +644,148 @@
       const cy = 180;
       const ringR = 124;
 
-      // Subtle obsidian backing ring
+      // SVG Emboss, Satin Specular Sheen & Soft Elevation Defs
+      const defs = svgEl("defs", {});
+
+      const embossFilter = svgEl("filter", {
+        id: `${uid}_ringShadow`,
+        x: "-15%",
+        y: "-15%",
+        width: "130%",
+        height: "130%",
+      });
+      embossFilter.appendChild(
+        svgEl("feDropShadow", {
+          dx: "0",
+          dy: "3",
+          stdDeviation: "3.5",
+          "flood-color": "#000000",
+          "flood-opacity": "0.55",
+        }),
+      );
+      defs.appendChild(embossFilter);
+
+      // Outer metallic/obsidian sculpted bezel gradient (top-left sheen -> bottom-right shade)
+      const bezelGrad = svgEl("linearGradient", {
+        id: `${uid}_bezel`,
+        x1: "15%",
+        y1: "10%",
+        x2: "85%",
+        y2: "90%",
+      });
+      bezelGrad.appendChild(
+        svgEl("stop", { offset: "0%", "stop-color": "#263148" }),
+      );
+      bezelGrad.appendChild(
+        svgEl("stop", { offset: "48%", "stop-color": "#141B2B" }),
+      );
+      bezelGrad.appendChild(
+        svgEl("stop", { offset: "100%", "stop-color": "#0A0E17" }),
+      );
+      defs.appendChild(bezelGrad);
+
+      // Inner recessed watch face medallion gradient (soft specular light from top-left)
+      const centerGrad = svgEl("radialGradient", {
+        id: `${uid}_medallion`,
+        cx: "36%",
+        cy: "28%",
+        r: "74%",
+      });
+      centerGrad.appendChild(
+        svgEl("stop", { offset: "0%", "stop-color": "#1F283C" }),
+      );
+      centerGrad.appendChild(
+        svgEl("stop", { offset: "58%", "stop-color": "#111725" }),
+      );
+      centerGrad.appendChild(
+        svgEl("stop", { offset: "100%", "stop-color": "#090D16" }),
+      );
+      defs.appendChild(centerGrad);
+
+      // Satin glass highlight bevel overlay for the colored spectrum ring
+      const satinSheen = svgEl("linearGradient", {
+        id: `${uid}_satinSheen`,
+        x1: "12%",
+        y1: "8%",
+        x2: "88%",
+        y2: "92%",
+      });
+      satinSheen.appendChild(
+        svgEl("stop", {
+          offset: "0%",
+          "stop-color": "#FFFFFF",
+          "stop-opacity": "0.26",
+        }),
+      );
+      satinSheen.appendChild(
+        svgEl("stop", {
+          offset: "38%",
+          "stop-color": "#FFFFFF",
+          "stop-opacity": "0.05",
+        }),
+      );
+      satinSheen.appendChild(
+        svgEl("stop", {
+          offset: "65%",
+          "stop-color": "#000000",
+          "stop-opacity": "0.06",
+        }),
+      );
+      satinSheen.appendChild(
+        svgEl("stop", {
+          offset: "100%",
+          "stop-color": "#000000",
+          "stop-opacity": "0.28",
+        }),
+      );
+      defs.appendChild(satinSheen);
+
+      // Pearlescent embossed scrubber knob gradient
+      const knobGrad = svgEl("radialGradient", {
+        id: `${uid}_knob`,
+        cx: "35%",
+        cy: "30%",
+        r: "70%",
+      });
+      knobGrad.appendChild(
+        svgEl("stop", { offset: "0%", "stop-color": "#FFFDF7" }),
+      );
+      knobGrad.appendChild(
+        svgEl("stop", { offset: "45%", "stop-color": "#EED89E" }),
+      );
+      knobGrad.appendChild(
+        svgEl("stop", { offset: "100%", "stop-color": "#A98A48" }),
+      );
+      defs.appendChild(knobGrad);
+
+      ringGroup.appendChild(defs);
+
+      // Outer embossed obsidian bezel disc
+      ringGroup.appendChild(
+        svgEl("circle", {
+          cx,
+          cy,
+          r: 145,
+          fill: `url(#${uid}_bezel)`,
+          stroke: "rgba(255, 255, 255, 0.11)",
+          "stroke-width": 1.2,
+        }),
+      );
+
+      // Debossed recessed channel behind the pastel ring
       ringGroup.appendChild(
         svgEl("circle", {
           cx,
           cy,
           r: ringR,
           fill: "none",
-          stroke: "#111724",
+          stroke: "#090D16",
           "stroke-width": 32,
         }),
       );
 
-      // 144 smooth overlapping colored arc segments
+      // 144 smooth overlapping pastel arc segments inside soft drop shadow group
+      const arcsGroup = svgEl("g", { filter: `url(#${uid}_ringShadow)` });
       for (let i = 0; i < slots.length; i++) {
         const s = slots[i];
         const isRest = isSlotRestForMode(
@@ -651,37 +795,74 @@
           activityMode,
         );
         const col = slotDisplayColor(s.smooth_pct, isRest);
-        // Overlap by 1.2 min so adjacent arcs blend seamlessly with zero seams
         const dPath = arcPath(cx, cy, ringR, s.min, (s.min + 11.2) % 1440);
-        ringGroup.appendChild(
+        arcsGroup.appendChild(
           svgEl("path", {
             d: dPath,
             fill: "none",
             stroke: col,
-            "stroke-width": isRest ? 22 : 28,
+            "stroke-width": isRest ? 22 : 27,
             "stroke-linecap": "butt",
           }),
         );
       }
+      ringGroup.appendChild(arcsGroup);
 
-      // Inner & outer subtle hairline framing circles
+      // Satin glass emboss sheen layered gently across the entire pastel ring
       ringGroup.appendChild(
         svgEl("circle", {
           cx,
           cy,
-          r: 106,
-          fill: "rgba(11, 14, 20, 0.94)",
-          stroke: "rgba(229, 197, 123, 0.22)",
-          "stroke-width": 1.2,
+          r: ringR,
+          fill: "none",
+          stroke: `url(#${uid}_satinSheen)`,
+          "stroke-width": 27,
+          "pointer-events": "none",
+        }),
+      );
+      // Razor-thin specular inner & outer bevel rims on the colored band
+      ringGroup.appendChild(
+        svgEl("circle", {
+          cx,
+          cy,
+          r: ringR + 12.5,
+          fill: "none",
+          stroke: "rgba(255, 255, 255, 0.16)",
+          "stroke-width": 1,
+          "pointer-events": "none",
         }),
       );
       ringGroup.appendChild(
         svgEl("circle", {
           cx,
           cy,
-          r: 141,
+          r: ringR - 12.5,
           fill: "none",
-          stroke: "rgba(184, 196, 214, 0.16)",
+          stroke: "rgba(0, 0, 0, 0.34)",
+          "stroke-width": 1.2,
+          "pointer-events": "none",
+        }),
+      );
+
+      // Sculpted inner embossed medallion face
+      ringGroup.appendChild(
+        svgEl("circle", {
+          cx,
+          cy,
+          r: 105,
+          fill: `url(#${uid}_medallion)`,
+          stroke: "rgba(232, 206, 142, 0.28)",
+          "stroke-width": 1.4,
+          filter: `url(#${uid}_ringShadow)`,
+        }),
+      );
+      ringGroup.appendChild(
+        svgEl("circle", {
+          cx,
+          cy,
+          r: 102,
+          fill: "none",
+          stroke: "rgba(255, 255, 255, 0.06)",
           "stroke-width": 1,
         }),
       );
@@ -690,25 +871,25 @@
       for (let h = 0; h < 24; h++) {
         const m = h * 60;
         const isMajor = h % 6 === 0;
-        const pIn = polar(cx, cy, 141, m);
-        const pOut = polar(cx, cy, isMajor ? 148 : 145, m);
+        const pIn = polar(cx, cy, 144, m);
+        const pOut = polar(cx, cy, isMajor ? 150 : 147, m);
         markerGroup.appendChild(
           svgEl("line", {
             x1: pIn.x.toFixed(1),
             y1: pIn.y.toFixed(1),
             x2: pOut.x.toFixed(1),
             y2: pOut.y.toFixed(1),
-            stroke: isMajor ? "#E5C57B" : "rgba(184, 196, 214, 0.40)",
-            "stroke-width": isMajor ? 2 : 1,
+            stroke: isMajor ? "#E8CE8E" : "rgba(184, 196, 214, 0.36)",
+            "stroke-width": isMajor ? 1.8 : 1,
           }),
         );
         if (h % 2 === 0) {
-          const lp = polar(cx, cy, 161, m);
+          const lp = polar(cx, cy, 163, m);
           const lbl = svgEl("text", {
             x: lp.x.toFixed(1),
             y: (lp.y + 4.5).toFixed(1),
             "text-anchor": "middle",
-            fill: isMajor ? "#E5C57B" : "#CBD5E1",
+            fill: isMajor ? "#E8CE8E" : "#B8C4D6",
             "font-size": isMajor ? "14" : "12.5",
             "font-weight": isMajor ? "700" : "500",
           });
@@ -717,7 +898,7 @@
         }
       }
 
-      // Sunrise & Sunset astronomical pins on the ring
+      // Pearlescent Sunrise & Sunset pins on the ring
       if (typeof lm.sunrise_min === "number") {
         const sp = polar(cx, cy, ringR, lm.sunrise_min);
         markerGroup.appendChild(
@@ -725,9 +906,18 @@
             cx: sp.x,
             cy: sp.y,
             r: 6.5,
-            fill: "#FDE68A",
-            stroke: "#0B0E14",
+            fill: "#F5DF9E",
+            stroke: "#141B2B",
             "stroke-width": 2,
+          }),
+        );
+        markerGroup.appendChild(
+          svgEl("circle", {
+            cx: sp.x - 1.5,
+            cy: sp.y - 1.5,
+            r: 1.8,
+            fill: "#FFFFFF",
+            opacity: "0.75",
           }),
         );
       }
@@ -738,9 +928,18 @@
             cx: ss.x,
             cy: ss.y,
             r: 6.5,
-            fill: "#818CF8",
-            stroke: "#0B0E14",
+            fill: "#B4C0EC",
+            stroke: "#141B2B",
             "stroke-width": 2,
+          }),
+        );
+        markerGroup.appendChild(
+          svgEl("circle", {
+            cx: ss.x - 1.5,
+            cy: ss.y - 1.5,
+            r: 1.8,
+            fill: "#FFFFFF",
+            opacity: "0.70",
           }),
         );
       }
@@ -754,17 +953,17 @@
           x: mp.x.toFixed(1),
           y: (mp.y + 4).toFixed(1),
           "text-anchor": "middle",
-          fill: "#CBD5E1",
+          fill: "#B4C2D8",
           "font-size": "13",
         });
         moon.textContent = "☾";
         markerGroup.appendChild(moon);
       }
 
-      // Live "Now" reference dot
-      const np = polar(cx, cy, 110, nowMin);
+      // Live "Now" reference pearl dot
+      const np = polar(cx, cy, 108, nowMin);
       markerGroup.appendChild(
-        svgEl("circle", { cx: np.x, cy: np.y, r: 4, fill: "#E5C57B" }),
+        svgEl("circle", { cx: np.x, cy: np.y, r: 3.8, fill: "#EED89E" }),
       );
     }
 
@@ -773,29 +972,59 @@
         needleGroup.removeChild(needleGroup.firstChild);
       const cx = 180;
       const cy = 180;
-      const pInner = polar(cx, cy, 105, selectedMin);
+      const pInner = polar(cx, cy, 104, selectedMin);
       const pOuter = polar(cx, cy, 140, selectedMin);
       const pKnob = polar(cx, cy, 124, selectedMin);
 
+      // Soft cast shadow behind needle
+      needleGroup.appendChild(
+        svgEl("line", {
+          x1: (pInner.x + 1.2).toFixed(1),
+          y1: (pInner.y + 1.8).toFixed(1),
+          x2: (pOuter.x + 1.2).toFixed(1),
+          y2: (pOuter.y + 1.8).toFixed(1),
+          stroke: "rgba(0,0,0,0.45)",
+          "stroke-width": 3.5,
+          "stroke-linecap": "round",
+        }),
+      );
       needleGroup.appendChild(
         svgEl("line", {
           x1: pInner.x.toFixed(1),
           y1: pInner.y.toFixed(1),
           x2: pOuter.x.toFixed(1),
           y2: pOuter.y.toFixed(1),
-          stroke: "#FFFFFF",
-          "stroke-width": 3,
+          stroke: "#F8F3E6",
+          "stroke-width": 2.6,
           "stroke-linecap": "round",
+        }),
+      );
+      // Embossed pearlescent champagne knob
+      needleGroup.appendChild(
+        svgEl("circle", {
+          cx: (pKnob.x + 0.8).toFixed(1),
+          cy: (pKnob.y + 1.6).toFixed(1),
+          r: 8.8,
+          fill: "rgba(0,0,0,0.45)",
         }),
       );
       needleGroup.appendChild(
         svgEl("circle", {
           cx: pKnob.x.toFixed(1),
           cy: pKnob.y.toFixed(1),
-          r: 8.5,
-          fill: "#0B0E14",
-          stroke: "#E5C57B",
-          "stroke-width": 3,
+          r: 8.4,
+          fill: `url(#${uid}_knob)`,
+          stroke: "#131926",
+          "stroke-width": 2,
+        }),
+      );
+      needleGroup.appendChild(
+        svgEl("circle", {
+          cx: pKnob.x.toFixed(1),
+          cy: pKnob.y.toFixed(1),
+          r: 2.6,
+          fill: "#131926",
+          opacity: "0.7",
         }),
       );
     }
@@ -859,6 +1088,66 @@
           );
         }
       }
+      const waveGlow = svgEl("filter", {
+        id: `${uid}_waveGlow`,
+        x: "-5%",
+        y: "-20%",
+        width: "110%",
+        height: "140%",
+      });
+      waveGlow.appendChild(
+        svgEl("feDropShadow", {
+          dx: "0",
+          dy: "2",
+          stdDeviation: "2.2",
+          "flood-color": "#000000",
+          "flood-opacity": "0.45",
+        }),
+      );
+      defs.appendChild(waveGlow);
+
+      const waveFadeMask = svgEl("linearGradient", {
+        id: `${uid}_waveFade`,
+        x1: "0%",
+        y1: "0%",
+        x2: "0%",
+        y2: "100%",
+      });
+      waveFadeMask.appendChild(
+        svgEl("stop", {
+          offset: "0%",
+          "stop-color": "#FFFFFF",
+          "stop-opacity": "0.95",
+        }),
+      );
+      waveFadeMask.appendChild(
+        svgEl("stop", {
+          offset: "70%",
+          "stop-color": "#FFFFFF",
+          "stop-opacity": "0.45",
+        }),
+      );
+      waveFadeMask.appendChild(
+        svgEl("stop", {
+          offset: "100%",
+          "stop-color": "#FFFFFF",
+          "stop-opacity": "0.06",
+        }),
+      );
+      defs.appendChild(waveFadeMask);
+
+      const fadeMaskEl = svgEl("mask", { id: `${uid}_fadeMask` });
+      fadeMaskEl.appendChild(
+        svgEl("rect", {
+          x: 0,
+          y: topY,
+          width: W,
+          height: plotH,
+          fill: `url(#${uid}_waveFade)`,
+        }),
+      );
+      defs.appendChild(fadeMaskEl);
+
       defs.appendChild(gradStroke);
       defs.appendChild(gradFill);
       waveSvg.appendChild(defs);
@@ -876,7 +1165,7 @@
             y1: gy.toFixed(1),
             x2: W - padR,
             y2: gy.toFixed(1),
-            stroke: "rgba(184, 196, 214, 0.14)",
+            stroke: "rgba(184, 196, 214, 0.12)",
             "stroke-dasharray": "3 4",
           }),
         );
@@ -896,8 +1185,13 @@
 
       const dFill = `${dLine} L ${lastPt.x.toFixed(1)} ${botY} L ${wavePoints[0].x.toFixed(1)} ${botY} Z`;
       waveSvg.appendChild(
-        svgEl("path", { d: dFill, fill: `url(#${uid}_waveFill)` }),
+        svgEl("path", {
+          d: dFill,
+          fill: `url(#${uid}_waveFill)`,
+          mask: `url(#${uid}_fadeMask)`,
+        }),
       );
+      // Embossed pastel wave curve + subtle satin top edge shine
       waveSvg.appendChild(
         svgEl("path", {
           d: dLine,
@@ -905,15 +1199,26 @@
           stroke: `url(#${uid}_waveStroke)`,
           "stroke-width": 2.8,
           "stroke-linecap": "round",
+          filter: `url(#${uid}_waveGlow)`,
+        }),
+      );
+      waveSvg.appendChild(
+        svgEl("path", {
+          d: dLine,
+          fill: "none",
+          stroke: "rgba(255, 255, 255, 0.28)",
+          "stroke-width": 1,
+          "stroke-linecap": "round",
+          transform: "translate(0, -1)",
         }),
       );
 
-      // Landmark pins along top of wave with automatic horizontal collision staggering
+      // Landmark pins along top of wave with automatic horizontal collision staggering (pastel tones)
       const pinMarks = [
-        { min: lm.sunrise_min, txt: "Sunrise", col: "#FDE68A" },
-        { min: lm.abhijit_start_min, txt: "Abhijit", col: "#6EE7B7" },
-        { min: lm.rahu_start_min, txt: "Rahu", col: "#FCA5A5" },
-        { min: lm.sunset_min, txt: "Sunset", col: "#A5B4FC" },
+        { min: lm.sunrise_min, txt: "Sunrise", col: "#F5DF9E" },
+        { min: lm.abhijit_start_min, txt: "Abhijit", col: "#A6E2CA" },
+        { min: lm.rahu_start_min, txt: "Rahu", col: "#E7A8AC" },
+        { min: lm.sunset_min, txt: "Sunset", col: "#B4C0EC" },
       ]
         .filter((pm) => typeof pm.min === "number")
         .map((pm) => ({
@@ -1249,8 +1554,11 @@
     card.type = "button";
     card.className =
       "w-full text-left rounded-2xl p-4 space-y-2.5 cursor-pointer";
-    card.style.background = "rgba(14, 19, 29, 0.78)";
-    card.style.border = "1px solid rgba(229, 197, 123, 0.28)";
+    card.style.background =
+      "linear-gradient(160deg, rgba(25, 33, 50, 0.90), rgba(13, 18, 29, 0.96))";
+    card.style.border = "1px solid rgba(229, 206, 150, 0.24)";
+    card.style.boxShadow =
+      "inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 20px rgba(0, 0, 0, 0.32)";
     card.style.color = "var(--ink, #F3EFE6)";
     if (typeof onOpenMuhurat === "function") {
       card.addEventListener("click", onOpenMuhurat);
@@ -1260,7 +1568,7 @@
     head.className = "flex items-center justify-between gap-2";
     const left = document.createElement("div");
     left.className = "text-xs font-semibold uppercase tracking-wider";
-    left.style.color = "#E5C57B";
+    left.style.color = "#E8CE8E";
     left.textContent = "24 Hour Muhurat Spectrum";
     const right = document.createElement("span");
     right.className = "text-xs font-semibold px-2.5 py-0.5 rounded-full";
@@ -1273,10 +1581,12 @@
 
     const barWrap = document.createElement("div");
     barWrap.className = "relative w-full rounded-full overflow-hidden";
-    barWrap.style.height = "16px";
-    barWrap.style.border = "1px solid rgba(255,255,255,0.12)";
+    barWrap.style.height = "18px";
+    barWrap.style.border = "1px solid rgba(255, 255, 255, 0.14)";
+    barWrap.style.boxShadow =
+      "inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.08)";
 
-    // Build smooth horizontal CSS linear-gradient across 24 hours
+    // Build smooth horizontal pastel gradient + subtle satin glass gloss overlay
     const stops = [];
     for (let i = 0; i < slots.length; i += 2) {
       const s = slots[i];
@@ -1285,18 +1595,20 @@
       const pctPos = ((i / (slots.length - 1)) * 100).toFixed(1);
       stops.push(`${col} ${pctPos}%`);
     }
-    barWrap.style.background = `linear-gradient(90deg, ${stops.join(", ")})`;
+    barWrap.style.background = `linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.02) 48%, rgba(0,0,0,0.22) 100%), linear-gradient(90deg, ${stops.join(", ")})`;
 
-    // Live Now indicator pin
+    // Pearlescent embossed Now indicator bead
     const pin = document.createElement("span");
     pin.style.position = "absolute";
-    pin.style.top = "1px";
-    pin.style.bottom = "1px";
-    pin.style.left = `calc(${((nowMin / 1440) * 100).toFixed(1)}% - 3px)`;
-    pin.style.width = "6px";
+    pin.style.top = "2px";
+    pin.style.bottom = "2px";
+    pin.style.left = `calc(${((nowMin / 1440) * 100).toFixed(1)}% - 4px)`;
+    pin.style.width = "8px";
     pin.style.borderRadius = "999px";
-    pin.style.background = "#FFFFFF";
-    pin.style.boxShadow = "0 0 8px rgba(255,255,255,0.9)";
+    pin.style.background =
+      "radial-gradient(circle at 35% 30%, #FFFFFF, #EED89E)";
+    pin.style.boxShadow =
+      "0 1px 4px rgba(0,0,0,0.65), 0 0 6px rgba(238,216,158,0.6)";
     barWrap.appendChild(pin);
 
     const foot = document.createElement("div");
