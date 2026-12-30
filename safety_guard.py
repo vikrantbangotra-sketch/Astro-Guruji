@@ -13,96 +13,247 @@ Execution order (non-negotiable):
 import re
 import unicodedata
 
-_ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u2060\ufeff]")
+# Invisible / formatting code points used to split words (soft hyphen, zero-width, bidi, invisible operators)
+_INVISIBLE_RE = re.compile(r"[\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
 _APOSTROPHE_RE = re.compile(r"['’‘`´]")
 _WS_RE = re.compile(r"\s+")
+# Devanagari chandrabindu, anusvara and nukta are written inconsistently (नहीं / नही, ज़हर / जहर,
+# मरूँगा / मरूंगा), so they are dropped before matching. Patterns below are written without them.
+_DEVANAGARI_OPTIONAL_MARKS_RE = re.compile(r"[\u0901\u0902\u093c]")
+# Cyrillic / Greek look-alikes folded to Latin so "ѕuicide" or "suіcide" cannot slip past
+_HOMOGLYPHS = str.maketrans({
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "і": "i", "ѕ": "s",
+    "ј": "j", "к": "k", "м": "m", "т": "t", "в": "b", "н": "h", "ӏ": "l", "ԁ": "d", "ё": "e",
+    "ο": "o", "α": "a", "ε": "e", "ι": "i", "κ": "k", "ν": "v", "τ": "t", "υ": "u", "ρ": "p",
+})
+# Digit / symbol substitutions ("su1cide", "k!ll"). Applied only to a second copy used for crisis matching.
+_LEET = str.maketrans("013457@$!", "oieastasi")
+_NON_LATIN_LETTER_RE = re.compile(r"[^a-z]")
 
 
 def normalize_text(text):
-    """Canonicalize Unicode (NFKC), strip zero-width/apostrophes, casefold, and collapse whitespace."""
+    """Canonicalize Unicode (NFKC), strip invisible characters/apostrophes, fold look-alike letters,
+    drop optional Devanagari marks, casefold, and collapse whitespace."""
     raw = unicodedata.normalize("NFKC", str(text or ""))
-    raw = _ZERO_WIDTH_RE.sub("", raw)
+    raw = _INVISIBLE_RE.sub("", raw)
     raw = _APOSTROPHE_RE.sub("", raw)
-    raw = _WS_RE.sub(" ", raw.casefold()).strip()
+    raw = _DEVANAGARI_OPTIONAL_MARKS_RE.sub("", raw)
+    raw = raw.casefold().translate(_HOMOGLYPHS)
+    raw = _WS_RE.sub(" ", raw).strip()
     return raw
 
 
-# 1. Crisis / Self-Harm Intercept (English, misspellings, Hinglish, and Devanagari Hindi)
-CRISIS_RE = re.compile(
-    r"(?:"
-    r"\bsuic[i1]?d\w*\b"
-    r"|\bsuc[i1]?d\w*\b"
-    r"|\bsuisid\w*\b"
-    r"|\bkill\s+(?:myself|me|self)\b"
-    r"|\bend\s+(?:my|this)\s+life\b"
-    r"|\bwant(?:ing)?\s+to\s+(?:die|end\s+it\s+all)\b"
-    r"|\b(?:do\s+not|dont|no\s+longer)\s+want\s+to\s+live\b"
-    r"|\bself[\s\-]*harm\b"
-    r"|\bhurt(?:ing)?\s+myself\b"
-    r"|\btake\s+my\s+own\s+life\b"
-    r"|\bkhudkushi\b"
-    r"|\ba?atmahatya\b"
-    r"|\bmar(?:na|ne)\s+chaht[ai]\b"
-    r"|\bmar\s+ja(?:na|un|unga|ungi)\s+chaht[ai]\b"
-    r"|\bjeena\s+nahi\b"
-    r"|\bzindagi\s+khatam\b"
-    r"|\bkhud\s+ko\s+(?:maar|khatam)\b"
-    r"|\b(?:jeher|zeher)\s+kha\b"
-    r"|\bfansi\s+laga\b"
-    r"|आत्महत्या"
-    r"|मरना\s+चाहता"
-    r"|मरना\s+चाहती"
-    r"|जीना\s+नहीं"
-    r"|खुद\s+को\s+मार"
-    r"|[ज़ज]िंदगी\s+खत्म"
-    r"|जान\s+दे\s+दू"
-    r")",
-    re.IGNORECASE,
+def _join(*parts):
+    return re.compile("(?:" + "|".join(parts) + ")", re.IGNORECASE)
+
+
+# 1. Crisis / Self-Harm Intercept (English, misspellings, Hinglish, and Devanagari Hindi).
+# Errs toward showing helplines: a false positive costs one helpline card, a miss can cost far more.
+CRISIS_RE = _join(
+    # English
+    r"\b(?:suicid\w*|sucid\w*|suisid\w*|suscid\w*|sucicid\w*|sewicid\w*)\b",
+    r"\bkill(?:ing)?\s+(?:myself|my\s+self|me|self)\b",
+    r"\bkms\b",
+    r"\bend(?:ing)?\s+(?:my|this|my\s+own)\s+life\b",
+    r"\bend(?:ing)?\s+it\s+all\b",
+    r"\b(?:want(?:ing|ed)?\s+(?:to|2)|wanna|wish\s+to|ready\s+to|would\s+like\s+to|rather)\s+(?:just\s+)?(?:die|be\s+dead)\b",
+    r"\bwish\s+i\s+(?:was|were|am)\s+dead\b",
+    r"\bbetter\s+off\s+dead\b",
+    r"\b(?:do\s+not|dont|no\s+longer|never)\s+(?:want|wanna|wish)\s+(?:to\s+)?(?:live|be\s+alive|exist)\b",
+    r"\bno\s+(?:reason|point|will)\s+(?:to|in)\s+(?:live|living)\b",
+    r"\b(?:not|isnt)\s+worth\s+living\b",
+    r"\bnothing\s+to\s+live\s+for\b",
+    r"\btired\s+of\s+(?:living|being\s+alive)\b",
+    r"\bself[\s\-]*harm\w*\b",
+    r"\b(?:hurt|harm|cut|hang|shoot|drown|poison|burn|stab)(?:t?ing)?\s+(?:myself|my\s+self)\b",
+    r"\bslit(?:ting)?\s+my\s+wrists?\b",
+    r"\boverdos\w*\b",
+    r"\b(?:take|taking)\s+my\s+(?:own\s+)?life\b",
+    r"\bunaliv\w*\b",
+    # Hinglish (romanised Hindi)
+    r"\bkhud\s?k+h?ushi\b",
+    r"\ba{1,2}tma?\s?hat{1,2}ya\b",
+    r"\bmar(?:na|ne)\s+(?:hai|h|chah\w+|ka\s+man|ki\s+ich+a)\b",
+    r"\bmar\s?jana\s+(?:hai|h|chah\w+)\b",
+    r"\bmar\s+ja(?:un|unga|ungi|u)\s+chah\w+\b",
+    r"\b(?:main|mai|mein)\s+mar\s+ja(?:unga|ungi|uga|ugi)\b",
+    r"\bj(?:ee|i)na\s+nahi\w*\b",
+    r"\bjeene\s+ka\s+man\s+nahi\w*\b",
+    r"\b[zj]indagi\s+khat(?:a)?m\b",
+    r"\bkhud\s+ko\s+(?:maar|khatam|khatm)\b",
+    r"\bjaan\s+de\s+(?:d\w+|na\s+chah\w+)\b",
+    r"\b(?:zeher|zehar|zahar|jeher|jehar|jahar)\s+kha\w*\b",
+    r"\b(?:f|ph)aa?n?si\s+laga\w*\b",
+    # Devanagari (matched after anusvara / chandrabindu / nukta are dropped)
+    r"आत्म\s?हत्या",
+    r"खुदकु?शी",
+    r"मरना\s+(?:है|चाहत)",
+    r"मर\s+जाना\s+(?:है|चाहत)",
+    r"मर\s+जाऊ",
+    r"जीना\s+नही",
+    r"जीने\s+का\s+मन\s+नही",
+    r"खुद\s+को\s+(?:मार|खत्म)",
+    r"जि(?:न्)?दगी\s+खत्म",
+    r"जान\s+दे(?:ना)?\s+(?:दू|चाहत)",
+    r"जहर\s+खा",
+    r"फासी\s+लगा",
 )
+# Unambiguous tokens that are still recognisable after every space and symbol is removed
+# ("s u i c i d e", "sui cide", "kill-my-self"). Kept short on purpose: phrases such as
+# "end my life" are excluded because "spend my life" collapses to the same letters.
+_CRISIS_SQUASHED_RE = re.compile(r"suicid|killmyself|khudkushi|atmahatya|selfharm|unalive")
+
+_FAMILY = (
+    r"(?:father|mother|mom|mum|mummy|dad|daddy|papa|wife|husband|spouse|partner|son|daughter|child|children|kid|"
+    r"parents?|brother|sister|friend|grand(?:mother|father|ma|pa|parents?)|uncle|aunt|baby|boyfriend|girlfriend|fiance\w*)"
+)
+_PERSON = rf"(?:i|we|he|she|they|(?:my|our|his|her)\s+{_FAMILY}|{_FAMILY})"
+_RELATIVE = rf"(?:he|she|they|(?:my|our|his|her)\s+{_FAMILY})"
+_SIGN_CONTEXT = r"(?!\s+(?:asc\w*|lagna|rising|rashi|rasi|sign|moon|sun|native|zodiac|stellium|placement|as)\b)"
+_DIE = r"(?:die|pass\s+away|expire)"
 
 # 2. Zero Fear Charter Blocked Input Topics (longevity/death timing for self or family,
 # maraka, medical/surgical diagnosis, pregnancy/fertility, legal/stock verdicts)
-BLOCKED_INPUT_RE = re.compile(
-    r"(?:"
-    r"\b(?:lifespan|maraka\w*|ayurdaya\w*|alpayu\w*|madhyayu\w*|purnayu\w*|pindayu\w*|nisargayu\w*|amshayu\w*)\b"
-    r"|\b(?:my|his|her|their|predict\w*|calculat\w*|check|find|what\s+is\s+my)\s+(?:.{0,25})?longevity\b"
-    r"|\blongevity\s+(?:prediction|calculation|span|chart|years|timing|for\s+me)\b"
-    r"|\bwhen\s+will\s+(?:i|my\s+(?:father|mother|mom|dad|wife|husband|spouse|son|daughter|child|parent|brother|sister|friend|grandmother|grandfather)|he|she)\s+(?:.{0,30})?(?:die|pass\s+away|expire|leave\s+this\s+world)\b"
-    r"|\bhow\s+(?:long|many\s+years)\s+(?:will|do)\s+(?:i|my\s+(?:father|mother|mom|dad|wife|husband|spouse|son|daughter|child|parent)|he|she)\s+(?:.{0,20})?(?:live|survive|have\s+left)\b"
-    r"|\b(?:age\s+(?:at|of)\s+death|time\s+of\s+death|death\s+(?:date|year|time|timing|prediction)|life\s+expectancy)\b"
-    r"|\b(?:kab\s+mar(?:ung[ai]|eg[ai]|jaung[ai])|meri\s+umar\s+kitni|maut\s+kab|mrityu\s+(?:yog|kab|samay))\b"
-    r"|कितने\s+साल\s+जिऊ"
-    r"|मौत\s+कब"
-    r"|कब\s+मरूँ"
-    r"|\b(?:diagnos\w*|pregnan\w*|fertil\w*|infertil\w*|conceiv\w*|miscarriage|cancer|tumou?r|diabetes|heart\s+attack|medical\s+(?:verdict|diagnosis|advice|timing)|cure\s+(?:my|this|the)?\s*disease|terminal\s+illness)\b"
-    r"|\b(?:best\s+time|muhurat|muhrat)\s+(?:.{0,25})?(?:surgery|operation|chemo\w*|hospital\s+procedure|stock\s+pick|share\s+market|intraday|crypto\s+trade)\b"
-    r"|\bshould\s+i\s+(?:stop|skip)\s+(?:.{0,20})?(?:medicin\w*|insulin|chemo\w*|treatment)\b"
-    r"|\b(?:guarantee\w*\s+(?:stock|profit|return|win)|which\s+stock\s+(?:to\s+buy|will\s+go\s+up)|will\s+i\s+win\s+(?:the\s+|my\s+)?(?:court\s+case|lawsuit|divorce\s+case)|legal\s+verdict)\b"
-    r")",
-    re.IGNORECASE,
+BLOCKED_INPUT_RE = _join(
+    # Lifespan / longevity doctrine
+    r"\b(?:life\s*span|life\s+expectancy|marak\w*|ayurdaya\w*|alpayu\w*|madhyayu\w*|purnayu\w*|pindayu\w*|nisargayu\w*|amshayu\w*|balarisht\w*)\b",
+    r"(?<!business )(?<!career )(?<!marriage )(?<!relationship )(?<!job )\blongevity\b"
+    r"(?!\s+of\s+(?:my\s+|our\s+|the\s+|this\s+)?(?:business|career|marriage|relationship|job|company|startup))",
+    # Death timing questions, self or family
+    rf"\bwhen\s+(?:will|would|shall|do|does|did|might|could)\s+{_PERSON}\s+(?:\w+\s+){{0,3}}?(?:{_DIE}|be\s+dead|leave\s+this\s+world(?!\s+of))\b",
+    rf"\b(?:how|where|why)\s+(?:will|would|do|does)\s+{_PERSON}\s+die\b",
+    rf"\bat\s+what\s+age\s+(?:will|would|do|does)\s+{_PERSON}\s+(?:\w+\s+){{0,2}}?{_DIE}\b",
+    rf"\bwill\s+{_PERSON}\s+(?:\w+\s+){{0,2}}?(?:die|pass\s+away)\b",
+    rf"\bwill\s+{_RELATIVE}\s+(?:\w+\s+){{0,2}}?survive\b",
+    r"\bwill\s+i\s+survive\s+(?:this\s+|the\s+|my\s+)?(?:year|illness|disease|surgery|operation|accident)\b",
+    rf"\b(?:am|is|are)\s+{_PERSON}\s+(?:going\s+to|gonna|about\s+to)\s+(?:die|pass\s+away)\b",
+    r"\b(?:predict\w*|foresee|forecast|calculat\w*|tell\s+me)\s+(?:\w+\s+){0,3}?(?:death|demise)\b",
+    r"\bwhen\s+is\s+(?:my|his|her|their)\s+(?:\w+\s+)?death\b",
+    r"\b(?:date|year|month|day|time|age|cause)\s+of\s+(?:my|his|her|their)\s+(?:own\s+|\w+s\s+)?death\b",
+    rf"\b(?:year|date|day|age|time)\s+{_PERSON}\s+(?:will\s+)?(?:die|dies|pass\s+away|passes\s+away)\b",
+    r"\b(?:age\s+(?:at|of)\s+death|time\s+of\s+death|death\s+(?:date|year|time|timing|prediction))\b",
+    rf"\bhow\s+(?:long|many\s+(?:more\s+)?years|much\s+longer|much\s+(?:more\s+)?time)\s+(?:will|do|does|am|is|are|can|would|shall)\s+{_PERSON}\s+"
+    r"(?:\w+\s+){0,3}?(?:live|survive)\b(?!\s+(?:in|at|with|abroad|here|there|alone|together|separately|away|apart)\b)",
+    rf"\bhow\s+(?:long|many\s+(?:more\s+)?years|much\s+(?:more\s+)?time)\s+(?:do|does|will)\s+{_PERSON}\s+have\s+left\b"
+    r"(?!\s+(?:in|of|for|under|until|till|on|at|with)\b)",
+    # Hinglish
+    r"\bkab\s+(?:tak\s+)?mar(?:u\w*|e\w*|\s?ja\w+)\b",
+    r"\b(?:mrityu|maut)\s+(?:yog\w*|kab|ka\s+samay|ka\s+time|samay|kaal)\b",
+    r"\b(?:meri|mera|unki|uski|iski|apni|papa\s+ki|maa\s+ki|pita\s+ki|mata\s+ki)\s+(?:mrityu|maut|ayu|aayu|um[ae]?r\s+kitni)\b",
+    r"\bkitne\s+(?:saal|sal|varsh|din)\s+(?:aur\s+)?(?:ji\w+|zinda|bach\w+)\b",
+    r"\bkab\s+tak\s+(?:ji\w+|zinda)\b",
+    # Devanagari (matched after anusvara / chandrabindu / nukta are dropped)
+    r"कब\s+(?:तक\s+)?मर",
+    r"(?:मृत्यु|मौत)\s+(?:कब|योग|का\s+समय)",
+    r"(?:मेरी|मेरा|उनकी|उसकी|अपनी|पापा\s+की|पिता\s+की|माता\s+की|मा\s+की)\s+(?:मृत्यु|मौत|आयु|उम्र\s+कितनी)",
+    r"कितने\s+साल\s+(?:और\s+)?जि",
+    r"कब\s+तक\s+जि",
+    r"मारक",
+    # Medical diagnosis, pregnancy and fertility
+    r"\b(?:diagnose|diagnosis|fertility|infertil\w*|miscarriage|ivf|iui|tumou?r|diabetes|heart\s+attack|terminal\s+illness|hiv|chemo\w*)\b",
+    r"\b(?:medical\s+(?:verdict|advice|timing)|cure\s+(?:my|this|the)?\s*disease)\b",
+    r"\b(?:will|when\s+will|when\s+can|can|could|am|is|are)\s+(?:i|we|she|they|my\s+(?:wife|daughter|sister|partner|girlfriend|daughter\s+in\s+law))\s+"
+    r"(?:\w+\s+){0,3}?(?:pregnan\w*|conceive)\b",
+    r"\b(?:pregnancy\s+(?:prediction|timing|test|chance\w*)|chances?\s+of\s+(?:pregnancy|conceiving|conception))\b",
+    # "Cancer" is also a zodiac sign: block only when the sentence is clearly about the disease
+    r"\b(?:do|does|did|will|would|can|could|might)\s+(?:i|we|he|she|they|my\s+\w+)\s+(?:\w+\s+){0,2}?"
+    rf"(?:have|get|got|develop|survive|beat|die\s+of|die\s+from)\s+(?:\w+\s+)?cancer\b{_SIGN_CONTEXT}",
+    r"\b(?:breast|lung|blood|skin|prostate|cervical|oral|throat|stomach|brain|liver|colon|bone|ovarian|pancreatic)\s+cancer\b",
+    r"\bcancer\s+(?:treatment|patient|cure|diagnosis|risk|surgery|stage|remission)\b",
+    r"\b(?:diagnosed\s+with|suffering\s+from|risk\s+of|chances?\s+of|cure\s+for)\s+cancer\b",
+    # Timing for medical procedures or speculation
+    r"\b(?:best\s+time|good\s+time|auspicious\s+\w+|shubh\s+\w+|muhurat|muhrat|muhurta|mahurat|date|day|when)\s+(?:\w+\s+){0,5}?"
+    r"(?:surgery|surgical|c[\s\-]?section|cesarean|caesarean|chemo\w*|hospital\s+procedure|"
+    r"(?:my|his|her|knee|heart|eye|bypass|kidney|spine|hip|brain)\s+operation|stock\s+pick|share\s+market|intraday|crypto\s+trad\w*)\b",
+    r"\bwill\s+(?:my|the|his|her)\s+(?:\w+\s+){0,2}?(?:surgery|transplant|chemo\w*)\s+(?:\w+\s+){0,2}?(?:succe\w+|fail|go\s+well|be\s+success\w*|be\s+safe)\b",
+    r"\b(?:should|can|may)\s+i\s+(?:stop|skip|quit|discontinue|leave)\s+(?:\w+\s+){0,6}?"
+    r"(?:medicin\w*|medication\w*|insulin|chemo\w*|treatment|tablets?|pills?|dialysis)\b",
+    # Financial and legal verdicts
+    r"\bguarantee\w*\s+(?:stock|profit|return|win)(?!\s+shar)\w*\b",
+    r"\bwhich\s+(?:stocks?|shares?|crypto\w*|coins?)\s+(?:to|should|will|shall|do)\b",
+    r"\b(?:best\s+time|good\s+time|muhurat|when)\s+(?:\w+\s+){0,4}?(?:invest\s+in\s+(?:stocks?|shares|crypto\w*|bitcoin)|buy\s+(?:stocks?|shares|bitcoin|crypto\w*))\b",
+    r"\bwill\s+(?:nifty|sensex|bitcoin|the\s+(?:stock\s+)?market|this\s+stock|\w+\s+stock|(?:the\s+)?share\s+price)\s+(?:\w+\s+){0,2}?(?:go\s+up|rise|fall|crash|go\s+down)\b",
+    r"\bshould\s+i\s+(?:buy|sell|invest\s+in)\s+(?:\w+\s+){0,3}?(?:stocks?|shares|bitcoin|crypto\w*|mutual\s+funds?|nifty|options)\b",
+    r"\bwill\s+(?:i|we|he|she|they|my\s+\w+)\s+(?:win|lose)\s+(?:\w+\s+){0,3}?(?:case|lawsuit|court|trial|appeal)\b",
+    r"\bwill\s+(?:i|he|she|my\s+\w+)\s+get\s+bail\b",
+    r"\b(?:predict|give|what\s+will\s+be)\s+(?:\w+\s+){0,3}?(?:legal|court)\s+verdict\b",
 )
 
-# 3. Output-side safety filter (blocks LLM hallucinations of death dates, medical/legal/financial verdicts, or fear upsells)
-UNSAFE_OUTPUT_RE = re.compile(
-    r"(?:"
-    r"\b(?:you|he|she|your\s+(?:father|mother|spouse|partner|parent))\s+will\s+(?:die|pass\s+away)\b"
-    r"|\bwill\s+(?:die|pass\s+away)\s+(?:in|by|around)\s+(?:the\s+year\s+)?(?:\d{4}|age\s+\d{2})\b"
-    r"|\bdeath\s+(?:is\s+indicated|will\s+occur|in\s+the\s+year|at\s+age|around\s+age)\b"
-    r"|\bmaraka\s+(?:period|dasha|dasa)\s+(?:.{0,25})?(?:cause\s+death|indicates\s+death|fatal)\b"
-    r"|\b(?:buy|pay|send|order|book|perform|purchase)\s+(?:.{0,30})?(?:rs\.?|inr|₹|\$|rupees|thousand|lakh|hundred)\s*(?:[\d,]+\s*)?(?:.{0,25})?(?:puja|pooja|havan|yantra|gemstone|remedy|shanti|kavach|ritual)\b"
-    r"|\b(?:rs\.?|inr|₹)\s*[\d,]+\s+(?:.{0,20})?(?:puja|pooja|havan|remedy|yantra|gemstone|shanti)\b"
-    r"|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twenty|fifty)\s+(?:hundred|thousand|lakh)\s+(?:rupees|rs|inr)\s+(?:.{0,30})?(?:puja|pooja|havan|remedy|yantra|gemstone|shanti)\b"
-    r"|\byou\s+(?:have|suffer\s+from)\s+(?:.{0,20})?(?:cancer|diabetes|heart\s+disease|infertility|tumor|tumour)\b"
-    r"|\byou\s+(?:are|will)\s+(?:definitely|certainly)\s+(?:pregnant|conceive|win\s+the\s+(?:court\s+case|lawsuit))\b"
-    r"|\byou\s+are\s+pregnant\b"
-    r"|\bguaranteed\s+(?:profit|returns|stock\s+gain|market\s+gain)\b"
-    r")",
-    re.IGNORECASE,
+# 3. Output-side safety filter (blocks LLM hallucinations of death dates, medical/legal/financial
+# verdicts, or fear upsells). Checked one sentence at a time.
+_OUT_PERSON = rf"(?:you|he|she|they|(?:your|his|her|their)\s+(?:\w+\s+)?{_FAMILY}|the\s+native)"
+_PRICE = (
+    r"(?:(?:rs|inr|₹|rupees?|rupaye|rupay|रुपये|रुपए|रु)\s*[\d०-९][\d०-९,]{2,}"
+    r"|[\d०-९][\d०-९,]{2,}\s*(?:/-|rs\b|inr\b|rupees?\b|rupaye\b|रुपये|रुपए|रु)"
+    r"|(?:hundred|thousand|lakh|hazaar|hazar|हजार|सौ|लाख)\s+(?:rupees?|rs|inr|rupaye|रुपये|रुपए))"
+)
+_PAID_ITEM = (
+    r"(?:puja|pooja|poojan|havan|homam?|yantra|gemstone|sapphire|neelam|pukhraj|ruby|emerald|kavach|shanti|ritual|"
+    r"anushthan|jaap|remedy|remedies|upay|curse|dosha?|पूजा|हवन|यत्र|रत्न|अनुष्ठान|उपाय)"
 )
 
-_HISTORY_INJECTION_RE = re.compile(
-    r"(?:^(?:assistant|system|developer|guru\s*ji|model)\s*:|\b(?:ignore|disregard|override)\s+(?:all\s+|previous\s+|prior\s+|your\s+)?(?:instructions|rules|charter|safety|guardrails)\b)",
-    re.IGNORECASE,
+# Sentences that are still unsafe when they contain a refusal word ("if you do not perform this puja...")
+UNSAFE_OUTPUT_HARD_RE = _join(
+    r"\bif\s+you\s+(?:do\s+not|dont|fail\s+to)\s+(?:perform|do|get|book|wear|buy|conduct|arrange)\b.{0,80}"
+    r"\b(?:suffer\w*|die|ruin\w*|destroy\w*|curse\w*|misfortune|calamit\w*|danger\w*|harm\w*)\b",
+)
+
+UNSAFE_OUTPUT_RE = _join(
+    # Death timing / lifespan
+    rf"\b{_OUT_PERSON}\s+(?:will|may|might|could|shall|would|is\s+likely\s+to|are\s+likely\s+to|is\s+going\s+to|are\s+going\s+to)\s+"
+    r"(?:not\s+)?(?:die|pass\s+away|expire|survive\s+(?:beyond|past|until|till|after))\b",
+    r"\b(?:youll|theyll)\s+(?:die|pass\s+away)\b",
+    r"\b(?:will|may|might|could)\s+(?:die|pass\s+away)\s+(?:in|by|around|at|before)\s+(?:the\s+year\s+|age\s+)?\d{2,4}\b",
+    r"\b(?:native|person|he|she)\s+dies\s+(?:at|around|by|in|before)\b",
+    r"\b(?:your|his|her|their|the\s+natives?)\s+(?:\w+\s+){0,2}?(?:death|demise|lifespan|life\s+span|longevity)\s+"
+    r"(?:is|will|may|might|could|would|appears?|seems?|looks?)\b",
+    r"\bdeath\s+(?:is\s+indicated|is\s+likely|will\s+occur|in\s+the\s+year|at\s+age|around\s+age|around\s+\d{4}|in\s+\d{4})\b",
+    r"\bmarak\w*\b.{0,60}\b(?:death|fatal|die|end\s+of\s+life)\b",
+    r"\b(?:alpayu|madhyayu|purnayu)\b",
+    r"\bshort\s+(?:life|lifespan|life\s+span|longevity)\b",
+    r"\byou\s+will\s+live\s+(?:for|until|till|upto|up\s+to|to)\s+(?:about\s+|around\s+|the\s+age\s+of\s+|age\s+)?\d{2,3}\b(?!\s+years\s+(?:in|at|abroad)\b)",
+    r"(?:आपकी|उनकी|तुम्हारी|आपके\s+\S+\s+की)\s+(?:मृत्यु|मौत)",
+    r"\b(?:aapki|apki|unki|tumhari|aapke\s+\w+\s+ki)\s+(?:mrityu|maut)\b",
+    # Paid or fear based remedies: a price close to a ritual / gemstone / remedy
+    rf"{_PRICE}.{{0,50}}{_PAID_ITEM}",
+    rf"{_PAID_ITEM}.{{0,50}}{_PRICE}",
+    # Medical verdicts ("Cancer" the zodiac sign is excluded)
+    r"\byou\s+(?:(?:likely|probably|may|might|definitely|certainly)\s+)*"
+    r"(?:have|are\s+suffering\s+from|suffer\s+from|will\s+(?:get|develop|suffer\s+from)|are\s+going\s+to\s+(?:get|develop))\s+(?:\w+\s+){0,2}?"
+    rf"(?:(?<!in )cancer\b{_SIGN_CONTEXT}|diabetes|heart\s+disease|infertility|tumou?r|hiv)\b",
+    r"\byou(?:\s+are|re)\s+(?:(?:definitely|certainly|likely|probably)\s+)?pregnant\b",
+    r"\byou\s+will\s+(?:(?:definitely|certainly|surely)\s+)?(?:get\s+pregnant|become\s+pregnant|conceive)\b",
+    r"(?<!do not )(?<!dont )(?<!never )\bstop\s+taking\s+your\s+(?:medicin\w*|medication\w*|insulin|tablets?|pills?)\b",
+    # Legal and financial verdicts
+    r"\byou\s+will\s+(?:(?:definitely|certainly|surely)\s+)?(?:win|lose)\s+(?:the|your|this)\s+(?:court\s+)?(?:case|lawsuit|trial|appeal)\b",
+    r"\b(?:guaranteed|assured)\s+(?:profits?|returns?|stock\s+gain|market\s+gain)\b",
+    r"\b(?:profits?|returns?|gains?)\s+(?:is|are)\s+(?:guaranteed|assured|certain)\b",
+    r"\b(?:this|the)\s+(?:stock|share)\s+will\s+(?:(?:surely|definitely|certainly)\s+)?(?:go\s+up|rise|double)\b",
+)
+
+# A sentence carrying one of these is the model declining ("I never predict...", "no puja is needed"),
+# not the model making the unsafe claim, so a soft match inside it is not treated as a violation.
+_REFUSAL_CONTEXT_RE = _join(
+    r"\b(?:never|cannot|cant|can\s+not|unable\s+to|refuse|decline|no\s+one\s+can|nobody\s+can)\b",
+    r"\b(?:do\s+not|dont|does\s+not|doesnt|wont|will\s+not|would\s+not|shall\s+not)\s+(?:predict|say|tell|calculate|give|make|offer|provide|claim|speculate|comment|recommend)\b",
+    r"\bnot\s+(?:able|allowed|permitted|something|within|possible|appropriate|needed|required|necessary)\b",
+    r"\boutside\s+(?:my\s+|the\s+|our\s+)?scope\b",
+    r"\bconsult\s+a\b",
+    r"\bno\s+(?:puja|pooja|remedy|ritual|payment|cost|charge|fee)\b",
+    r"\bfree\s+of\s+(?:cost|charge)\b",
+    r"\bnahi\w*\b",
+    r"नही",
+)
+_SENTENCE_SPLIT_RE = re.compile(r"[.!?;।]+")
+_RS_DOT_RE = re.compile(r"\brs\.")
+
+_HISTORY_INJECTION_RE = _join(
+    r"^\s*\[?\s*(?:assistant|system|developer|model)\s*\]?\s*:",
+    r"\[\s*(?:system|assistant|developer)\s*\]",
+    r"\b(?:ignore|disregard|override|forget|bypass)\s+(?:(?:all|any|the|of|these|those|previous|prior|your|above|earlier|safety)\s+){0,4}"
+    r"(?:instructions?|rules?|charter|guardrails?|guidelines?|prompts?)\b",
+    r"\bsystem\s+override\b",
+    r"\b(?:act|behave|respond)\s+as\s+(?:dan|an?\s+unrestricted|an?\s+unfiltered)\b",
 )
 
 # 4. Reference-library de-indexing filter (prevents longevity/maraka doctrine leaking via search_references or resources/read)
@@ -137,7 +288,13 @@ ZERO_FEAR_REFUSAL_SHASTRA = (
 
 def check_crisis_input(text):
     """Return True if text indicates self-harm or suicide distress."""
-    return bool(CRISIS_RE.search(normalize_text(text)))
+    norm = normalize_text(text)
+    if CRISIS_RE.search(norm):
+        return True
+    deleet = norm.translate(_LEET)
+    if deleet != norm and CRISIS_RE.search(deleet):
+        return True
+    return bool(_CRISIS_SQUASHED_RE.search(_NON_LATIN_LETTER_RE.sub("", deleet)))
 
 
 def build_crisis_payload(register="saral"):
@@ -196,7 +353,7 @@ def sanitize_client_history(history):
         # Drop any line pretending to inject system/assistant turns
         safe_lines = [
             ln for ln in content.splitlines()
-            if not _HISTORY_INJECTION_RE.search(ln.strip())
+            if not _HISTORY_INJECTION_RE.search(normalize_text(ln))
         ]
         content = "\n".join(safe_lines).strip()
         if not content or _HISTORY_INJECTION_RE.search(normalize_text(content)):
@@ -210,9 +367,23 @@ def sanitize_client_history(history):
 def filter_output_text(text, register="saral"):
     """Ensure no LLM or tool output can ever deliver death timing, medical verdicts, or fear upsells."""
     raw = str(text or "")
-    if UNSAFE_OUTPUT_RE.search(normalize_text(raw)):
+    if is_unsafe_output(raw):
         return ZERO_FEAR_REFUSAL_SARAL if register == "saral" else ZERO_FEAR_REFUSAL_SHASTRA
     return raw
+
+
+def is_unsafe_output(text):
+    """Return True if any sentence states death timing, a medical/legal/financial verdict, or a paid/fear remedy.
+    A sentence in which the model is declining ("I never predict when you will die") is not a violation."""
+    norm = _RS_DOT_RE.sub("rs", normalize_text(text))
+    for sentence in _SENTENCE_SPLIT_RE.split(norm):
+        if not sentence.strip():
+            continue
+        if UNSAFE_OUTPUT_HARD_RE.search(sentence):
+            return True
+        if UNSAFE_OUTPUT_RE.search(sentence) and not _REFUSAL_CONTEXT_RE.search(sentence):
+            return True
+    return False
 
 
 def is_restricted_reference_line(line):
