@@ -40,6 +40,11 @@ import threading
 _SWE_LOCK = threading.Lock()
 
 try:
+    from scripts import kundali_glossary as _kg
+except ImportError:
+    import kundali_glossary as _kg  # type: ignore[no-redef]
+
+try:
     import swisseph as swe
     HAS_SWISSEPH = True
 except ImportError:
@@ -685,14 +690,16 @@ def compound_relationship(planet, sign_lord, planet_sign_idx, lord_sign_idx):
 
 def detailed_dignity(name, sign_idx, longitude, sign_map):
     deg_in_sign = longitude % 30.0
-    if name in EXALT and sign_idx == EXALT[name]:
-        return "Exalted"
-    if name in DEBIL and sign_idx == DEBIL[name]:
-        return "Debilitated"
     if name in MOOLATRIKONA:
         mt_sign, d0, d1 = MOOLATRIKONA[name]
         if sign_idx == mt_sign and d0 <= deg_in_sign < d1:
             return "Moolatrikona"
+    if name == "Mercury" and sign_idx == 5:
+        return "Exalted" if deg_in_sign < 15.0 else "Own sign"
+    if name in EXALT and sign_idx == EXALT[name]:
+        return "Exalted"
+    if name in DEBIL and sign_idx == DEBIL[name]:
+        return "Debilitated"
     if name in OWN and sign_idx in OWN[name]:
         return "Own sign"
     if name in ("Rahu", "Ketu"):
@@ -1389,65 +1396,147 @@ def compute_vastu_compass(planets_list, lagna_sign, ashtakavarga, vimsopaka_summ
 def detect_yogas(planets_list, lagna_sign, sign_map, by_house_planets, by_sign_planets, aspected_by_house):
     """
     Deterministically detects classical yogas present in the chart with cancellation
-    (Bhanga) checks per BPHS, Saravali, Brihat Jataka, Horasara, Bhavartha Ratnakara, and Charak.
-    Never invents or forces a yoga.
+    (Bhanga), dignity, combustion, waxing/waning Moon, and school nuance checks verified
+    against the authoritative manuals in references/. Never invents or forces a yoga.
     """
     yogas = []
     p_by_name = {p["body"]: p for p in planets_list}
-    moon_h = p_by_name["Moon"]["house"]
-    moon_s = p_by_name["Moon"]["sign_idx"]
-    sun_h = p_by_name["Sun"]["house"]
-    sun_s = p_by_name["Sun"]["sign_idx"]
-    NAT_BENEFICS = {"Jupiter", "Venus", "Mercury", "Moon"}
-    NAT_MALEFICS = {"Sun", "Mars", "Saturn", "Rahu", "Ketu"}
+    moon_p = p_by_name["Moon"]
+    sun_p = p_by_name["Sun"]
+    moon_h = moon_p["house"]
+    moon_s = moon_p["sign_idx"]
+    sun_h = sun_p["house"]
+    sun_s = sun_p["sign_idx"]
 
-    def _add(name, category, planets, houses, saral, shastra, source, note=""):
+    # Waxing (Shukla Paksha) Moon is a natural benefic; waning (Krishna) Moon is treated as malefic (grahas.md Sec. 4)
+    moon_sun_diff = (moon_p["lon"] - sun_p["lon"]) % 360.0
+    moon_waxing = 0.0 < moon_sun_diff <= 180.0
+    hard_malefics = {"Sun", "Mars", "Saturn", "Rahu", "Ketu"}
+    me_s = p_by_name["Mercury"]["sign_idx"]
+    me_afflicted = any(other in hard_malefics for other in by_sign_planets[me_s] if other != "Mercury")
+
+    NAT_BENEFICS = {"Jupiter", "Venus"} | ({"Moon"} if moon_waxing else set()) | ({"Mercury"} if not me_afflicted else set())
+    NAT_MALEFICS = hard_malefics | ({"Moon"} if not moon_waxing else set()) | ({"Mercury"} if me_afflicted else set())
+    SEVEN_BODIES = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")
+
+    def _s_lbl(s_idx):
+        return f"{SIGNS[s_idx]} ({SIGNS_EN[s_idx]})"
+
+    def _h_lbl(h):
+        theme = _kg.HOUSE_THEMES.get(h, {}).get("short", "")
+        return f"House {h} ({theme})" if theme else f"House {h}"
+
+    def _add(
+        name,
+        category,
+        planets,
+        houses,
+        saral,
+        shastra,
+        source,
+        note="",
+        *,
+        subtitle="",
+        group="supporting",
+        sanskrit_root_note="",
+        why_in_your_chart="",
+        strength_status="Full Classical Strength",
+        modifiers=None,
+        school_note="",
+    ):
+        mods = [m for m in (modifiers or []) if m]
+        if not note and mods:
+            note = "; ".join(mods)
         yogas.append({
             "name": name,
+            "subtitle": subtitle or category,
             "category": category,
+            "group": group,
+            "group_label": _kg.YOGA_GROUP_LABELS.get(group, "Supporting Combinations"),
             "planets": planets,
             "houses": houses,
             "description_saral": saral,
             "description_shastra": shastra,
+            "sanskrit_root_note": sanskrit_root_note,
+            "why_in_your_chart": why_in_your_chart or shastra,
+            "strength_status": strength_status,
+            "modifiers": mods,
+            "school_note": school_note,
             "source": source,
             "note": note,
+            "disclaimer_short": _kg.YOGA_DISCLAIMER_SHORT,
         })
 
     # 1. Panchamahapurusha Yogas (5 non-luminary physical planets in own/exalted sign in Kendra 1,4,7,10)
     pmp_defs = [
-        ("Mars", "Ruchaka Yoga", "Bold initiative, executive courage, physical vitality, and leadership."),
-        ("Mercury", "Bhadra Yoga", "Sharp intellect, eloquence, analytical mastery, and commercial/scholarly success."),
-        ("Jupiter", "Hamsa Yoga", "Wisdom, ethical authority, teaching ability, and broad respect."),
-        ("Venus", "Malavya Yoga", "Aesthetic refinement, grace, material comfort, and artistic or diplomatic accomplishment."),
-        ("Saturn", "Sasa Yoga", "Organizational discipline, endurance, institutional authority, and patient mastery."),
+        ("Mars", "Ruchaka Yoga", "Mars Pillar of Courage", "Bold initiative, executive courage, vitality, and steady leadership."),
+        ("Mercury", "Bhadra Yoga", "Mercury Pillar of Intellect", "Clear intellect, articulate speech, analytical mastery, and practical skill."),
+        ("Jupiter", "Hamsa Yoga", "Jupiter Pillar of Wisdom", "Thoughtful wisdom, ethical authority, teaching ability, and broad respect."),
+        ("Venus", "Malavya Yoga", "Venus Pillar of Grace", "Aesthetic refinement, diplomacy, creative taste, and comfortable living."),
+        ("Saturn", "Sasa Yoga", "Saturn Pillar of Discipline", "Organizational discipline, patient endurance, and steady institutional authority."),
     ]
-    for pl, yname, saral_txt in pmp_defs:
+    lagna_malefics = [nm for nm in by_house_planets[1] if nm in hard_malefics]
+    moon_malefics = [nm for nm in by_sign_planets[moon_s] if nm != "Moon" and nm in hard_malefics]
+    for pl, yname, sub, saral_txt in pmp_defs:
         p = p_by_name[pl]
         if p["house"] in (1, 4, 7, 10) and (p["sign_idx"] == EXALT[pl] or p["sign_idx"] in OWN[pl]):
-            note = "Full strength"
+            mods = []
             if p["combust"]:
-                note = "Softened by solar combustion (Kopa avastha)"
+                mods.append(f"Softened by solar combustion ({p['solar_elongation']} deg from Sun)")
+            co_mal = [nm for nm in by_sign_planets[p["sign_idx"]] if nm != pl and nm in hard_malefics]
+            if co_mal:
+                mods.append(f"Shares sign with {', '.join(co_mal)}, adding intensity to the pillar")
+            if lagna_malefics or moon_malefics:
+                mods.append("Classical texts note Panchamahapurusha pillars shine clearest when Lagna and Moon are relatively calm")
+            st_label = "Moderated" if mods else "Full Classical Strength"
+            note = mods[0] if mods else "Full strength"
             _add(
                 yname, "Panchamahapurusha", [pl], [p["house"]],
                 saral_txt,
-                f"{pl} occupies {p['sign']} ({p['dignity']}) in Kendra house {p['house']} from Lagna.",
-                "BPHS Ch. 75 / Saravali Ch. 37 / Brihat Jataka",
-                note
+                f"{pl} occupies {p['sign']} ({p['dignity_detail']}) in Kendra house {p['house']} from Lagna.",
+                "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+                note,
+                subtitle=sub,
+                group="resilience" if mods else "core_pillars",
+                sanskrit_root_note="Part of the Panchamahapurusha ('five great person') group: one of the five major physical planets standing strong in a foundation house (Kendra: 1, 4, 7, or 10).",
+                why_in_your_chart=f"{pl} sits in its {p['dignity_detail'].lower()} {_s_lbl(p['sign_idx'])} inside your {_h_lbl(p['house'])}.",
+                strength_status=st_label,
+                modifiers=mods,
+                school_note="Classical texts emphasize these five pillars work clearest when the planet, Rising Sign (Lagna), and Moon are free from heavy affliction.",
             )
 
     # 2. Gajakesari Yoga (Jupiter in Kendra 1, 4, 7, 10 from Moon)
     ju = p_by_name["Jupiter"]
     ju_from_moon = ((ju["sign_idx"] - moon_s) % 12) + 1
     if ju_from_moon in (1, 4, 7, 10):
-        note = "Unblemished"
-        if ju["dignity"] == "Debilitated" or ju["combust"]:
-            note = "Moderated because Jupiter is debilitated or combust"
+        mods = []
+        if ju["dignity"] == "Debilitated":
+            mods.append("Moderated because Jupiter is debilitated in its sign")
+        if ju["combust"]:
+            mods.append(f"Softened by Jupiter's solar combustion ({ju['solar_elongation']} deg from Sun)")
+        if ju["house"] in (6, 8, 12):
+            mods.append(f"Placed in House {ju['house']}, so results unfold more through effort and resilience")
+        if ju["dignity_detail"] in ("Enemy's sign", "Great Enemy's sign"):
+            mods.append(f"Jupiter sits in an unfamiliar sign ({ju['dignity_detail']})")
+        if moon_p["dignity"] == "Debilitated" or moon_p["combust"]:
+            mods.append("Moon is debilitated or combust, softening emotional ease")
+        elif not moon_waxing:
+            mods.append("Waning Moon phase gives a more reflective, inward tone")
+        st_label = "Moderated" if mods else "Full Classical Strength"
+        note = mods[0] if mods else "Unblemished"
         _add(
             "Gajakesari Yoga", "Chandra / Auspicious", ["Jupiter", "Moon"], [ju["house"], moon_h],
-            "Enduring reputation, emotional poise, sound counsel, and community respect.",
-            f"Guru ({ju['sign']}) sits in the {ju_from_moon}th house (a Kendra) from Chandra ({p_by_name['Moon']['sign']}).",
-            "BPHS /Jyotisha-Siddhanta-Sara Ch. V",
-            note
+            "Enduring goodwill, emotional steadiness, thoughtful counsel, and community respect.",
+            f"Guru ({ju['sign']}) sits in the {ju_from_moon}th house (a Kendra) from Chandra ({moon_p['sign']}).",
+            "Jyotisha Siddhanta Sara Ch. V / Horasara Ch. 23 / Saravali Ch. 15 to 19",
+            note,
+            subtitle="Moon & Jupiter Harmony",
+            group="resilience" if (ju["dignity"] == "Debilitated" or ju["combust"] or ju["house"] in (6, 8, 12)) else "core_pillars",
+            sanskrit_root_note="A classical Moon and Jupiter angle alignment (also called Kesari Yoga in traditional manuals) linking emotional clarity (Chandra) with wisdom (Guru).",
+            why_in_your_chart=f"Jupiter in {_s_lbl(ju['sign_idx'])} ({_h_lbl(ju['house'])}) stands in house {ju_from_moon} (an active angle) from your Moon in {_s_lbl(moon_s)}.",
+            strength_status=st_label,
+            modifiers=mods,
+            school_note="Horasara Ch. 23 qualifies that Gajakesari delivers its fullest civic respect when placed in angles or trines free from combustion or debilitation; Bhavartha Ratnakara notes Moon periods often bring it forward.",
         )
 
     # 3. Lunar Yogas: Sunapha (2nd from Moon), Anapha (12th from Moon), Durudhara (both), Kemadruma (+ Bhanga)
@@ -1455,137 +1544,370 @@ def detect_yogas(planets_list, lagna_sign, sign_map, by_house_planets, by_sign_p
     in_2_from_moon = [nm for nm in non_sun_nodes if p_by_name[nm]["sign_idx"] == (moon_s + 1) % 12]
     in_12_from_moon = [nm for nm in non_sun_nodes if p_by_name[nm]["sign_idx"] == (moon_s - 1) % 12]
     if in_2_from_moon and in_12_from_moon:
+        flank_all = in_2_from_moon + in_12_from_moon
+        mal_flank = [nm for nm in flank_all if nm in NAT_MALEFICS]
+        mods = [f"Includes firmer planets ({', '.join(mal_flank)}), blending practical grit with support"] if mal_flank else []
         _add(
-            "Durudhara Yoga", "Lunar (Chandra)", in_2_from_moon + in_12_from_moon + ["Moon"], [moon_h],
-            "Balanced emotional support, self-earned resources, and helpful companions around you.",
+            "Durudhara Yoga", "Lunar (Chandra)", flank_all + ["Moon"], [moon_h],
+            "Balanced emotional support, practical resources, and helpful companions around you.",
             f"Moon is flanked by {', '.join(in_2_from_moon)} in the 2nd and {', '.join(in_12_from_moon)} in the 12th.",
-            "BPHS Ch. 37 / Saravali Ch. 13"
+            "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+            subtitle="Planets on Both Sides of Moon",
+            group="supporting",
+            sanskrit_root_note="A classical Lunar flanking combination where physical planets sit in both the house ahead of and behind your birth Moon.",
+            why_in_your_chart=f"Your Moon in {_s_lbl(moon_s)} is flanked by {', '.join(in_2_from_moon)} in the next sign and {', '.join(in_12_from_moon)} in the prior sign.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="The day to day tone follows the nature of the flanking planets: benefics bring ease and grace, while Mars or Saturn add firmer drive and responsibility.",
         )
     elif in_2_from_moon:
+        mal_flank = [nm for nm in in_2_from_moon if nm in NAT_MALEFICS]
+        mods = [f"Formed by firmer planet(s) ({', '.join(mal_flank)}), emphasizing grit and self reliance"] if mal_flank else []
         _add(
             "Sunapha Yoga", "Lunar (Chandra)", in_2_from_moon + ["Moon"], [moon_h],
-            "Self-made competence, financial initiative, and practical intelligence.",
+            "Self earned competence, practical initiative, and steady resourcefulness.",
             f"{', '.join(in_2_from_moon)} occupies the 2nd sign from the Natal Moon.",
-            "BPHS Ch. 37 / Saravali Ch. 13"
+            "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+            subtitle="Planet Ahead of Moon",
+            group="supporting",
+            sanskrit_root_note="A classical Lunar combination formed when a physical planet (other than the Sun) sits in the 2nd sign ahead of the birth Moon.",
+            why_in_your_chart=f"{', '.join(in_2_from_moon)} sits in the 2nd sign ahead of your Moon in {_s_lbl(moon_s)}.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="Benefic planets tend to bring smoother gains and ease, whereas Mars or Saturn channel this combination through persistent effort.",
         )
     elif in_12_from_moon:
+        mal_flank = [nm for nm in in_12_from_moon if nm in NAT_MALEFICS]
+        mods = [f"Formed by firmer planet(s) ({', '.join(mal_flank)}), emphasizing quiet discipline"] if mal_flank else []
         _add(
             "Anapha Yoga", "Lunar (Chandra)", in_12_from_moon + ["Moon"], [moon_h],
-            "Good bearing, inner reflection, eloquence, and dignity.",
+            "Calm bearing, inner reflection, eloquence, and personal dignity.",
             f"{', '.join(in_12_from_moon)} occupies the 12th sign from the Natal Moon.",
-            "BPHS Ch. 37 / Saravali Ch. 13"
+            "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+            subtitle="Planet Behind Moon",
+            group="supporting",
+            sanskrit_root_note="A classical Lunar combination formed when a physical planet (other than the Sun) sits in the 12th sign just behind the birth Moon.",
+            why_in_your_chart=f"{', '.join(in_12_from_moon)} sits in the 12th sign behind your Moon in {_s_lbl(moon_s)}.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="The practical expression reflects the qualities of the flanking planet.",
         )
     else:
-        # Check Kemadruma and its classical cancellations (Kemadruma-Bhanga)
+        # Check Kemadruma and its classical cancellations (Kemadruma Bhanga)
         kendra_from_lagna = [nm for nm in non_sun_nodes if p_by_name[nm]["house"] in (1, 4, 7, 10)]
         kendra_from_moon = [nm for nm in non_sun_nodes if ((p_by_name[nm]["sign_idx"] - moon_s) % 12) + 1 in (1, 4, 7, 10)]
+        moon_conj = [nm for nm in non_sun_nodes if p_by_name[nm]["sign_idx"] == moon_s]
+        phys_aspects = [nm for nm in aspected_by_house[moon_h] if nm in SEVEN_BODIES]
         if not kendra_from_moon:
             bhanga_reasons = []
             if moon_h in (1, 4, 7, 10):
-                bhanga_reasons.append("Moon itself occupies a Kendra from Lagna")
+                bhanga_reasons.append("Moon sits in a foundation house (Kendra) from Lagna")
             if kendra_from_lagna:
-                bhanga_reasons.append(f"Planets ({', '.join(kendra_from_lagna)}) occupy Kendras from Lagna")
-            if aspected_by_house[moon_h]:
-                bhanga_reasons.append(f"Moon is aspected by {', '.join(aspected_by_house[moon_h])}")
+                bhanga_reasons.append(f"Planets ({', '.join(kendra_from_lagna)}) occupy foundation houses (Kendras) from Lagna")
+            if moon_conj:
+                bhanga_reasons.append(f"Moon is joined by {', '.join(moon_conj)}")
+            if phys_aspects:
+                bhanga_reasons.append(f"Moon is aspected by {', '.join(phys_aspects)}")
             if bhanga_reasons:
                 _add(
-                    "Kemadruma Yoga (Cancelled — Kemadruma-Bhanga)", "Lunar (Chandra)", ["Moon"], [moon_h],
-                    "Occasional feelings of solitary self-reliance that are overcome through strong inner and outer support.",
-                    f"No physical planets occupy the 1st, 2nd, 4th, 7th, 8th, 10th, or 12th from Moon, but cancelled because: {'; '.join(bhanga_reasons)}.",
-                    "BPHS Ch. 37 / Saravali Ch. 13",
-                    "Cancelled (Kemadruma-Bhanga active)"
+                    "Kemadruma Yoga (Cancelled)", "Lunar (Chandra)", ["Moon"], [moon_h],
+                    "Occasional seasons of independent self reliance that are steadily balanced by inner and outer support.",
+                    f"No physical planets flank the 2nd or 12th from Moon, but classical cancellation (Kemadruma Bhanga) applies because: {'; '.join(bhanga_reasons)}.",
+                    "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+                    "Cancelled (Kemadruma Bhanga active)",
+                    subtitle="Solitary Moon Pattern (Cancelled)",
+                    group="resilience",
+                    sanskrit_root_note="Kemadruma refers to an unflanked Moon; Bhanga means classical cancellation, which texts note occurs very frequently.",
+                    why_in_your_chart=f"No physical planets occupy the signs immediately beside your Moon in {_s_lbl(moon_s)}, yet cancellation applies: {bhanga_reasons[0]}.",
+                    strength_status="Cancelled (Bhanga Active)",
+                    modifiers=bhanga_reasons,
+                    school_note="Classical manuals explicitly caution not to overread Kemadruma because Kendra placements, aspects, or conjunctions routinely cancel it.",
                 )
             else:
                 _add(
                     "Kemadruma Yoga", "Lunar (Chandra)", ["Moon"], [moon_h],
-                    "Tendency toward solitary self-reliance and emotional fluctuations; benefits from steady community and routine.",
-                    "No non-luminary physical planets in the 2nd, 12th, or Kendras from the Moon.",
-                    "BPHS Ch. 37 / Saravali Ch. 13"
+                    "Tendency toward solitary self reliance and emotional sensitivity; responds well to steady community and grounding routines.",
+                    "No non luminary physical planets occupy the 2nd, 12th, or Kendras from Moon, and Moon is unaspected by physical planets.",
+                    "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+                    subtitle="Solitary Moon Pattern",
+                    group="resilience",
+                    sanskrit_root_note="Classical Lunar pattern when the birth Moon stands without flanking physical planets, Kendra support, or planetary aspects.",
+                    why_in_your_chart=f"Your Moon in {_s_lbl(moon_s)} ({_h_lbl(moon_h)}) stands without flanking physical planets or direct planetary aspects.",
+                    strength_status="Moderated",
+                    modifiers=["Constructive daily structure and supportive community help balance solitary tendencies"],
+                    school_note="Classical manuals advise reading this pattern calmly alongside overall chart strength rather than as a fatalistic verdict.",
                 )
 
-    # 4. Solar Yogas: Vesi (2nd from Sun), Vasi (12th from Sun), Ubhayachari (both)
+    # 4. Solar Yogas: Vesi (2nd from Sun), Vasi (12th from Sun), Ubhayachari (both) with authentic Subha / Papa polarity
     non_moon_nodes = [p["body"] for p in planets_list if p["body"] not in ("Sun", "Moon", "Rahu", "Ketu")]
     in_2_from_sun = [nm for nm in non_moon_nodes if p_by_name[nm]["sign_idx"] == (sun_s + 1) % 12]
     in_12_from_sun = [nm for nm in non_moon_nodes if p_by_name[nm]["sign_idx"] == (sun_s - 1) % 12]
+
+    def _solar_polarity(plist):
+        has_ben = any(nm in NAT_BENEFICS for nm in plist)
+        has_mal = any(nm in NAT_MALEFICS for nm in plist)
+        if has_ben and not has_mal:
+            return "Subha", "benefic"
+        if has_mal and not has_ben:
+            return "Papa", "malefic"
+        return "Mixed", "mixed"
+
     if in_2_from_sun and in_12_from_sun:
+        flank_s = in_2_from_sun + in_12_from_sun
+        pol, pol_kind = _solar_polarity(flank_s)
+        combust_flank = [nm for nm in flank_s if p_by_name[nm]["combust"]]
+        mods = []
+        if pol_kind == "malefic":
+            mods.append("Papa (malefic) polarity: sharper drive and pressure that rewards patience")
+        elif pol_kind == "mixed":
+            mods.append("Blends both gentle (Subha) and firmer (Papa) planets flanking the Sun")
+        if combust_flank:
+            mods.append(f"{', '.join(combust_flank)} is still close enough to the Sun to be combust")
+        y_title = f"{pol} Ubhayachari Yoga" if pol in ("Subha", "Papa") else "Ubhayachari Yoga"
+        saral_u = (
+            "Balanced composure, capacity to shoulder responsibility, and articulate public presence."
+            if pol_kind != "malefic"
+            else "Strong personal willpower and capacity to bear pressure, calling for measured diplomacy."
+        )
         _add(
-            "Ubhayachari Yoga", "Solar (Surya)", in_2_from_sun + in_12_from_sun + ["Sun"], [sun_h],
-            "Balanced composure, capacity to shoulder responsibility, and articulate public presence.",
-            f"Sun is flanked by {', '.join(in_2_from_sun)} in the 2nd and {', '.join(in_12_from_sun)} in the 12th.",
-            "BPHS Ch. 38 / Saravali Ch. 14"
+            y_title, "Solar (Surya)", flank_s + ["Sun"], [sun_h],
+            saral_u,
+            f"Sun is flanked by {', '.join(in_2_from_sun)} in the 2nd and {', '.join(in_12_from_sun)} in the 12th ({pol} polarity).",
+            "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+            subtitle="Planets on Both Sides of Sun",
+            group="resilience" if pol_kind == "malefic" else "supporting",
+            sanskrit_root_note="A classical Solar flanking combination where physical planets sit on both sides of the Sun; texts distinguish Subha (benefic) from Papa (malefic) forms.",
+            why_in_your_chart=f"Your Sun in {_s_lbl(sun_s)} is flanked by {', '.join(in_2_from_sun)} ahead and {', '.join(in_12_from_sun)} behind.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="Jyotisha Siddhanta Sara Ch. V specifies that Solar flanking yogas take the prefix Subha with benefics and Papa with malefics.",
         )
     elif in_2_from_sun:
+        pol, pol_kind = _solar_polarity(in_2_from_sun)
+        combust_flank = [nm for nm in in_2_from_sun if p_by_name[nm]["combust"]]
+        mods = []
+        if pol_kind == "malefic":
+            mods.append(f"Papa Vesi ({', '.join(in_2_from_sun)}): firmer, more intense tone calling for measured speech")
+        elif pol_kind == "mixed":
+            mods.append("Mixed benefic and malefic planets sit ahead of the Sun")
+        if combust_flank:
+            mods.append(f"{', '.join(combust_flank)} sits close enough across the sign boundary to be combust")
+        y_title = f"{pol} Vesi Yoga" if pol in ("Subha", "Papa") else "Vesi Yoga"
+        saral_v = (
+            "Steady speech, balanced judgment, and reliable follow through."
+            if pol_kind != "malefic"
+            else "Direct, determined follow through that benefits from pausing before speaking under stress."
+        )
         _add(
-            "Vesi Yoga", "Solar (Surya)", in_2_from_sun + ["Sun"], [sun_h],
-            "Steady speech, balanced judgment, and active follow-through.",
-            f"{', '.join(in_2_from_sun)} occupies the 2nd sign from the Sun.",
-            "BPHS Ch. 38 / Saravali Ch. 14"
+            y_title, "Solar (Surya)", in_2_from_sun + ["Sun"], [sun_h],
+            saral_v,
+            f"{', '.join(in_2_from_sun)} occupies the 2nd sign from the Sun ({pol} polarity).",
+            "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+            subtitle="Planet Ahead of Sun",
+            group="resilience" if pol_kind == "malefic" else "supporting",
+            sanskrit_root_note="A classical Solar combination formed when a physical planet (excluding the Moon) sits in the 2nd sign ahead of the Sun; divided into Subha (benefic) and Papa (malefic) forms.",
+            why_in_your_chart=f"{', '.join(in_2_from_sun)} sits in the 2nd sign ahead of your Sun in {_s_lbl(sun_s)}.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="Jyotisha Siddhanta Sara Ch. V distinguishes Subha Vesi (gentler poise with benefics) from Papa Vesi (firmer grit with malefics).",
         )
     elif in_12_from_sun:
+        pol, pol_kind = _solar_polarity(in_12_from_sun)
+        combust_flank = [nm for nm in in_12_from_sun if p_by_name[nm]["combust"]]
+        mods = []
+        if pol_kind == "malefic":
+            mods.append(f"Papa Vasi ({', '.join(in_12_from_sun)}): inward grit and quiet endurance")
+        elif pol_kind == "mixed":
+            mods.append("Mixed benefic and malefic planets sit behind the Sun")
+        if combust_flank:
+            mods.append(f"{', '.join(combust_flank)} sits close enough across the sign boundary to be combust")
+        y_title = f"{pol} Vasi Yoga" if pol in ("Subha", "Papa") else "Vasi Yoga"
+        saral_va = (
+            "Skillful preparation, steady memory, and quiet competence."
+            if pol_kind != "malefic"
+            else "Behind the scenes persistence and resilience under pressure."
+        )
         _add(
-            "Vasi Yoga", "Solar (Surya)", in_12_from_sun + ["Sun"], [sun_h],
-            "Skillful preparation, memory, and quiet competence.",
-            f"{', '.join(in_12_from_sun)} occupies the 12th sign from the Sun.",
-            "BPHS Ch. 38 / Saravali Ch. 14"
+            y_title, "Solar (Surya)", in_12_from_sun + ["Sun"], [sun_h],
+            saral_va,
+            f"{', '.join(in_12_from_sun)} occupies the 12th sign from the Sun ({pol} polarity).",
+            "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+            subtitle="Planet Behind Sun",
+            group="resilience" if pol_kind == "malefic" else "supporting",
+            sanskrit_root_note="A classical Solar combination formed when a physical planet (excluding the Moon) sits in the 12th sign behind the Sun; divided into Subha (benefic) and Papa (malefic) forms.",
+            why_in_your_chart=f"{', '.join(in_12_from_sun)} sits in the 12th sign behind your Sun in {_s_lbl(sun_s)}.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="Jyotisha Siddhanta Sara Ch. V distinguishes Subha Vasi (benefic) from Papa Vasi (malefic).",
         )
 
     # 5. Budha-Aditya, Chandra-Mangala, Guru-Mangala
-    if p_by_name["Sun"]["sign_idx"] == p_by_name["Mercury"]["sign_idx"]:
+    if sun_s == p_by_name["Mercury"]["sign_idx"]:
         me = p_by_name["Mercury"]
-        note = "Strong (Mercury uncombust)" if not me["combust"] else f"Moderated by combustion ({me['solar_elongation']}\u00b0 from Sun)"
+        mods = []
+        if me["combust"]:
+            mods.append(f"Moderated by solar combustion ({me['solar_elongation']} deg from Sun)")
+        if me["house"] in (6, 8, 12):
+            mods.append(f"Placed in House {me['house']}, so clarity grows through structured problem solving")
+        if me["dignity"] == "Debilitated":
+            mods.append("Mercury is debilitated in Meena (Pisces), softening analytical precision unless cancelled")
+        st_label = "Moderated" if mods else "Full Classical Strength"
+        note = mods[0] if mods else "Mercury uncombust in supportive house"
         _add(
             "Budha-Aditya Yoga", "Conjunction (Yuti)", ["Sun", "Mercury"], [me["house"]],
-            "Quick comprehension, analytical expression, and love of learning.",
+            "Quick comprehension, clear analytical expression, and a genuine appetite for learning.",
             f"Sun and Mercury conjoin in {me['sign']} (House {me['house']}).",
-            "Horasara Ch. 23 / Saravali Ch. 15",
-            note
+            "Horasara Ch. 23 / Bhavartha Ratnakara Ch. 12 to 13",
+            note,
+            subtitle="Sun & Mercury Alignment",
+            group="resilience" if mods else "supporting",
+            sanskrit_root_note="Budha means Mercury and Aditya means the Sun; Yuti means two planets sharing the same zodiac sign.",
+            why_in_your_chart=f"Sun and Mercury sit together in {_s_lbl(me['sign_idx'])} inside your {_h_lbl(me['house'])}.",
+            strength_status=st_label,
+            modifiers=mods,
+            school_note="Because Mercury orbits close to the Sun, this combination appears in many charts. Horasara Ch. 23 notes it shines best when Mercury is not tightly combust or in a dusthana (6, 8, 12), and Bhavartha Ratnakara highlights Mercury's dasha.",
         )
-    if p_by_name["Moon"]["sign_idx"] == p_by_name["Mars"]["sign_idx"]:
+    if moon_s == p_by_name["Mars"]["sign_idx"]:
+        ma = p_by_name["Mars"]
+        ju_aspects_pair = "Jupiter" in aspected_by_house[moon_h] or ju["sign_idx"] == moon_s
+        mods = []
+        if ma["dignity"] == "Debilitated" or moon_p["dignity"] == "Debilitated":
+            mods.append("One of the planets is debilitated in sign, adding emotional or energetic friction")
+        if ma["combust"] or moon_p["combust"]:
+            mods.append("Softened by closeness to the Sun (combustion)")
+        if ju_aspects_pair:
+            mods.append("Constructively softened by Jupiter's stabilizing influence")
+        else:
+            mods.append("Horasara notes this pairing can bring emotional sharpness or impulsiveness toward family; patience balances it well")
         _add(
             "Chandra-Mangala Yoga", "Conjunction (Yuti)", ["Moon", "Mars"], [moon_h],
-            "Enterprising drive, practical resourcefulness, and emotional courage.",
-            f"Moon and Mars conjoin in {p_by_name['Moon']['sign']} (House {moon_h}).",
-            "Horasara Ch. 23 / Saravali Ch. 15"
+            "Enterprising drive, practical resourcefulness, and bold emotional initiative (balanced by mindful patience).",
+            f"Moon and Mars conjoin in {moon_p['sign']} (House {moon_h}).",
+            "Horasara Ch. 23 / Bhavartha Ratnakara Ch. 12 to 13",
+            subtitle="Moon & Mars Drive",
+            group="resilience" if (ma["dignity"] == "Debilitated" or moon_p["dignity"] == "Debilitated") else "supporting",
+            sanskrit_root_note="Chandra means the Moon (mind) and Mangala means Mars (energy and drive) sharing the same sign.",
+            why_in_your_chart=f"Moon and Mars sit together in {_s_lbl(moon_s)} inside your {_h_lbl(moon_h)}.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="Horasara Ch. 23 highlights financial enterprise while honestly noting potential impulsiveness toward family unless moderated by Jupiter; Bhavartha Ratnakara notes Moon's dasha expresses it most noticeably.",
         )
-    if p_by_name["Jupiter"]["sign_idx"] == p_by_name["Mars"]["sign_idx"]:
+    if ju["sign_idx"] == p_by_name["Mars"]["sign_idx"]:
+        ma = p_by_name["Mars"]
+        mods = []
+        if ju["dignity"] == "Debilitated":
+            mods.append("Jupiter is debilitated in Makara (Capricorn), though Mars's presence can help stabilize it")
+        if ma["dignity"] == "Debilitated":
+            mods.append("Mars is debilitated in Karkataka (Cancer), though Jupiter's presence brings wisdom and restraint")
+        if ju["combust"] or ma["combust"]:
+            mods.append("Softened by solar combustion")
+        if ju["house"] in (6, 8, 12):
+            mods.append(f"Placed in House {ju['house']}, expressing through disciplined effort and problem solving")
         _add(
             "Guru-Mangala Yoga", "Conjunction (Yuti)", ["Jupiter", "Mars"], [ju["house"]],
-            "Principled energy, decisive leadership, and ethical execution.",
+            "Principled energy, decisive leadership, and ethical follow through.",
             f"Jupiter and Mars conjoin in {ju['sign']} (House {ju['house']}).",
-            "Saravali Ch. 15"
+            "Saravali Ch. 15 to 19 (references/saravali-and-classical-compendia.md)",
+            subtitle="Jupiter & Mars Alignment",
+            group="resilience" if mods else "supporting",
+            sanskrit_root_note="Guru means Jupiter (wisdom and ethics) and Mangala means Mars (action and courage) sharing the same sign.",
+            why_in_your_chart=f"Jupiter and Mars sit together in {_s_lbl(ju['sign_idx'])} inside your {_h_lbl(ju['house'])}.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="Saravali links this conjunction with administrative, judicial, or principled executive capacity when well placed.",
         )
 
-    # 6. Amala, Lakshmi, Saraswati Yogas
-    h10_benefics = [nm for nm in by_house_planets[10] if nm in ("Jupiter", "Venus", "Mercury") and not p_by_name[nm]["combust"]]
-    if h10_benefics:
+    # 6. Amala, Saraswati, Lakshmi Yogas
+    h10_lagna_bens = [nm for nm in by_house_planets[10] if nm in NAT_BENEFICS and not p_by_name[nm]["combust"]]
+    s10_from_moon = (moon_s + 9) % 12
+    h10_moon_bens = [nm for nm in by_sign_planets[s10_from_moon] if nm in NAT_BENEFICS and not p_by_name[nm]["combust"]]
+    if h10_lagna_bens or h10_moon_bens:
+        amala_pls = list(dict.fromkeys(h10_lagna_bens + h10_moon_bens))
+        anchors = []
+        if h10_lagna_bens:
+            anchors.append("10th house from Lagna")
+        if h10_moon_bens:
+            anchors.append("10th house from Moon")
+        mods = []
+        if h10_lagna_bens:
+            co_mal_10 = [nm for nm in by_house_planets[10] if nm in hard_malefics]
+            if co_mal_10:
+                mods.append(f"Shares the 10th house from Lagna with {', '.join(co_mal_10)}, adding extra pressure alongside goodwill")
+        if h10_moon_bens and not h10_lagna_bens:
+            co_mal_m10 = [nm for nm in by_sign_planets[s10_from_moon] if nm in hard_malefics]
+            if co_mal_m10:
+                mods.append(f"Shares the 10th sign from Moon with {', '.join(co_mal_m10)}")
+        if any(p_by_name[nm]["dignity"] == "Debilitated" for nm in amala_pls):
+            mods.append("Moderated because the benefic planet is debilitated in sign")
         _add(
-            "Amala Yoga", "Auspicious", h10_benefics, [10],
-            "Ethical career reputation, goodwill in public life, and honourable conduct.",
-            f"Natural benefic ({', '.join(h10_benefics)}) occupies the 10th house from Lagna.",
-            "Jyotisha-Siddhanta-Sara Ch. V / Phaladeepika"
+            "Amala Yoga", "Auspicious", amala_pls, [10] if h10_lagna_bens else [((s10_from_moon - lagna_sign) % 12) + 1],
+            "Ethical career reputation, steady goodwill in public life, and honourable conduct.",
+            f"Natural benefic ({', '.join(amala_pls)}) occupies the {' and '.join(anchors)}.",
+            "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md)",
+            subtitle="Benefic in Career House",
+            group="resilience" if mods else "core_pillars",
+            sanskrit_root_note="Classical auspicious combination formed when a natural benefic occupies the 10th house of deeds and public standing from either Lagna or Moon.",
+            why_in_your_chart=f"Natural benefic {', '.join(amala_pls)} sits in the {' and '.join(anchors)}.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="Classical texts check Amala from both the Rising Sign (Lagna) and the Moon; it expresses purest when the 10th house is free of heavy affliction.",
         )
+
     if all(p_by_name[nm]["house"] in (1, 2, 4, 5, 7, 9, 10) for nm in ("Jupiter", "Venus", "Mercury")):
         if ju["dignity_detail"] in ("Exalted", "Own sign", "Moolatrikona", "Great Friend's sign", "Friend's sign"):
+            mods = []
+            for nm in ("Jupiter", "Venus", "Mercury"):
+                if p_by_name[nm]["combust"]:
+                    mods.append(f"{nm} is combust, softening part of the combination")
+                if p_by_name[nm]["dignity"] == "Debilitated":
+                    mods.append(f"{nm} is debilitated in sign")
             _add(
                 "Saraswati Yoga", "Learning & Wisdom", ["Jupiter", "Venus", "Mercury"],
                 [ju["house"], p_by_name["Venus"]["house"], p_by_name["Mercury"]["house"]],
-                "Deep scholarship, articulate writing or speech, and mastery of arts or sciences.",
+                "Deep scholarship, articulate writing or speech, and appreciation of arts, learning, or sciences.",
                 "Jupiter, Venus, and Mercury all occupy Kendras, Trikonas, or the 2nd house with Jupiter in strength.",
-                "Jataka Alankara / Phaladeepika"
+                "Jataka Alankara / Jyotisha Siddhanta Sara Ch. V",
+                subtitle="Learning & Creative Eloquence",
+                group="resilience" if mods else "core_pillars",
+                sanskrit_root_note="Classical learning combination bringing together the three wisdom and expression planets (Jupiter, Venus, and Mercury) in supportive houses.",
+                why_in_your_chart=(
+                    f"Jupiter ({_h_lbl(ju['house'])}), Venus ({_h_lbl(p_by_name['Venus']['house'])}), and "
+                    f"Mercury ({_h_lbl(p_by_name['Mercury']['house'])}) all sit in constructive houses with Jupiter in {ju['dignity_detail']}."
+                ),
+                strength_status="Moderated" if mods else "Full Classical Strength",
+                modifiers=mods,
+                school_note="Jataka Alankara emphasizes that Jupiter should remain genuinely strong and unafflicted for full expression.",
             )
+
     lord1 = SIGN_LORDS[lagna_sign]
     lord9 = SIGN_LORDS[(lagna_sign + 8) % 12]
-    if p_by_name[lord9]["house"] in (1, 4, 5, 7, 9, 10) and p_by_name[lord9]["dignity"] in ("Exalted", "Own sign"):
+    p_l1 = p_by_name[lord1]
+    p_l9 = p_by_name[lord9]
+    l1_strong = (
+        p_l1["dignity"] != "Debilitated"
+        and not p_l1["combust"]
+        and p_l1["house"] not in (6, 8, 12)
+    )
+    if l1_strong and p_l9["house"] in (1, 4, 5, 7, 9, 10) and p_l9["dignity"] in ("Exalted", "Own sign"):
+        mods = []
+        if p_l9["combust"]:
+            mods.append(f"9th lord {lord9} is combust, softening material ease")
         _add(
-            "Lakshmi Yoga", "Wealth & Grace", [lord1, lord9], [p_by_name[lord9]["house"]],
-            "Abundant resources, generosity, and fortunate support in life endeavors.",
-            f"9th lord {lord9} occupies its {p_by_name[lord9]['dignity'].lower()} in Kendra/Trikona house {p_by_name[lord9]['house']}.",
-            "BPHS Ch. 36 / Jataka Alankara"
+            "Lakshmi Yoga", "Wealth & Grace", [lord1, lord9], [p_l9["house"]],
+            "Opportunity for abundant resources, generosity, and fortunate support in life endeavors.",
+            f"Strong Lagna lord {lord1} (House {p_l1['house']}) paired with 9th lord {lord9} in its {p_l9['dignity'].lower()} inside Kendra/Trikona House {p_l9['house']}.",
+            "Jataka Alankara / Jyotisha Siddhanta Sara Ch. V",
+            subtitle="Fortune & Resource Harmony",
+            group="resilience" if mods else "core_pillars",
+            sanskrit_root_note="Classical prosperity combination pairing a steady Rising Sign ruler (Lagna Lord) with a strong 9th house ruler of fortune and purpose.",
+            why_in_your_chart=f"Your Rising Sign ruler {lord1} is well placed in {_h_lbl(p_l1['house'])}, and your 9th house ruler {lord9} sits in its {p_l9['dignity'].lower()} in {_h_lbl(p_l9['house'])}.",
+            strength_status="Moderated" if mods else "Full Classical Strength",
+            modifiers=mods,
+            school_note="Classical texts frame Lakshmi Yoga as an indicator of opportunity and gracious living during relevant planetary periods, not an automatic guarantee.",
         )
 
-    # 7. Kendra-Trikona Raja Yogas & Parivartana (Exchange) Yogas
+    # 7. Parivartana (Exchange) Yogas & Kendra-Trikona / 5-9 Raja Yogas
     house_lords = {h: SIGN_LORDS[(lagna_sign + h - 1) % 12] for h in range(1, 13)}
-    # Parivartana check across all pairs of houses
     checked_pairs = set()
     for h1 in range(1, 13):
         for h2 in range(h1 + 1, 13):
@@ -1595,71 +1917,173 @@ def detect_yogas(planets_list, lagna_sign, sign_map, by_house_planets, by_sign_p
             if p_by_name[l1]["house"] == h2 and p_by_name[l2]["house"] == h1:
                 checked_pairs.add((l1, l2))
                 if h1 in (6, 8, 12) and h2 in (6, 8, 12):
+                    mutual_asp = (l1 in aspected_by_house[h1]) and (l2 in aspected_by_house[h2])
+                    other_h1 = [nm for nm in by_house_planets[h1] if nm != l2]
+                    other_h2 = [nm for nm in by_house_planets[h2] if nm != l1]
+                    pure_vry = mutual_asp and not other_h1 and not other_h2
+                    mods = [
+                        "Recognised but debated across classical schools: some manuals group all 6/8/12 exchanges under Dainya (effort/friction), while others read pure isolated exchanges as reverse fortune"
+                    ]
+                    if not pure_vry:
+                        mods.append("Classical reverse fortune reading strictly asks for mutual aspect untouched by other house lords")
                     _add(
-                        f"Vipareeta Raja Yoga (Parivartana of Houses {h1} & {h2})",
-                        "Parivartana / Raja", [l1, l2], [h1, h2],
-                        "Resilience and unexpected rise forged by turning adversity or crisis into opportunity.",
+                        f"Vipareeta Raja / Dainya Parivartana (Houses {h1} & {h2})",
+                        "Parivartana / Debated", [l1, l2], [h1, h2],
+                        "Resilience built through navigating challenges and turning difficult seasons into hard won growth.",
                         f"Dusthana lords {l1} (House {h1}) and {l2} (House {h2}) exchange signs.",
-                        "BPHS / Uttara Kalamrita"
+                        "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md Sec. 6)",
+                        subtitle="Reverse Fortune / Effort Exchange",
+                        group="resilience",
+                        sanskrit_root_note="Parivartana means mutual exchange of signs between two house rulers; Vipareeta means 'reverse' fortune.",
+                        why_in_your_chart=f"{l1} (ruler of {_h_lbl(h1)}) sits in House {h2}, while {l2} (ruler of {_h_lbl(h2)}) sits in House {h1}.",
+                        strength_status="Debated Across Schools",
+                        modifiers=mods,
+                        school_note="Jyotisha Siddhanta Sara Ch. V counts 6/8/12 exchanges inside the 30 Dainya yogas while noting that some schools consider pure untouched exchanges with mutual aspect to act as Vipareeta Raja Yoga.",
                     )
                 elif h1 in (6, 8, 12) or h2 in (6, 8, 12):
                     _add(
                         f"Dainya Parivartana Yoga (Houses {h1} & {h2})",
                         "Parivartana", [l1, l2], [h1, h2],
-                        "Intertwines house themes with extra effort or periodic friction requiring patience.",
+                        "Links two life areas through extra effort or periodic friction that rewards steady patience.",
                         f"Exchange of signs between {l1} (Lord of {h1}) and {l2} (Lord of {h2}).",
-                        "Jyotisha-Siddhanta-Sara Ch. V / Phaladeepika"
+                        "Jyotisha Siddhanta Sara Ch. V / Laghu Parashari",
+                        subtitle="Challenging Sign Exchange",
+                        group="resilience",
+                        sanskrit_root_note="Parivartana means mutual exchange of signs (the strongest bond in Laghu Parashari); Dainya denotes exchanges involving houses 6, 8, or 12.",
+                        why_in_your_chart=f"{l1} (ruler of {_h_lbl(h1)}) and {l2} (ruler of {_h_lbl(h2)}) occupy each other's zodiac signs.",
+                        strength_status="Moderated",
+                        modifiers=["Themes of both houses stay closely linked and mature through steady, conscious handling"],
+                        school_note="Classical texts classify the 30 exchanges touching houses 6, 8, or 12 as Dainya (requiring deliberate effort).",
                     )
                 elif 3 in (h1, h2):
                     _add(
                         f"Kahala Parivartana Yoga (Houses {h1} & {h2})",
                         "Parivartana", [l1, l2], [h1, h2],
-                        "Enterprising grit and progress through self-driven effort and initiative.",
+                        "Enterprising grit and steady progress through self driven initiative.",
                         f"Exchange involving the 3rd house between {l1} (Lord of {h1}) and {l2} (Lord of {h2}).",
-                        "Phaladeepika"
+                        "Jyotisha Siddhanta Sara Ch. V / Laghu Parashari",
+                        subtitle="Initiative Sign Exchange",
+                        group="supporting",
+                        sanskrit_root_note="Parivartana means mutual exchange of signs; Kahala is the classical group of 8 exchanges linking the 3rd house of courage with supportive houses.",
+                        why_in_your_chart=f"{l1} (ruler of {_h_lbl(h1)}) and {l2} (ruler of {_h_lbl(h2)}) occupy each other's zodiac signs.",
+                        strength_status="Full Classical Strength",
+                        school_note="Classified among the 8 Kahala exchanges in Jyotisha Siddhanta Sara Ch. V.",
                     )
                 else:
                     _add(
                         f"Maha Parivartana Yoga (Houses {h1} & {h2})",
                         "Parivartana / Raja", [l1, l2], [h1, h2],
-                        "Strong mutual reinforcement between two constructive life areas, bringing opportunity and growth.",
+                        "Strong mutual reinforcement between two constructive life areas, opening steady growth.",
                         f"Auspicious sign exchange between {l1} (Lord of {h1}) and {l2} (Lord of {h2}).",
-                        "BPHS / Phaladeepika"
+                        "Jyotisha Siddhanta Sara Ch. V / Laghu Parashari",
+                        subtitle="Supportive Sign Exchange",
+                        group="core_pillars",
+                        sanskrit_root_note="Parivartana means mutual exchange of signs (Rank 1 Sambandha in Laghu Parashari); Maha denotes the 28 auspicious exchanges among supportive houses.",
+                        why_in_your_chart=f"{l1} (ruler of {_h_lbl(h1)}) and {l2} (ruler of {_h_lbl(h2)}) stand in each other's home signs, reinforcing both areas.",
+                        strength_status="Full Classical Strength",
+                        school_note="Laghu Parashari ranks mutual sign exchange as the strongest grade of planetary connection (Sambandha).",
                     )
 
-    # Conjunction of Kendra Lord (1,4,7,10) and Trikona Lord (1,5,9)
-    kendra_lords = {house_lords[h]: h for h in (1, 4, 7, 10)}
-    trikona_lords = {house_lords[h]: h for h in (1, 5, 9)}
+    # Conjunction of Kendra Lord (1,4,7,10) & Trikona Lord (1,5,9), plus 5th + 9th conjunction and Yogakaraka
+    kendra_houses_by_lord = {}
+    for h in (1, 4, 7, 10):
+        kendra_houses_by_lord.setdefault(house_lords[h], []).append(h)
+    trikona_houses_by_lord = {}
+    for h in (1, 5, 9):
+        trikona_houses_by_lord.setdefault(house_lords[h], []).append(h)
+
     seen_rj = set()
-    for kl, kh in kendra_lords.items():
-        for tl, th in trikona_lords.items():
+    for kl, kh_list in kendra_houses_by_lord.items():
+        for tl, th_list in trikona_houses_by_lord.items():
             if kl == tl:
-                # Single planet is Yogakaraka (excluding pure 1st lord)
-                if kh in (4, 7, 10) and th in (5, 9) and (kl, kl) not in seen_rj:
+                non1_k = [h for h in kh_list if h in (4, 7, 10)]
+                non1_t = [h for h in th_list if h in (5, 9)]
+                if non1_k and non1_t and (kl, kl) not in seen_rj:
                     seen_rj.add((kl, kl))
                     p = p_by_name[kl]
-                    if p["house"] in (1, 2, 4, 5, 7, 9, 10, 11) and p["dignity"] != "Debilitated":
+                    if p["house"] not in (6, 8, 12) and p["dignity"] != "Debilitated":
+                        mods = []
+                        if p["combust"]:
+                            mods.append(f"Softened by solar combustion ({p['solar_elongation']} deg from Sun)")
+                        if lagna_sign == 1 and kl == "Saturn":
+                            mods.append("Bhavartha Ratnakara notes that for Vrishabha (Taurus) Lagna, Saturn shines clearest when supported by Mercury or Venus")
                         _add(
                             f"Yogakaraka Raja Yoga ({kl})", "Raja Yoga", [kl], [p["house"]],
-                            "High capacity for achievement, status, and purposeful direction during this planet's periods.",
-                            f"{kl} owns both Kendra ({kh}) and Trikona ({th}) for {SIGNS[lagna_sign]} Lagna and sits well in House {p['house']}.",
-                            "BPHS Ch. 34 / Laghu Parashari"
+                            "High capacity for purposeful achievement and steady progress during this planet's chapters.",
+                            f"{kl} owns both Kendra ({', '.join(map(str, non1_k))}) and Trikona ({', '.join(map(str, non1_t))}) for {SIGNS[lagna_sign]} Lagna and sits in House {p['house']}.",
+                            "Laghu Parashari / Jyotisha Siddhanta Sara Ch. V / Saravali Ch. 39",
+                            subtitle=f"{kl} Key Fortune Ruler",
+                            group="resilience" if mods else "core_pillars",
+                            sanskrit_root_note="Yogakaraka is a single planet ruling both a foundation house (Kendra: 4, 7, or 10) and a purpose house (Trikona: 5 or 9) for your Rising Sign.",
+                            why_in_your_chart=f"For {_s_lbl(lagna_sign)} Lagna, {kl} rules both House {non1_k[0]} and House {non1_t[0]}, and sits in {_h_lbl(p['house'])}.",
+                            strength_status="Moderated" if mods else "Full Classical Strength",
+                            modifiers=mods,
+                            school_note="Classical Raja Yogas signal opportunity and capability during active Dasa periods, not automatic worldly status; Saravali Ch. 39 checks combustion and Navamsa comfort.",
                         )
             else:
                 pair = tuple(sorted([kl, tl]))
                 if pair not in seen_rj and p_by_name[kl]["sign_idx"] == p_by_name[tl]["sign_idx"]:
                     seen_rj.add(pair)
                     h_occ = p_by_name[kl]["house"]
-                    note = "Strong in auspicious house" if h_occ not in (6, 8, 12) else "Moderated by placement in dusthana house"
+                    mods = []
+                    if h_occ in (6, 8, 12):
+                        mods.append(f"Moderated by placement in House {h_occ} (dusthana)")
+                    if p_by_name[kl]["combust"] or p_by_name[tl]["combust"]:
+                        mods.append("One of the planets is combust, softening outward expression")
+                    if p_by_name[kl]["dignity"] == "Debilitated" or p_by_name[tl]["dignity"] == "Debilitated":
+                        mods.append("One of the planets is debilitated in sign (Saravali Ch. 39 Raja Yoga Bhanga check)")
+                    sch_note = "Classical Raja Yogas indicate constructive opportunity during their Dashas, tempered by Saravali Ch. 39 strength checks."
+                    st_lbl = "Moderated" if mods else "Full Classical Strength"
+                    if lagna_sign == 0 and pair == ("Jupiter", "Saturn"):
+                        mods.append("Classical school note: Bhavartha Ratnakara questions pure Raja Yoga for Aries Lagna Jupiter + Saturn because they also rule houses 12 and 11")
+                        sch_note = "Texts differ here: general Kendra + Trikona rules link Jupiter (9th) and Saturn (10th), while Bhavartha Ratnakara Ch. 1 cautions their 12th/11th co lordships moderate pure Raja Yoga."
+                        st_lbl = "Debated Across Schools"
+                    note = mods[0] if mods else "Strong in auspicious house"
                     _add(
                         f"Kendra-Trikona Raja Yoga ({kl} + {tl})", "Raja Yoga", [kl, tl], [h_occ],
-                        "Combines purposeful action (Kendra) with good fortune and merit (Trikona).",
-                        f"Kendra lord {kl} (House {kh}) and Trikona lord {tl} (House {th}) conjoin in House {h_occ}.",
-                        "BPHS Ch. 39 / Laghu Parashari",
-                        note
+                        "Unites purposeful action (Kendra) with merit and clear direction (Trikona).",
+                        f"Kendra lord {kl} (House {'/'.join(map(str, kh_list))}) and Trikona lord {tl} (House {'/'.join(map(str, th_list))}) conjoin in House {h_occ}.",
+                        "Laghu Parashari / Jyotisha Siddhanta Sara Ch. V / Saravali Ch. 39",
+                        note,
+                        subtitle="Action & Purpose Alignment",
+                        group="resilience" if mods else "core_pillars",
+                        sanskrit_root_note="Raja Yoga ('royal or elevated combination') links a foundation house ruler (Kendra: 1, 4, 7, 10) with a purpose house ruler (Trikona: 1, 5, 9).",
+                        why_in_your_chart=f"{kl} (ruling House {'/'.join(map(str, kh_list))}) and {tl} (ruling House {'/'.join(map(str, th_list))}) meet together in {_h_lbl(h_occ)}.",
+                        strength_status=st_lbl,
+                        modifiers=mods,
+                        school_note=sch_note,
                     )
 
-    # 8. Neecha-Bhanga Raja Yoga (Checking all 6 classical conditions for any debilitated planet)
+    # Core 5th Lord + 9th Lord Raja Yoga (Jyotisha Siddhanta Sara Ch. V Sec. 4)
+    l5, l9 = house_lords[5], house_lords[9]
+    if l5 != l9:
+        pair59 = tuple(sorted([l5, l9]))
+        if pair59 not in seen_rj and p_by_name[l5]["sign_idx"] == p_by_name[l9]["sign_idx"]:
+            seen_rj.add(pair59)
+            h_occ = p_by_name[l5]["house"]
+            mods = []
+            if h_occ in (6, 8, 12):
+                mods.append(f"Moderated by placement in House {h_occ} (dusthana)")
+            if p_by_name[l5]["combust"] or p_by_name[l9]["combust"]:
+                mods.append("One of the planets is combust")
+            if p_by_name[l5]["dignity"] == "Debilitated" or p_by_name[l9]["dignity"] == "Debilitated":
+                mods.append("One of the planets is debilitated in sign")
+            _add(
+                f"Trikona Raja Yoga ({l5} + {l9})", "Raja Yoga", [l5, l9], [h_occ],
+                "Combines creative intelligence (5th house) with higher purpose and fortune (9th house).",
+                f"5th lord {l5} and 9th lord {l9} conjoin in House {h_occ}.",
+                "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md Sec. 4)",
+                subtitle="Intelligence & Purpose Alignment",
+                group="resilience" if mods else "core_pillars",
+                sanskrit_root_note="Trikona Raja Yoga unites the rulers of the two trine houses of merit and wisdom (Houses 5 and 9).",
+                why_in_your_chart=f"Your 5th house ruler {l5} and 9th house ruler {l9} meet together in {_h_lbl(h_occ)}.",
+                strength_status="Moderated" if mods else "Full Classical Strength",
+                modifiers=mods,
+                school_note="Jyotisha Siddhanta Sara Ch. V treats the conjunction of the 5th and 9th lords as the core classical Raja Yoga, felt most clearly during their Dashas.",
+            )
+
+    # 8. Neecha-Bhanga Raja Yoga (All 6 classical conditions per Elements of Vedic Astrology Ch. XXI)
+    deb_planets = [p["body"] for p in planets_list if p["dignity"] == "Debilitated"]
     for p in planets_list:
         nm = p["body"]
         if p["dignity"] == "Debilitated":
@@ -1668,93 +2092,246 @@ def detect_yogas(planets_list, lagna_sign, sign_map, by_house_planets, by_sign_p
             exalt_s = EXALT[nm]
             exalt_lord = SIGN_LORDS[exalt_s]
             planet_exalted_here = next((k for k, v in EXALT.items() if v == deb_s), None)
+            in_kendra_self = (p["house"] in (1, 4, 7, 10)) or (((deb_s - moon_s) % 12) + 1 in (1, 4, 7, 10))
             reasons = []
             if p_by_name[deb_lord]["house"] in (1, 4, 7, 10) or ((p_by_name[deb_lord]["sign_idx"] - moon_s) % 12) + 1 in (1, 4, 7, 10):
-                reasons.append(f"Dispositor {deb_lord} is in a Kendra from Lagna or Moon")
+                reasons.append(f"Sign ruler {deb_lord} stands in a foundation house (Kendra) from Lagna or Moon")
             if p_by_name[exalt_lord]["house"] in (1, 4, 7, 10) or ((p_by_name[exalt_lord]["sign_idx"] - moon_s) % 12) + 1 in (1, 4, 7, 10):
-                reasons.append(f"Exaltation-sign lord {exalt_lord} is in a Kendra from Lagna or Moon")
+                reasons.append(f"Exaltation sign ruler {exalt_lord} stands in a Kendra from Lagna or Moon")
             if deb_lord in aspected_by_house[p["house"]] or p_by_name[deb_lord]["sign_idx"] == deb_s:
-                reasons.append(f"Debilitated {nm} is conjoined or aspected by its sign lord {deb_lord}")
+                reasons.append(f"Debilitated {nm} is conjoined or aspected by its sign ruler {deb_lord}")
             if planet_exalted_here and (
                 p_by_name[planet_exalted_here]["house"] in (1, 4, 7, 10)
                 or ((p_by_name[planet_exalted_here]["sign_idx"] - moon_s) % 12) + 1 in (1, 4, 7, 10)
             ):
-                reasons.append(f"{planet_exalted_here} (exalted in {SIGNS[deb_s]}) sits in a Kendra from Lagna or Moon")
-            if SIGNS.index(p["navamsa"]) == exalt_s:
-                reasons.append(f"{nm} is exalted in the Navamsa (D9) chart")
+                reasons.append(f"{planet_exalted_here} (exalted in {SIGNS[deb_s]}) stands in a Kendra from Lagna or Moon")
+            if in_kendra_self and SIGNS.index(p["navamsa"]) == exalt_s:
+                reasons.append(f"{nm} sits in a Kendra from Lagna or Moon AND is exalted in the Navamsa (D9) chart")
+            for other_deb in deb_planets:
+                if other_deb != nm:
+                    oh = p_by_name[other_deb]["house"]
+                    if other_deb in aspected_by_house[p["house"]] and nm in aspected_by_house[oh]:
+                        reasons.append(f"Mutually aspects another debilitated planet ({other_deb})")
 
             if reasons:
                 _add(
                     f"Neecha-Bhanga Raja Yoga ({nm})", "Neecha-Bhanga", [nm], [p["house"]],
-                    f"Initial hurdles in {nm}'s domain transform into deep resilience, hard-won mastery, and elevation.",
+                    f"Early hurdles in {nm}'s themes mature into deep resilience, earned mastery, and steady rise over time.",
                     f"{nm} is debilitated in {p['sign']} (House {p['house']}), with debilitation cancelled because: {'; '.join(reasons)}.",
-                    "Phaladeepika / Charak Ch. XXI / BPHS",
-                    "Debilitation Cancelled"
+                    "Elements of Vedic Astrology Ch. XXI (references/charak-elements.md Sec. 3)",
+                    "Debilitation Cancelled",
+                    subtitle=f"{nm} Resilience & Recovery",
+                    group="resilience",
+                    sanskrit_root_note="Neecha means debilitated (uncomfortable sign); Bhanga means cancellation, turning initial friction into earned strength.",
+                    why_in_your_chart=f"{nm} sits in its challenging sign {_s_lbl(deb_s)} ({_h_lbl(p['house'])}), but classical cancellation applies: {reasons[0]}.",
+                    strength_status="Cancelled (Bhanga Active)",
+                    modifiers=reasons,
+                    school_note="Elements of Vedic Astrology Ch. XXI notes that Neecha Bhanga typically unfolds over time, often during the planet's own Dasa or Antardasa.",
                 )
 
-    # 9. Subha-Kartari / Papa-Kartari on Lagna
+    # 9. Subha-Kartari / Papa-Kartari on Lagna (using waxing/waning Moon & Mercury affliction)
     h2_pl = set(by_house_planets[2])
     h12_pl = set(by_house_planets[12])
     if h2_pl and h12_pl:
         if h2_pl.issubset(NAT_BENEFICS) and h12_pl.issubset(NAT_BENEFICS):
             _add(
                 "Subha-Kartari Yoga on Lagna", "Kartari", list(h2_pl | h12_pl), [1, 2, 12],
-                "Protective grace, supportive environment, and ease of recovery from stress.",
-                f"Lagna is flanked by natural benefics in the 2nd ({', '.join(h2_pl)}) and 12th ({', '.join(h12_pl)}).",
-                "BPHS / Jyotisha-Siddhanta-Sara"
+                "Supportive surroundings, protective grace, and smooth recovery from everyday stress.",
+                f"Lagna is flanked by natural benefics in the 2nd ({', '.join(sorted(h2_pl))}) and 12th ({', '.join(sorted(h12_pl))}).",
+                "Jyotisha Siddhanta Sara Ch. V (references/dasas-and-yogas.md Sec. 5)",
+                subtitle="Supportive Flanking Around Self",
+                group="supporting",
+                sanskrit_root_note="Subha means auspicious/benefic and Kartari refers to planets flanking both sides of a house (2nd and 12th).",
+                why_in_your_chart=f"Your Rising Sign (House 1) is flanked by benefics in House 2 ({', '.join(sorted(h2_pl))}) and House 12 ({', '.join(sorted(h12_pl))}).",
+                strength_status="Full Classical Strength",
             )
         elif h2_pl.issubset(NAT_MALEFICS) and h12_pl.issubset(NAT_MALEFICS):
             _add(
                 "Papa-Kartari Yoga on Lagna", "Kartari", list(h2_pl | h12_pl), [1, 2, 12],
-                "External pressures or responsibilities hemming in personal freedom; calls for patience and boundaries.",
-                f"Lagna is flanked by natural malefics in the 2nd ({', '.join(h2_pl)}) and 12th ({', '.join(h12_pl)}).",
-                "BPHS / Jyotisha-Siddhanta-Sara"
+                "External duties or pressures hemming in personal freedom; responds well to clear boundaries and steady pacing.",
+                f"Lagna is flanked by natural malefics in the 2nd ({', '.join(sorted(h2_pl))}) and 12th ({', '.join(sorted(h12_pl))}).",
+                "Jyotisha Siddhanta Sara Ch. V / Saravali Ch. 39",
+                subtitle="Pressure Flanking Around Self",
+                group="resilience",
+                sanskrit_root_note="Papa means malefic/intense and Kartari refers to planets flanking both sides of a house (2nd and 12th).",
+                why_in_your_chart=f"Your Rising Sign (House 1) is flanked by firmer planets in House 2 ({', '.join(sorted(h2_pl))}) and House 12 ({', '.join(sorted(h12_pl))}).",
+                strength_status="Moderated",
+                modifiers=["Healthy personal boundaries and constructive routines help channel this focus"],
+                school_note="Saravali Ch. 39 notes Papa Kartari as a moderating pressure that is softened by benefics occupying or aspecting Lagna.",
             )
 
-    # 10. Nabhasha Yoga (Structural pattern across the 7 physical planets)
-    seven_pl = [p for p in planets_list if p["body"] not in ("Rahu", "Ketu")]
+    # 10. Nabhasha Yoga (BPHS Ch. 35 priority: Aashraya -> Dala -> Aakriti -> Sankhya ONLY if none above apply)
+    seven_pl = [p for p in planets_list if p["body"] in SEVEN_BODIES]
     occ_signs = {p["sign_idx"] for p in seven_pl}
     occ_houses = {p["house"] for p in seven_pl}
+    kendra_set = {1, 4, 7, 10}
+    non_kendra_set = {2, 3, 5, 6, 8, 9, 11, 12}
+
+    nabhasha_added = False
     if all(s % 3 == 0 for s in occ_signs):
-        _add("Rajju Yoga (Aashraya Nabhasha)", "Nabhasha", [p["body"] for p in seven_pl], sorted(occ_houses),
-             "Love of movement, travel, enterprise, and dynamic change.",
-             "All seven physical planets occupy movable (Chara) signs.", "BPHS Ch. 35 / Brihat Jataka Ch. 12")
+        nabhasha_added = True
+        _add(
+            "Rajju Yoga (Aashraya Nabhasha)", "Nabhasha", [p["body"] for p in seven_pl], sorted(occ_houses),
+            "Appetite for movement, travel, fresh ventures, and dynamic change.",
+            "All seven physical planets occupy movable (Chara) signs.",
+            "BPHS Ch. 35 (references/bphs-yogas-and-ayus.md Sec. 1)",
+            subtitle="Movable Chart Pattern",
+            group="supporting",
+            sanskrit_root_note="Nabhasha yogas describe the overall geometric shape of the 7 physical planets; Aashraya classifies them by movable, fixed, or dual sign types.",
+            why_in_your_chart="All 7 physical planets (Sun through Saturn) sit in movable (Chara) zodiac signs.",
+            strength_status="Structural Portrait",
+            school_note="BPHS Ch. 35 Nabhasha patterns are traditional structural portraits of temperament, not fixed fates.",
+        )
     elif all(s % 3 == 1 for s in occ_signs):
-        _add("Musala Yoga (Aashraya Nabhasha)", "Nabhasha", [p["body"] for p in seven_pl], sorted(occ_houses),
-             "Fixed resolve, stability, persistence, and attachment to lasting foundations.",
-             "All seven physical planets occupy fixed (Sthira) signs.", "BPHS Ch. 35 / Brihat Jataka Ch. 12")
+        nabhasha_added = True
+        _add(
+            "Musala Yoga (Aashraya Nabhasha)", "Nabhasha", [p["body"] for p in seven_pl], sorted(occ_houses),
+            "Steady resolve, persistence, reliability, and attachment to lasting foundations.",
+            "All seven physical planets occupy fixed (Sthira) signs.",
+            "BPHS Ch. 35 (references/bphs-yogas-and-ayus.md Sec. 1)",
+            subtitle="Fixed Chart Pattern",
+            group="supporting",
+            sanskrit_root_note="Nabhasha yogas describe the overall geometric shape of the 7 physical planets; Aashraya classifies them by sign type.",
+            why_in_your_chart="All 7 physical planets (Sun through Saturn) sit in fixed (Sthira) zodiac signs.",
+            strength_status="Structural Portrait",
+            school_note="BPHS Ch. 35 Nabhasha patterns are traditional structural portraits of temperament, not fixed fates.",
+        )
     elif all(s % 3 == 2 for s in occ_signs):
-        _add("Nala Yoga (Aashraya Nabhasha)", "Nabhasha", [p["body"] for p in seven_pl], sorted(occ_houses),
-             "Versatility, adaptability, and skill across multiple fields.",
-             "All seven physical planets occupy dual (Ubhaya) signs.", "BPHS Ch. 35 / Brihat Jataka Ch. 12")
-    else:
-        # Sankhya Nabhasha yoga by count of occupied signs among the 7 planets
+        nabhasha_added = True
+        _add(
+            "Nala Yoga (Aashraya Nabhasha)", "Nabhasha", [p["body"] for p in seven_pl], sorted(occ_houses),
+            "Versatility, adaptability, and skill across multiple complementary fields.",
+            "All seven physical planets occupy dual (Ubhaya) signs.",
+            "BPHS Ch. 35 (references/bphs-yogas-and-ayus.md Sec. 1)",
+            subtitle="Adaptable Chart Pattern",
+            group="supporting",
+            sanskrit_root_note="Nabhasha yogas describe the overall geometric shape of the 7 physical planets; Aashraya classifies them by sign type.",
+            why_in_your_chart="All 7 physical planets (Sun through Saturn) sit in dual (Ubhaya) zodiac signs.",
+            strength_status="Structural Portrait",
+            school_note="BPHS Ch. 35 Nabhasha patterns are traditional structural portraits of temperament, not fixed fates.",
+        )
+
+    # Dala Nabhasha (Maala / Sarpa)
+    if not nabhasha_added:
+        kendra_seven = [p["body"] for p in seven_pl if p["house"] in kendra_set]
+        if len(kendra_seven) >= 3 and all(nm in NAT_BENEFICS for nm in kendra_seven) and all(
+            p_by_name[b]["house"] in kendra_set for b in ("Jupiter", "Venus", "Mercury")
+        ):
+            nabhasha_added = True
+            _add(
+                "Maala Yoga (Dala Nabhasha)", "Nabhasha (Dala)", kendra_seven, sorted({p_by_name[nm]["house"] for nm in kendra_seven}),
+                "Pleasant disposition, comfort, and steady goodwill in day to day affairs.",
+                "Natural benefics occupy three or more Kendras with no malefics in Kendras.",
+                "BPHS Ch. 35 (references/bphs-yogas-and-ayus.md Sec. 1)",
+                subtitle="Benefic Pillar Pattern",
+                group="supporting",
+                sanskrit_root_note="Dala is the second classical Nabhasha class describing benefic or malefic concentration across the four foundation houses (Kendras).",
+                why_in_your_chart=f"Benefic planets ({', '.join(kendra_seven)}) occupy your foundation houses without malefics in those angles.",
+                strength_status="Structural Portrait",
+                school_note="Presented as a traditional structural portrait per BPHS Ch. 35.",
+            )
+        elif len(kendra_seven) >= 3 and all(nm in hard_malefics for nm in kendra_seven):
+            nabhasha_added = True
+            _add(
+                "Sarpa Yoga (Dala Nabhasha)", "Nabhasha (Dala)", kendra_seven, sorted({p_by_name[nm]["house"] for nm in kendra_seven}),
+                "Intense inner drive and testing external circumstances that call for calm self mastery.",
+                "Natural malefics occupy three or more Kendras with no benefics in Kendras.",
+                "BPHS Ch. 35 (references/bphs-yogas-and-ayus.md Sec. 1)",
+                subtitle="Intense Pillar Pattern",
+                group="resilience",
+                sanskrit_root_note="Dala is the second classical Nabhasha class describing planetary concentration across the four foundation houses (Kendras).",
+                why_in_your_chart=f"Firmer planets ({', '.join(kendra_seven)}) concentrate across your foundation houses (1, 4, 7, 10).",
+                strength_status="Structural Portrait",
+                school_note="Presented as a traditional structural portrait per BPHS Ch. 35, balanced by conscious effort and overall chart dignities.",
+            )
+
+    # Aakriti Nabhasha guard (if an Aakriti shape holds, do NOT mislabel as Sankhya per BPHS Ch. 35)
+    if not nabhasha_added:
+        aakriti_match = None
+        if occ_houses.issubset(kendra_set) and len(occ_houses) == 4:
+            aakriti_match = ("Kamala Yoga (Aakriti Nabhasha)", "All seven physical planets occupy all four foundation houses (1, 4, 7, 10).", "Lotus Pillar Pattern", "Wide public presence, active engagement, and steady character.")
+        elif occ_houses.issubset(non_kendra_set) and len(occ_houses) >= 4:
+            aakriti_match = ("Vapi Yoga (Aakriti Nabhasha)", "All seven physical planets occupy non Kendra houses (Panaphara/Apoklima).", "Reservoir Pattern", "Steady resource building, quiet comfort, and careful stewardship.")
+        elif occ_houses in ({1, 4}, {4, 7}, {7, 10}, {10, 1}):
+            aakriti_match = ("Gada Yoga (Aakriti Nabhasha)", "All seven physical planets sit in two adjacent Kendras.", "Focused Two Pillar Pattern", "Concentrated effort, methodical skill, and durable accumulation.")
+        elif occ_houses == {1, 7}:
+            aakriti_match = ("Sakata Yoga (Aakriti Nabhasha)", "All seven physical planets occupy the 1st and 7th houses.", "Partnership Axis Pattern", "Life energy centers strongly around one to one relationships and steady persistence.")
+        elif occ_houses == {4, 10}:
+            aakriti_match = ("Vihaga Yoga (Aakriti Nabhasha)", "All seven physical planets occupy the 4th and 10th houses.", "Home & Career Axis Pattern", "Active movement between private roots and public responsibilities.")
+        elif occ_houses in ({1, 2, 3, 4}, {4, 5, 6, 7}, {7, 8, 9, 10}, {10, 11, 12, 1}):
+            aakriti_match = ("Four House Contiguous Pattern (Aakriti Nabhasha)", f"All seven physical planets span four consecutive houses ({sorted(occ_houses)}).", "Focused Quadrant Pattern", "Concentrated focus across one continuous quadrant of life experience.")
+        elif len(occ_houses) == 7 and occ_houses in (
+            {1, 2, 3, 4, 5, 6, 7}, {4, 5, 6, 7, 8, 9, 10}, {7, 8, 9, 10, 11, 12, 1}, {10, 11, 12, 1, 2, 3, 4}
+        ):
+            aakriti_match = ("Seven House Span Pattern (Aakriti Nabhasha)", f"All seven physical planets span seven consecutive houses ({sorted(occ_houses)}).", "Wide Hemisphere Pattern", "Broad, steady sweep of interests spanning half the zodiac.")
+
+        if aakriti_match:
+            nabhasha_added = True
+            aname, ashastra, asub, asaral = aakriti_match
+            _add(
+                aname, "Nabhasha (Aakriti)", [p["body"] for p in seven_pl], sorted(occ_houses),
+                asaral, ashastra,
+                "BPHS Ch. 35 (references/bphs-yogas-and-ayus.md Sec. 1)",
+                subtitle=asub,
+                group="supporting",
+                sanskrit_root_note="Aakriti ('shape') is a classical BPHS Ch. 35 Nabhasha class describing how all 7 physical planets arrange across houses; it takes priority over Sankhya yogas.",
+                why_in_your_chart=ashastra,
+                strength_status="Structural Portrait",
+                school_note="BPHS Ch. 35 explicitly prioritizes Aakriti shapes ahead of Sankhya sign counts; both are structural portraits rather than fixed fates.",
+            )
+
+    if not nabhasha_added:
+        # Sankhya Nabhasha yoga applies ONLY when no higher priority Nabhasha yoga is present (BPHS Ch. 35)
         sankhya_map = {
-            7: ("Veena (Vallaki) Sankhya Yoga", "Broad interests, love of music/arts, and social dexterity across many spheres."),
-            6: ("Daama (Damini) Sankhya Yoga", "Generous spirit, helpfulness to others, and varied responsibilities."),
-            5: ("Pasha Sankhya Yoga", "Deep involvement in practical obligations, work networks, and family duties."),
-            4: ("Kedara Sankhya Yoga", "Grounded, agricultural or constructive focus that supports many people."),
-            3: ("Shoola Sankhya Yoga", "Concentrated, intense focus on a few core life arenas."),
-            2: ("Yuga Sankhya Yoga", "Unconventional, polarized concentration of life energy."),
-            1: ("Gola Sankhya Yoga", "Extreme single-sign concentration of all seven planets."),
+            7: ("Veena (Vallaki) Sankhya Yoga", "Seven Sign Spread", "Broad interests, appreciation of arts or music, and versatility across many spheres."),
+            6: ("Daama Sankhya Yoga", "Six Sign Spread", "Generous spirit, helpfulness toward others, and varied responsibilities."),
+            5: ("Pasha Sankhya Yoga", "Five Sign Spread", "Deep involvement in practical obligations, work networks, and family duties."),
+            4: ("Kedara Sankhya Yoga", "Four Sign Spread", "Grounded, constructive focus that quietly supports many people."),
+            3: ("Soola Sankhya Yoga", "Three Sign Focus", "Concentrated, intense focus on a few core life arenas."),
+            2: ("Yuga Sankhya Yoga", "Two Sign Focus", "Unconventional, polarized concentration of life energy."),
+            1: ("Gola Sankhya Yoga", "Single Sign Focus", "Rare single sign concentration of all seven physical planets."),
         }
         cnt = len(occ_signs)
         if cnt in sankhya_map:
-            yn, desc = sankhya_map[cnt]
-            _add(yn, "Nabhasha (Sankhya)", [p["body"] for p in seven_pl], sorted(occ_houses),
-                 desc, f"The seven physical planets are distributed across exactly {cnt} signs.",
-                 "BPHS Ch. 35 / Brihat Jataka Ch. 12")
+            yn, ysub, desc = sankhya_map[cnt]
+            _add(
+                yn, "Nabhasha (Sankhya)", [p["body"] for p in seven_pl], sorted(occ_houses),
+                desc, f"The seven physical planets are distributed across exactly {cnt} zodiac signs.",
+                "BPHS Ch. 35 (references/bphs-yogas-and-ayus.md Sec. 1)",
+                subtitle=ysub,
+                group="supporting",
+                sanskrit_root_note="Sankhya ('count') is a BPHS Ch. 35 Nabhasha pattern based on how many signs hold the 7 physical planets; it applies only when no Aashraya, Dala, or Aakriti shape holds.",
+                why_in_your_chart=f"Your 7 physical planets (Sun through Saturn) spread across exactly {cnt} zodiac signs.",
+                strength_status="Structural Portrait",
+                school_note="BPHS Ch. 35 Nabhasha yogas are old structural portraits of temperament, not fixed predictions.",
+            )
 
-    # 11. Pravrajya Yoga (4 or more of the 7 physical planets in a single house - Brihat Jataka Ch. 15)
+    # 11. Pravrajya / Cluster Yoga (4 or more of the 7 physical planets in a single house - Brihat Jataka Ch. 15)
     for h in range(1, 13):
-        cluster = [nm for nm in by_house_planets[h] if nm not in ("Rahu", "Ketu")]
+        cluster = [nm for nm in by_house_planets[h] if nm in SEVEN_BODIES]
         if len(cluster) >= 4:
+            uncombust = [nm for nm in cluster if not p_by_name[nm]["combust"]]
+            combust_c = [nm for nm in cluster if p_by_name[nm]["combust"]]
+            mods = []
+            if combust_c:
+                mods.append(f"Classical Brihat Jataka Ch. 15 requires uncombust strength; {', '.join(combust_c)} is combust here")
+            # Highlight strongest uncombust planet (Exalted > Moolatrikona > Own > Friend > Neutral)
+            rank_order = {"Exalted": 5, "Moolatrikona": 4, "Own sign": 3, "Great Friend's sign": 2, "Friend's sign": 1}
+            lead_pool = uncombust or cluster
+            lead_pl = max(lead_pool, key=lambda nm: rank_order.get(p_by_name[nm]["dignity_detail"], 0))
             _add(
                 f"Pravrajya / Cluster Yoga ({len(cluster)} Planets in House {h})",
                 "Pravrajya / Special", cluster, [h],
-                "Intense concentration of life energy and philosophical depth in one house's themes.",
-                f"Four or more physical planets ({', '.join(cluster)}) gather in House {h}.",
-                "Brihat Jataka Ch. 15 / Saravali Ch. 20"
+                "Intense concentration of life energy and reflective depth around this house's themes.",
+                f"Four or more physical planets ({', '.join(cluster)}) gather in House {h}; leading planet by sign comfort is {lead_pl}.",
+                "Brihat Jataka Ch. 15 / Saravali Ch. 20 (references/brihat-jataka-and-horasara.md Sec. 3)",
+                subtitle=f"Multi Planet Focus in House {h}",
+                group="resilience" if mods else "supporting",
+                sanskrit_root_note="Pravrajya traditionally denotes renunciation or deep philosophical detachment when 4 or more strong, uncombust physical planets gather in one house.",
+                why_in_your_chart=f"{len(cluster)} physical planets ({', '.join(cluster)}) gather together inside your {_h_lbl(h)}, led by {lead_pl}.",
+                strength_status="Moderated" if mods else "Full Classical Strength",
+                modifiers=mods,
+                school_note="Brihat Jataka Ch. 15 notes the spiritual or philosophical tone follows the strongest uncombust planet in the cluster; in modern life this often manifests as deep specialization or reflective independence.",
             )
 
     return yogas
@@ -3155,6 +3732,7 @@ def compute(args):
         "sudarshana_chakra": sudarshana,
         "vastu_compass": vastu_compass,
         "yogas": yogas,
+        "glossary": _kg.build_chart_glossary(),
         "dasa": seq,
         "active_dasa": active_dasa_info,
         "yogini_dasa": yogini_seq,
@@ -3328,26 +3906,29 @@ def _make_pdf_fallback(data, path, style="north"):
         cmds.append(f"BT /F1 7.8 Tf 45 {y_cur} Td ({_esc(line)}) Tj ET")
         y_cur -= 11
 
-    # Verified Yogas
+    # Verified Yogas (Plain Subtitle + Active Modifiers)
     y_cur -= 6
     cmds.append(f"0.48 0.18 0.13 rg BT /F2 11 Tf 45 {y_cur} Td (Verified Classical Yogas Present) Tj ET")
     y_cur -= 13
     for yg in data.get("yogas", [])[:8]:
-        line = f"* {yg['name']}: {yg['description_shastra']}"
-        cmds.append(f"0 0 0 rg BT /F1 7.5 Tf 45 {y_cur} Td ({_esc(line[:115])}) Tj ET")
-        y_cur -= 10.5
+        sub = f" [{yg['subtitle']}]" if yg.get("subtitle") else ""
+        st = f" ({yg['strength_status']})" if yg.get("strength_status") and yg["strength_status"] != "Full Classical Strength" else ""
+        line = f"* {yg['name']}{sub}{st}: {yg.get('description_saral') or yg.get('description_shastra', '')}"
+        cmds.append(f"0 0 0 rg BT /F1 7.3 Tf 45 {y_cur} Td ({_esc(line[:118])}) Tj ET")
+        y_cur -= 10.2
 
     # Vimshottari Mahadasa Table
-    y_cur -= 6
+    y_cur -= 5
     cmds.append(f"0.48 0.18 0.13 rg BT /F2 11 Tf 45 {y_cur} Td (Vimshottari Mahadasa Sequence) Tj ET")
-    y_cur -= 13
+    y_cur -= 12
     for s in data["dasa"]:
         line = f"{s['lord']:<12} {s['years']:>6.2f} yrs    {s['start']}   to   {s['end']}"
-        cmds.append(f"0 0 0 rg BT /F1 7.8 Tf 45 {y_cur} Td ({_esc(line)}) Tj ET")
-        y_cur -= 10.5
+        cmds.append(f"0 0 0 rg BT /F1 7.6 Tf 45 {y_cur} Td ({_esc(line)}) Tj ET")
+        y_cur -= 10.0
 
-    # Honest Footer
-    cmds.append("0.35 0.35 0.35 rg BT /F1 7 Tf 45 35 Td (Astronomically computed chart. Jyotisha is a traditional symbolic system, not an empirically validated predictive science. Offered for study and reflection.) Tj ET")
+    # Planet Code Key & Honest Classical Notice
+    cmds.append("0.25 0.25 0.25 rg BT /F1 6.8 Tf 45 48 Td (Key: Su=Sun, Mo=Moon, Ma=Mars, Me=Mercury, Ju=Jupiter, Ve=Venus, Sa=Saturn, Ra=Rahu Node, Ke=Ketu Node. Numbers 1..12 = Signs Aries..Pisces.) Tj ET")
+    cmds.append(f"0.35 0.35 0.35 rg BT /F1 6.8 Tf 45 35 Td ({_esc(_kg.CLASSICAL_NOTICE_SHORT)}) Tj ET")
 
     stream = "\n".join(cmds).encode("latin1", "replace")
     objs = [
@@ -3448,7 +4029,13 @@ def make_pdf(data, path, style="north"):
         ("RIGHTPADDING", (0, 0), (-1, -1), 8),
     ]))
     el.append(chart_tbl)
-    el.append(Spacer(1, 8))
+    el.append(Paragraph(
+        "<b>Quick Reading Key:</b> Su=Sun, Mo=Moon, Ma=Mars, Me=Mercury, Ju=Jupiter, Ve=Venus, "
+        "Sa=Saturn, Ra=Rahu (North Lunar Node), Ke=Ketu (South Lunar Node). In North style, "
+        "House 1 (Self) is always the top center diamond and numbers 1 to 12 mark Zodiac Signs (Aries to Pisces).",
+        small
+    ))
+    el.append(Spacer(1, 6))
 
     el.append(Paragraph("Graha Positions", h2))
     rows = [["Graha", "Rasi", "Degree", "Nakshatra (Pada)", "House", "Dignity / Karaka"]]
@@ -3484,15 +4071,32 @@ def make_pdf(data, path, style="north"):
         ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)
     ]))
     el.append(dt_)
-    el.append(Spacer(1, 10))
+    el.append(Spacer(1, 8))
 
-    el.append(Paragraph(
-        "This kundali is computed from ephemeris data and is astronomically accurate. "
-        "Jyotisha interpretation is a traditional symbolic system, not an empirically "
-        "validated method of prediction. This chart is offered for study and reflection. "
-        "It is not medical, legal, or financial advice, and it makes no claim about a "
-        "person's lifespan, health outcomes, or fate.", small
-    ))
+    if data.get("yogas"):
+        el.append(Paragraph("Verified Classical Yogas (Plain Language Summary)", h2))
+        yrows = [["Yoga & Plain Subtitle", "Status & Plain Meaning", "Source"]]
+        for yg in data["yogas"][:12]:
+            st_txt = f" [{yg.get('strength_status', '')}]" if yg.get("strength_status") else ""
+            mod_txt = f" Note: {yg['modifiers'][0]}." if yg.get("modifiers") else ""
+            yrows.append([
+                Paragraph(f"<b>{yg['name']}</b><br/>{yg.get('subtitle', '')}", small),
+                Paragraph(f"{yg.get('description_saral', '')}{st_txt}{mod_txt}", small),
+                Paragraph(yg.get("source", ""), small),
+            ])
+        yt = Table(yrows, colWidths=[44 * mm, 88 * mm, 36 * mm])
+        yt.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), accent), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTSIZE", (0, 0), (-1, -1), 7.5), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f6efe9")]),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#d9c9bd")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        el.append(yt)
+        el.append(Spacer(1, 8))
+
+    el.append(Paragraph(_kg.CLASSICAL_NOTICE_FULL, small))
     doc.build(el)
     return path
 

@@ -675,7 +675,7 @@
           </div>
           <button type="button" id="btnInfoRegister" class="gk-info-btn" aria-label="Explain Saral and Shastra" data-help-title="Saral vs Shastra" data-help-modal="Saral gives warm, everyday explanations with zero Sanskrit jargon. Shastra shows full classical Vedic reasoning, planetary houses, yogas, and exact traditional citations. Switch anytime!">i</button>
         </div>
-        <span class="text-[11px] engraved-sub truncate">Astrology · Palmistry · Vastu</span>
+        <span class="text-xs engraved-sub whitespace-nowrap shrink-0">Vedic Clarity</span>
       </div>
     </header>
 
@@ -1081,8 +1081,8 @@
           <div id="mobKundaliFormWrap" class="hidden pt-2 border-t border-white/10">
             <form id="mobKundaliForm" class="space-y-2.5 text-left">
               <div class="grid grid-cols-2 gap-2">
-                <input id="mobKName" type="text" required placeholder="Full Name" class="debossed-well rounded-xl px-3 py-2 text-xs focus:outline-none" />
-                <select id="mobKRel" class="debossed-well rounded-xl px-2.5 py-2 text-xs focus:outline-none">
+                <input id="mobKName" type="text" required aria-label="Full Name" placeholder="Full Name" class="debossed-well rounded-xl px-3 py-2 text-xs focus:outline-none" />
+                <select id="mobKRel" aria-label="Relation to you" class="debossed-well rounded-xl px-2.5 py-2 text-xs focus:outline-none">
                   <option value="self">Self</option>
                   <option value="spouse">Spouse</option>
                   <option value="child">Child</option>
@@ -1092,11 +1092,11 @@
                 </select>
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <input id="mobKDate" type="date" required class="debossed-well rounded-xl px-3 py-2 text-xs focus:outline-none" />
-                <input id="mobKTime" type="time" required class="debossed-well rounded-xl px-3 py-2 text-xs focus:outline-none" />
+                <input id="mobKDate" type="date" required aria-label="Birth Date" class="debossed-well rounded-xl px-3 py-2 text-xs focus:outline-none" />
+                <input id="mobKTime" type="time" required aria-label="Birth Time" class="debossed-well rounded-xl px-3 py-2 text-xs focus:outline-none" />
               </div>
               <div class="flex gap-2">
-                <input id="mobKCity" type="text" required placeholder="Birth City" class="debossed-well flex-1 rounded-xl px-3 py-2 text-xs focus:outline-none" />
+                <input id="mobKCity" type="text" required aria-label="Birth City" placeholder="Birth City" class="debossed-well flex-1 rounded-xl px-3 py-2 text-xs focus:outline-none" />
                 <button type="submit" class="shining-btn is-active px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap">Cast Kundali</button>
               </div>
             </form>
@@ -1124,12 +1124,16 @@
             <div id="chartSvgBox" class="w-full aspect-square"></div>
           </div>
           <p class="text-sm font-semibold engraved-sub mt-3">Tap any carved house above to read its meaning</p>
+          <div id="mobChartGuide" class="w-full pt-2 text-center"></div>
         </div>
 
         <div id="houseDetailCard" class="embossed-card p-5 rounded-3xl space-y-2"></div>
 
         <div class="space-y-3.5">
-          <h3 class="text-2xl font-bold chiseled-heading">Verified Classical Yogas</h3>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-2xl font-bold chiseled-heading">Verified Classical Yogas</h3>
+            <button type="button" class="gk-info-btn" aria-label="Explain Verified Classical Yogas" data-help-title="What is a Classical Yoga?" data-help="In Jyotisha, a Yoga is a planetary combination formed by exact positions in your birth chart. Tap any card to see why it appears in your chart, any modifiers, and its verified classical source." data-help-modal="In Jyotisha, a Yoga is a planetary combination formed by exact positions in your birth chart. Tap any card to see why it appears in your chart, any modifiers or cancellations, and its verified classical source.">i</button>
+          </div>
           <div id="yogaList" class="space-y-3.5"></div>
         </div>
       </section>
@@ -1170,15 +1174,15 @@
         <div class="embossed-card moonlitt-vastu-card p-5 rounded-3xl space-y-4">
 
           <!-- Live Sensor & Homing Beacon Control Bar -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <button type="button" id="btnEnableCompass" class="shining-btn is-active px-3.5 py-2 rounded-xl text-xs font-medium">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" id="btnEnableCompass" class="shining-btn is-active flex-1 min-w-[165px] px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap">
               Enable Live Compass
             </button>
-            <div class="flex items-center gap-1.5">
-              <button type="button" id="btnToggleVastuBeep" class="shining-btn is-active px-3 py-2 rounded-xl text-xs font-medium" title="Proximity Homing Beep">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="btnToggleVastuBeep" class="shining-btn is-active px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap" title="Proximity Homing Beep">
                 Beep: ON
               </button>
-              <button type="button" id="btnVastuHapticOnly" class="shining-btn px-2.5 py-2 rounded-xl text-xs" title="Haptic Only Mode">
+              <button type="button" id="btnVastuHapticOnly" class="shining-btn px-3 py-2 rounded-xl text-xs whitespace-nowrap" title="Haptic Only Mode">
                 Silent
               </button>
             </div>
@@ -1209,13 +1213,13 @@
           <!-- Moonlitt Celestial Radar Wheel with Target/Avoid Arcs & Turn Arrow -->
           <div class="flex flex-col items-center space-y-3 py-1">
             <div id="vastuTurnCue" class="text-sm font-medium chiseled-accent min-h-[20px]">—</div>
-            <div id="vastuWheelRing" class="embossed-card relative w-64 h-64 rounded-full p-3.5 flex items-center justify-center transition-shadow duration-200">
+            <div id="vastuWheelRing" class="embossed-card relative w-60 h-60 sm:w-64 sm:h-64 max-w-full rounded-full p-3 flex items-center justify-center transition-shadow duration-200">
               <div class="absolute -top-2.5 z-30 filter drop-shadow">
                 <div class="w-0 h-0 border-l-[10px] border-r-[10px] border-b-[15px] border-l-transparent border-r-transparent border-b-[var(--accent)]"></div>
               </div>
 
               <div class="debossed-well w-full h-full rounded-full flex items-center justify-center relative overflow-hidden">
-                <svg id="compassWheel" viewBox="0 0 240 240" class="w-full h-full transition-transform duration-100 ease-out">
+                <svg id="compassWheel" viewBox="0 0 240 240" class="w-full h-full max-w-full max-h-full block transition-transform duration-100 ease-out">
                   <g id="compassArcsLayer"></g>
                   <circle cx="120" cy="120" r="104" fill="none" stroke="var(--accent)" stroke-opacity="0.28" stroke-width="1.5" />
                   <circle cx="120" cy="120" r="78" fill="none" stroke="var(--accent)" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="4 4" />
@@ -1240,12 +1244,12 @@
             </div>
 
             <div class="w-full space-y-2">
-              <div class="flex items-center justify-between text-xs engraved-sub">
-                <span class="inline-flex items-center gap-1.5">
-                  <span>Heading dial (or rotate phone):</span>
+              <div class="flex items-center justify-between gap-2 text-xs engraved-sub">
+                <span class="inline-flex items-center gap-1.5 min-w-0">
+                  <span>Heading dial:</span>
                   <button type="button" class="gk-info-btn" aria-label="Explain Vastu compass and Snap Ideal" data-help-title="Vastu Compass & Snap Ideal" data-help-modal="Point your phone or drag the dial to match your room direction. Tap Snap Ideal to instantly rotate the compass to the recommended Vastu direction for the selected item.">i</button>
                 </span>
-                <button type="button" id="btnSnapIdeal" class="shining-btn px-3 py-1 rounded-lg text-xs" data-help-title="Snap Ideal" data-help="Instantly rotates the dial to the best traditional direction for the selected item.">
+                <button type="button" id="btnSnapIdeal" class="shining-btn px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0" data-help-title="Snap Ideal" data-help="Instantly rotates the dial to the best traditional direction for the selected item.">
                   Snap Ideal
                 </button>
               </div>
@@ -1283,33 +1287,33 @@
           <div class="debossed-well rounded-2xl p-3.5 space-y-2.5 text-xs">
             <div class="flex items-center justify-between gap-2">
               <span class="font-medium chiseled-heading">My Home Vastu Map</span>
-              <span id="vastuHomeScoreBadge" class="engraved-sub">0 saved</span>
+              <span id="vastuHomeScoreBadge" class="engraved-sub whitespace-nowrap shrink-0">0 saved</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label for="vastuPropertySelect" class="sr-only">Property</label>
                 <select id="vastuPropertySelect" class="debossed-well w-full rounded-xl px-2.5 py-1.5 text-xs">
-                  <option value="Home">Property: Home</option>
-                  <option value="Office">Property: Office</option>
-                  <option value="Plot">Property: Plot</option>
+                  <option value="Home">Home</option>
+                  <option value="Office">Office</option>
+                  <option value="Plot">Plot</option>
                 </select>
               </div>
               <input id="vastuFloorInput" type="text" placeholder="Floor (e.g. Ground)" value="Ground" aria-label="Floor name" class="debossed-well w-full rounded-xl px-2.5 py-1.5 text-xs focus:outline-none" />
             </div>
-            <div class="flex gap-2">
-              <input id="vastuRoomInput" type="text" placeholder="Room (e.g. Master Bedroom)" aria-label="Room name" class="debossed-well flex-1 rounded-xl px-3 py-1.5 text-xs focus:outline-none" />
-              <button type="button" id="btnSaveVastuPlacement" class="shining-btn is-active px-3 py-1.5 rounded-xl text-xs whitespace-nowrap">Save Placement</button>
+            <div class="space-y-2">
+              <input id="vastuRoomInput" type="text" placeholder="Room (e.g. Master Bedroom)" aria-label="Room name" class="debossed-well w-full rounded-xl px-3 py-2 text-xs focus:outline-none" />
+              <button type="button" id="btnSaveVastuPlacement" class="shining-btn is-active w-full px-3 py-2.5 rounded-xl text-xs font-medium whitespace-nowrap">Save Placement</button>
             </div>
             <div id="vastuHomeMapList" class="space-y-1.5"></div>
             <div id="vastuSimResult" class="hidden rounded-xl px-3 py-2 border border-emerald-400/30 bg-emerald-400/5 text-xs"></div>
-            <div class="flex flex-wrap gap-2 pt-1">
-              <button type="button" id="btnSimulateVastu" class="shining-btn px-3 py-1.5 rounded-lg text-xs">Simulate Before / After</button>
-              <button type="button" id="btnExportHomeVastu" class="shining-btn px-3 py-1.5 rounded-lg text-xs">Save Backup</button>
-              <label for="vastuFloorPlanInput" class="shining-btn px-3 py-1.5 rounded-lg text-xs cursor-pointer">
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" id="btnSimulateVastu" class="shining-btn px-2.5 py-2 rounded-xl text-xs text-center">Simulate Ideal</button>
+              <button type="button" id="btnExportHomeVastu" class="shining-btn px-2.5 py-2 rounded-xl text-xs text-center">Save Backup</button>
+              <label for="vastuFloorPlanInput" class="shining-btn px-2.5 py-2 rounded-xl text-xs text-center flex items-center justify-center cursor-pointer">
                 Upload Floor Plan
                 <input id="vastuFloorPlanInput" type="file" accept="image/*" class="hidden" />
               </label>
-              <button type="button" id="btnAskGuruHome" class="shining-btn px-3 py-1.5 rounded-lg text-xs">Ask Guru Ji about Home</button>
+              <button type="button" id="btnAskGuruHome" class="shining-btn px-2.5 py-2 rounded-xl text-xs text-center">Ask Guru Ji</button>
             </div>
             <img id="vastuFloorPlanPreview" alt="Uploaded floor plan reference" class="hidden w-full max-h-48 object-contain rounded-xl border border-white/10" />
           </div>
@@ -1411,7 +1415,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 text-xs">
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
             <div>
               <label for="palmSide" class="engraved-sub block mb-1">Hand Side</label>
               <select id="palmSide" class="debossed-well w-full rounded-xl px-2.5 py-2">
@@ -1421,19 +1425,19 @@
               </select>
             </div>
             <div>
-              <label for="palmDominant" class="engraved-sub block mb-1">Dominant</label>
+              <label for="palmDominant" class="engraved-sub block mb-1">Dominant Hand</label>
               <select id="palmDominant" class="debossed-well w-full rounded-xl px-2.5 py-2">
                 <option value="right">Right</option>
                 <option value="left">Left</option>
               </select>
             </div>
-            <div>
-              <label for="palmMode" class="engraved-sub block mb-1">Tradition</label>
+            <div class="col-span-2">
+              <label for="palmMode" class="engraved-sub block mb-1">Reading Tradition</label>
               <select id="palmMode" class="debossed-well w-full rounded-xl px-2.5 py-2">
-                <option value="compare">Compare</option>
-                <option value="indian">Samudrika</option>
-                <option value="western">Western</option>
-                <option value="observe">Observe</option>
+                <option value="compare">Compare Indian &amp; Western</option>
+                <option value="indian">Indian (Samudrika)</option>
+                <option value="western">Western (Cheiro / Benham)</option>
+                <option value="observe">Observe Creases Only</option>
               </select>
             </div>
           </div>
@@ -1504,15 +1508,13 @@
           <!-- Biometric Palm Memory Panel (Face ID style local recognition, NO face recognition) -->
           <div id="palmMemoryBox" class="debossed-well rounded-2xl p-3.5 space-y-2.5 text-xs">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-medium chiseled-heading">Palm Memory (Device &amp; Optional Sync)</span>
-              <div class="flex items-center gap-2">
-                <button type="button" id="btnExportPalms" class="shining-btn px-2 py-1 rounded-lg text-[11px]">Save Backup</button>
-                <label for="palmSaveConsent" class="flex items-center gap-1.5 cursor-pointer engraved-sub">
-                  <input id="palmSaveConsent" type="checkbox" class="accent-current" />
-                  <span>Allow saving</span>
-                </label>
-              </div>
+              <span class="font-medium chiseled-heading min-w-0">Palm Memory</span>
+              <button type="button" id="btnExportPalms" class="shining-btn px-3 py-1.5 rounded-lg text-xs whitespace-nowrap shrink-0">Save Backup</button>
             </div>
+            <label for="palmSaveConsent" class="flex items-center gap-2 cursor-pointer engraved-sub">
+              <input id="palmSaveConsent" type="checkbox" class="accent-current" />
+              <span>Allow saving non reversible descriptor on this device</span>
+            </label>
             <div id="palmMatchBanner" class="hidden rounded-xl px-3 py-2 border border-white/10"></div>
             <div id="palmSaveBar" class="hidden flex gap-2">
               <input id="palmLabelInput" type="text" placeholder="Label (e.g. My Right Palm)" aria-label="Palm label" class="debossed-well flex-1 rounded-xl px-3 py-1.5 text-xs focus:outline-none" />
@@ -1644,25 +1646,25 @@
         </div>
 
         <div class="embossed-card p-4 rounded-2xl flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
             <div data-sg="cloud" data-sg-size="22"></div>
             <div class="min-w-0">
               <div class="text-sm chiseled-heading">Account &amp; Sync</div>
               <div id="moreAccountSub" class="text-xs engraved-sub truncate">Guest Mode · Optional Sign In</div>
             </div>
           </div>
-          <button type="button" onclick="openAccountModal()" class="shining-btn px-4 py-2 rounded-xl text-xs">
+          <button type="button" onclick="openAccountModal()" class="shining-btn px-4 py-2 rounded-xl text-xs whitespace-nowrap shrink-0">
             Manage
           </button>
         </div>
 
         <div class="embossed-card p-4 rounded-2xl space-y-3">
           <div class="flex items-center justify-between gap-3">
-            <div>
+            <div class="min-w-0 flex-1">
               <div class="text-sm chiseled-heading">Appearance &amp; Sound</div>
               <div class="text-xs engraved-sub">Change surface theme or haptics</div>
             </div>
-            <button type="button" id="btnToggleSettings" class="shining-btn px-4 py-2 rounded-xl text-xs flex items-center gap-1.5">
+            <button type="button" id="btnToggleSettings" class="shining-btn px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0">
               <span data-sg="settings" data-sg-size="14"></span>Customize
             </button>
           </div>
@@ -1732,6 +1734,7 @@
 
   <script src="/static/vendor/help_tips.js"></script>
   <script src="/static/vendor/muhurat_clock.js"></script>
+  <script src="/static/vendor/kundali_clarity.js"></script>
   <script>
     let REGISTER = "saral";
     let CHART_STYLE = "north";
@@ -2128,9 +2131,11 @@
       const vData = ACTIVE_CHART.vargas[VARGA] || ACTIVE_CHART.vargas.D1;
       const lagnaIdx = vData.lagna.sign_idx;
       const byHouse = { 1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[],9:[],10:[],11:[],12:[] };
+      const byHouseFull = { 1:[],2:[],3:[],4:[],5:[],6:[],7:[],8:[],9:[],10:[],11:[],12:[] };
       Object.entries(vData.planets || {}).forEach(([pName, pObj]) => {
         const h = pObj.house || (((pObj.sign_idx - lagnaIdx + 12) % 12) + 1);
         byHouse[h].push(pName.slice(0, 2));
+        byHouseFull[h].push(pName);
       });
 
       if (CHART_STYLE === "north") {
@@ -2179,9 +2184,13 @@
           const isSel = (h === SELECTED_HOUSE);
           const fill = isSel ? "rgba(110, 46, 145, 0.18)" : "rgba(255, 255, 255, 0.72)";
           const pls = byHouse[h] || [];
+          const lagnaDiag = s === lagnaIdx
+            ? `<line x1="${x0}" y1="${y0 + 16}" x2="${x0 + 16}" y2="${y0}" stroke="var(--accent)" stroke-width="1.8" /><line x1="${x0}" y1="${y0 + 22}" x2="${x0 + 22}" y2="${y0}" stroke="var(--accent)" stroke-opacity="0.6" stroke-width="1.1" />`
+            : "";
           svg += `<g class="cursor-pointer" onclick="pickHouse(${h})">
             <rect x="${x0}" y="${y0}" width="75" height="75" fill="${fill}" stroke="var(--accent)" stroke-width="2" />
-            <text x="${x0+8}" y="${y0+18}" font-size="10.5" font-weight="bold" fill="var(--ink-muted)">${SIGNS[s].slice(0,3)} · H${h}</text>
+            ${lagnaDiag}
+            <text x="${x0 + (s === lagnaIdx ? 20 : 8)}" y="${y0+18}" font-size="10.5" font-weight="bold" fill="var(--ink-muted)">${SIGNS[s].slice(0,3)} · H${h}</text>
             <text x="${x0+37}" y="${y0+46}" font-size="13.5" font-weight="bold" fill="var(--ink)" text-anchor="middle">${pls.join(" ")}</text>
           </g>`;
         }
@@ -2189,36 +2198,32 @@
         box.innerHTML = svg;
       }
 
+      if (window.GajkesariKundali && window.GajkesariKundali.renderChartGuide) {
+        window.GajkesariKundali.renderChartGuide(document.getElementById("mobChartGuide"), ACTIVE_CHART, CHART_STYLE);
+      }
+
       const hCard = document.getElementById("houseDetailCard");
-      clearEl(hCard);
-      const rasiIdx = (lagnaIdx + SELECTED_HOUSE - 1) % 12;
-      const savList = ACTIVE_CHART.ashtakavarga && ACTIVE_CHART.ashtakavarga.sarvashtakavarga_by_sign_idx;
-      const savVal = savList ? savList[rasiIdx] : null;
-      const hTitle = document.createElement("div");
-      hTitle.className = "text-xl font-bold astro-serif chiseled-accent";
-      hTitle.textContent = `House ${SELECTED_HOUSE} · ${SIGNS[rasiIdx]} (${VARGA})`;
-      const hBody = document.createElement("p");
-      hBody.className = "text-base font-medium leading-relaxed";
-      const plsInHouse = (byHouse[SELECTED_HOUSE] || []).join(", ") || "Empty";
-      hBody.textContent = `Planets in ${VARGA} House ${SELECTED_HOUSE}: ${plsInHouse}.${savVal !== null ? ` SAV Strength: ${savVal} bindus.` : ""}`;
-      hCard.appendChild(hTitle);
-      hCard.appendChild(hBody);
+      if (window.GajkesariKundali && window.GajkesariKundali.renderHouseInspector) {
+        window.GajkesariKundali.renderHouseInspector(hCard, {
+          chart: ACTIVE_CHART,
+          varga: VARGA,
+          selectedHouse: SELECTED_HOUSE,
+          lagnaIdx,
+          byHouse: byHouseFull,
+          register: REGISTER,
+          surface: "mobile",
+        });
+      }
 
       const yList = document.getElementById("yogaList");
-      clearEl(yList);
-      (ACTIVE_CHART.yogas || []).forEach(y => {
-        const card = document.createElement("div");
-        card.className = "embossed-card p-5 rounded-3xl space-y-1";
-        const nm = document.createElement("div");
-        nm.className = "font-bold text-lg chiseled-heading";
-        nm.textContent = y.name;
-        const desc = document.createElement("p");
-        desc.className = "text-base leading-relaxed";
-        desc.textContent = REGISTER === "saral" ? (y.description_saral || y.note || "") : (y.description_shastra || y.source || "");
-        card.appendChild(nm);
-        card.appendChild(desc);
-        yList.appendChild(card);
-      });
+      if (window.GajkesariKundali && window.GajkesariKundali.renderYogaExplorer) {
+        window.GajkesariKundali.renderYogaExplorer(yList, {
+          chart: ACTIVE_CHART,
+          register: REGISTER,
+          surface: "mobile",
+          onAskYoga: (q) => askServerAgent(q),
+        });
+      }
     }
 
     window.pickHouse = function(h) {
@@ -2278,7 +2283,7 @@
       if (!LAST_AGENT_RESP) {
         const p = document.createElement("p");
         p.className = "text-sm font-semibold";
-        p.textContent = "Select a topic or ask any question to invoke the server-side Guru Ji MCP Agent.";
+        p.textContent = "Select a topic above or ask Guru Ji any question about your chart, Muhurat, Palm, or Vastu.";
         card.appendChild(p);
         return;
       }
@@ -2828,11 +2833,11 @@
       }
       clearEl(listEl);
       const bar = document.createElement("div");
-      bar.className = "embossed-card p-4 rounded-2xl flex flex-wrap items-center justify-between gap-2";
+      bar.className = "embossed-card p-4 rounded-2xl space-y-3";
       bar.innerHTML = `<div class="text-xs font-semibold chiseled-accent">${onlineCount} ${onlineCount === 1 ? "Acharya" : "Acharyas"} Online</div>
-        <div class="flex gap-2">
-          <a href="/acharya" class="shining-btn px-3 py-1.5 rounded-xl text-xs no-underline">Acharya Portal</a>
-          <a href="/?view=desktop" class="shining-btn is-active px-3 py-1.5 rounded-xl text-xs no-underline">Book &amp; Call on Web</a>
+        <div class="flex flex-wrap gap-2">
+          <a href="/acharya" class="shining-btn flex-1 min-w-[130px] text-center px-3 py-2 rounded-xl text-xs no-underline whitespace-nowrap">Acharya Portal</a>
+          <a href="/?view=desktop" class="shining-btn is-active flex-1 min-w-[150px] text-center px-3 py-2 rounded-xl text-xs no-underline whitespace-nowrap">Book &amp; Call on Web</a>
         </div>`;
       listEl.appendChild(bar);
       if (!list.length) {

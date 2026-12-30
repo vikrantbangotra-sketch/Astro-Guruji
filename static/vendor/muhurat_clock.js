@@ -1645,11 +1645,12 @@
     const head = document.createElement("div");
     head.className = "flex items-center justify-between gap-2";
     const left = document.createElement("div");
-    left.className = "text-xs font-semibold uppercase tracking-wider";
+    left.className = "text-xs font-semibold uppercase tracking-wider min-w-0";
     left.style.color = "#E8CE8E";
     left.textContent = "24 Hour Muhurat Spectrum";
     const right = document.createElement("span");
-    right.className = "text-xs font-semibold px-2.5 py-0.5 rounded-full";
+    right.className =
+      "text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0";
     right.style.color = cls.tone;
     right.style.background = cls.bg;
     right.style.border = `1px solid ${cls.border}`;
@@ -1690,11 +1691,13 @@
     barWrap.appendChild(pin);
 
     const foot = document.createElement("div");
-    foot.className = "flex items-center justify-between text-xs";
+    foot.className =
+      "flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs";
     foot.style.color = "var(--ink-muted, #B8C4D6)";
     const fLeft = document.createElement("span");
     fLeft.textContent = `00:00 · Sunrise ${lm.sunrise_str || "—"} · 12:00 · Sunset ${lm.sunset_str || "—"}`;
     const fRight = document.createElement("span");
+    fRight.className = "whitespace-nowrap shrink-0";
     fRight.style.color = "#E5C57B";
     fRight.style.fontWeight = "600";
     fRight.textContent = "Open 24h Clock →";
