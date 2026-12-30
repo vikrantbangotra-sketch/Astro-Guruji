@@ -118,6 +118,17 @@ def step_dockerfile_completeness():
         assert req_cls in tw_txt, f"Compiled Tailwind CSS is missing required class: {req_cls}"
     acc_css = os.path.join(ROOT, "static", "css", "accessibility.css")
     assert os.path.isfile(acc_css) and os.path.getsize(acc_css) > 1000, "Missing static/css/accessibility.css"
+    sanc_css = os.path.join(ROOT, "static", "css", "sanctum.css")
+    assert os.path.isfile(sanc_css) and os.path.getsize(sanc_css) > 1000, "Missing static/css/sanctum.css"
+    sanc_dir = os.path.join(ROOT, "static", "assets", "sanctum")
+    for art in (
+        "guruji_meditating.webp", "guruji_walking.webp",
+        "graha_sun.webp", "graha_moon.webp", "graha_mars.webp",
+        "graha_mercury.webp", "graha_jupiter.webp", "graha_venus.webp",
+        "graha_saturn.webp", "graha_rahu.webp", "graha_ketu.webp",
+    ):
+        ap = os.path.join(sanc_dir, art)
+        assert os.path.isfile(ap) and os.path.getsize(ap) > 5000, f"Missing Sanctum artwork: {art}"
     print(f"[PASS] Step 1b: Dockerfile copies all {len(root_py_files)} root Python modules & static assets")
 
 
@@ -136,6 +147,8 @@ def step_frontend_js_and_sync():
             "}"
             "new Function(fs.readFileSync('static/vendor/muhurat_clock.js','utf8'));"
             "new Function(fs.readFileSync('static/vendor/help_tips.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/kundali_clarity.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/cosmic_canvas.js','utf8'));"
         )
         subprocess.run([node_bin, "-e", js_check], cwd=ROOT, check=True)
     print("[PASS] Step 2: Frontend JS syntax & single canonical mobile HTML OK")
@@ -190,6 +203,11 @@ def step_live_8_modules():
             assert "content-security-policy-report-only" in low
         assert _req("GET", "/api/qr?target=palm")[0] == 200
         assert _req("GET", "/api/acharya/me")[0] == 200
+        st_art, _hdr_art, raw_art = _req("GET", "/static/assets/sanctum/guruji_meditating.webp")
+        assert st_art == 200 and raw_art[:4] == b"RIFF", f"Sanctum WebP asset failed: {st_art}"
+        assert _req("GET", "/static/assets/sanctum/app.py")[0] == 404
+        assert _req("GET", "/static/css/sanctum.css")[0] == 200
+        assert _req("GET", "/static/vendor/cosmic_canvas.js")[0] == 200
 
         st, _, raw = _req("POST", "/api/auth/register", {"email": "spoof_admin@example.com", "password": "Password123!", "display_name": "Admin Candidate"})
         assert st == 200

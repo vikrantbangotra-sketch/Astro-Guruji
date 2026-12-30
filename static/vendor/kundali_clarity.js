@@ -195,6 +195,30 @@
     return el;
   }
 
+  const GRAHA_MEDALLIONS = {
+    Sun: "/static/assets/sanctum/graha_sun.webp",
+    Moon: "/static/assets/sanctum/graha_moon.webp",
+    Mars: "/static/assets/sanctum/graha_mars.webp",
+    Mercury: "/static/assets/sanctum/graha_mercury.webp",
+    Jupiter: "/static/assets/sanctum/graha_jupiter.webp",
+    Venus: "/static/assets/sanctum/graha_venus.webp",
+    Saturn: "/static/assets/sanctum/graha_saturn.webp",
+    Rahu: "/static/assets/sanctum/graha_rahu.webp",
+    Ketu: "/static/assets/sanctum/graha_ketu.webp",
+  };
+
+  function makeGrahaThumb(body, sizeClass) {
+    const src = GRAHA_MEDALLIONS[body];
+    if (!src) return null;
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = "";
+    img.loading = "eager";
+    img.decoding = "async";
+    img.className = sizeClass || "gk-graha-medallion";
+    return img;
+  }
+
   function makeTermChip(label, title, explanation, extraClass) {
     const btn = mk("button", `gk-term-chip ${extraClass || ""}`.trim(), label);
     btn.type = "button";
@@ -287,18 +311,21 @@
     panel.appendChild(styleHdr);
     panel.appendChild(styleTxt);
 
-    // 2. 9 Planet Codes
+    // 2. 9 Planet Codes with Artisanal Navagraha Medallions
     panel.appendChild(
       mk("div", "gk-guide-section-title", "9 Planet Codes Inside Boxes"),
     );
     const pGrid = mk("div", "gk-guide-grid");
     g.planets.forEach((p) => {
       const chip = makeTermChip(
-        `${p.code} · ${p.body}`,
+        "",
         `${p.body} (${p.sanskrit})`,
         p.plain,
         "gk-guide-pill",
       );
+      const thumb = makeGrahaThumb(p.body, "gk-graha-thumb-sm");
+      if (thumb) chip.appendChild(thumb);
+      chip.appendChild(mk("span", "", `${p.code} · ${p.body}`));
       pGrid.appendChild(chip);
     });
     panel.appendChild(pGrid);
@@ -431,13 +458,20 @@
           ),
         );
       } else {
-        inHouse.forEach((p) => {
-          const row = mk("div", "gk-planet-row");
+        inHouse.forEach((p, idx) => {
+          const row = mk("div", "gk-planet-row sanctum-fade-rise");
+          row.style.animationDelay = `${Math.min(idx * 55, 240)}ms`;
           const left = mk("div", "gk-planet-head");
+          const nameGroup = mk("div", "gk-planet-identity");
+          const thumb = makeGrahaThumb(p.body, "gk-graha-medallion sanctum-float");
+          if (thumb) {
+            thumb.style.animationDelay = `${-(idx * 1.1).toFixed(1)}s`;
+            nameGroup.appendChild(thumb);
+          }
           const pGuide = g.planets.find((x) => x.body === p.body);
-          left.appendChild(
+          nameGroup.appendChild(
             makeTermChip(
-              p.body,
+              pGuide ? `${p.body} · ${pGuide.sanskrit}` : p.body,
               pGuide ? `${p.body} (${pGuide.sanskrit})` : p.body,
               pGuide
                 ? pGuide.plain
@@ -445,6 +479,7 @@
               "gk-planet-name",
             ),
           );
+          left.appendChild(nameGroup);
           if (register === "shastra" && p.deg) {
             left.appendChild(mk("span", "gk-planet-deg", p.deg));
           }

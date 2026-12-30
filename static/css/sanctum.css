@@ -1,0 +1,777 @@
+/*
+ * static/css/sanctum.css
+ *
+ * Gajkesari "Cosmic Vedic Sanctum" Commercial Design & Living Motion System
+ * Synthesized from Astralune, Nixtio, Celestia, Gm Shamim, and NeuralRaga references.
+ *
+ * Dual theme tokens:
+ *  - Default (Midnight Cosmic Sanctum): Midnight Obsidian Sapphire + Sacred Saffron + Antique Champagne Gold
+ *  - Toggle (html[data-sanctum-theme="dawn"]): Dawn Parchment warm cream editorial surface (WCAG AAA ink)
+ *
+ * Accessibility & Performance:
+ *  - >= 14px text floor, >= 16px form controls, >= 44px touch targets, >= 4.5:1 WCAG 2.2 AA contrast
+ *  - Honors both html[data-motion="calm"] and @media (prefers-reduced-motion: reduce)
+ */
+
+:root {
+  --sanctum-bg: #060a14;
+  --sanctum-bg-mid: #0c1326;
+  --sanctum-bg-elev: #131c38;
+  --sanctum-glass: rgba(15, 22, 42, 0.72);
+  --sanctum-glass-strong: rgba(11, 16, 33, 0.88);
+  --sanctum-well: rgba(8, 12, 24, 0.78);
+  --sanctum-border: rgba(223, 185, 110, 0.24);
+  --sanctum-border-strong: rgba(245, 214, 138, 0.54);
+
+  --sanctum-ink: #f6efe4;
+  --sanctum-ink-muted: #c2cadb;
+  --sanctum-gold: #dfb96e;
+  --sanctum-gold-bright: #f5d68a;
+  --sanctum-saffron: #c95619;
+  --sanctum-saffron-deep: #a3400e;
+  --sanctum-saffron-glow: #e87a2e;
+  --sanctum-teal: #5ec4b8;
+  --sanctum-teal-deep: #1f5b5e;
+  --sanctum-coral: #f09595;
+
+  --sanctum-font-display: "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --sanctum-font-ui: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --sanctum-radius-card: 22px;
+  --sanctum-radius-pill: 999px;
+  --sanctum-shadow-card:
+    inset 0 1px 0 rgba(255, 248, 232, 0.11),
+    0 18px 46px rgba(3, 6, 16, 0.56);
+  --sanctum-shadow-glow:
+    0 0 28px rgba(232, 122, 46, 0.3),
+    0 8px 24px rgba(4, 7, 18, 0.52);
+}
+
+html[data-sanctum-theme="dawn"] {
+  --sanctum-bg: #faf2ea;
+  --sanctum-bg-mid: #f3e6d6;
+  --sanctum-bg-elev: #fffdf9;
+  --sanctum-glass: rgba(255, 252, 247, 0.88);
+  --sanctum-glass-strong: rgba(255, 251, 245, 0.96);
+  --sanctum-well: rgba(244, 232, 217, 0.72);
+  --sanctum-border: rgba(154, 110, 28, 0.28);
+  --sanctum-border-strong: rgba(176, 82, 28, 0.56);
+
+  --sanctum-ink: #141b34;
+  --sanctum-ink-muted: #3d4863;
+  --sanctum-gold: #8a5b10;
+  --sanctum-gold-bright: #8a5b10;
+  --sanctum-saffron: #b44612;
+  --sanctum-saffron-deep: #8f340a;
+  --sanctum-saffron-glow: #c85a24;
+  --sanctum-teal: #174f52;
+  --sanctum-teal-deep: #103a3c;
+  --sanctum-coral: #9f2d2d;
+
+  --sanctum-shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 14px 36px rgba(68, 46, 24, 0.1);
+  --sanctum-shadow-glow:
+    0 0 24px rgba(200, 90, 36, 0.2),
+    0 8px 20px rgba(68, 46, 24, 0.14);
+}
+
+/* ==================== GLOBAL LIVING CANVAS ==================== */
+#sanctumStarCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ==================== LIVING MOTION KEYFRAMES ==================== */
+@keyframes sanctumSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sanctumSpinReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes sanctumFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes sanctumAuraPulse {
+  0%, 100% {
+    opacity: 0.56;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes sanctumSheen {
+  0% { transform: translateX(-145%) skewX(-18deg); }
+  100% { transform: translateX(265%) skewX(-18deg); }
+}
+
+@keyframes sanctumFadeRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sanctum-spin-slow {
+  animation: sanctumSpinSlow 62s linear infinite;
+}
+
+.sanctum-spin-rev {
+  animation: sanctumSpinReverse 78s linear infinite;
+}
+
+.sanctum-float {
+  animation: sanctumFloat 5.6s ease-in-out infinite;
+}
+
+.sanctum-aura-ring {
+  animation: sanctumAuraPulse 4.4s ease-in-out infinite;
+}
+
+.sanctum-fade-rise {
+  animation: sanctumFadeRise 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ==================== SHARED TYPOGRAPHY & SURFACE PRIMITIVES ==================== */
+.sanctum-serif {
+  font-family: var(--sanctum-font-display) !important;
+  letter-spacing: 0.015em;
+}
+
+.sanctum-gold-text {
+  color: var(--sanctum-gold-bright);
+  text-shadow: 0 0 28px rgba(232, 122, 46, 0.16);
+}
+
+html[data-sanctum-theme="dawn"] .sanctum-gold-text {
+  color: #8a5210;
+  text-shadow: none;
+}
+
+.sanctum-glass {
+  position: relative;
+  background: var(--sanctum-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--sanctum-border);
+  border-radius: var(--sanctum-radius-card);
+  box-shadow: var(--sanctum-shadow-card);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.sanctum-glass:hover {
+  border-color: var(--sanctum-border-strong);
+}
+
+.sanctum-pill-nav {
+  background: var(--sanctum-glass-strong);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--sanctum-border);
+  border-radius: var(--sanctum-radius-pill);
+  box-shadow: 0 12px 36px rgba(3, 6, 16, 0.45), inset 0 1px 0 rgba(255, 248, 232, 0.14);
+}
+
+.sanctum-btn-saffron {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: var(--sanctum-radius-pill);
+  border: 1px solid rgba(255, 224, 178, 0.45);
+  background: linear-gradient(135deg, #d35d1e 0%, var(--sanctum-saffron) 55%, var(--sanctum-saffron-deep) 100%);
+  color: #fffdf9;
+  font-family: var(--sanctum-font-ui);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  box-shadow: var(--sanctum-shadow-glow);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease;
+}
+
+.sanctum-btn-saffron::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 248, 230, 0.28), transparent);
+  animation: sanctumSheen 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.sanctum-btn-saffron:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.07);
+}
+
+.sanctum-btn-gold-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: var(--sanctum-radius-pill);
+  border: 1px solid var(--sanctum-border-strong);
+  background: rgba(223, 185, 110, 0.1);
+  color: var(--sanctum-ink);
+  font-family: var(--sanctum-font-ui);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.sanctum-btn-gold-ghost:hover {
+  background: rgba(223, 185, 110, 0.2);
+  transform: translateY(-1px);
+}
+
+/* ==================== GURU JI LIVING PORTRAIT STAGE ==================== */
+.guruji-sanctum-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.guruji-sanctum-stage::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(232, 122, 46, 0.38) 0%, rgba(223, 185, 110, 0.18) 48%, transparent 72%);
+  filter: blur(11px);
+  animation: sanctumAuraPulse 4.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.guruji-sanctum-stage[data-state="speaking"]::before {
+  background: radial-gradient(circle, rgba(245, 214, 138, 0.56) 0%, rgba(232, 122, 46, 0.34) 52%, transparent 74%);
+  animation-duration: 1.7s;
+}
+
+.guruji-sanctum-stage[data-state="listening"]::before {
+  background: radial-gradient(circle, rgba(94, 196, 184, 0.48) 0%, rgba(223, 185, 110, 0.24) 52%, transparent 74%);
+  animation-duration: 2.5s;
+}
+
+.guruji-portrait-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 999px;
+  border: 1.5px solid rgba(245, 214, 138, 0.55);
+  box-shadow: 0 12px 32px rgba(3, 6, 16, 0.62);
+  background: #060a14;
+}
+
+/* ==================== NAVAGRAHA MEDALLIONS (TODAY & KUNDALI CLARITY) ==================== */
+.graha-orb-wrap {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  border-radius: 999px;
+  margin: 0 auto;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 20px rgba(223, 185, 110, 0.26);
+}
+
+.graha-orb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.graha-orb-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 248, 224, 0.28), transparent);
+  animation: sanctumSheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.gk-planet-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gk-graha-medallion {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48), 0 0 12px rgba(223, 185, 110, 0.22);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gk-planet-row:hover .gk-graha-medallion {
+  transform: scale(1.08);
+}
+
+.gk-graha-thumb-sm {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  object-fit: cover;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.sanctum-graha-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sanctum-graha-mini {
+  padding: 12px 8px;
+  border-radius: 18px;
+  text-align: center;
+  background: var(--sanctum-glass);
+  border: 1px solid var(--sanctum-border);
+  box-shadow: var(--sanctum-shadow-card);
+  transition: transform 180ms ease, border-color 180ms ease;
+}
+
+.sanctum-graha-mini:hover {
+  transform: translateY(-2px);
+  border-color: var(--sanctum-border-strong);
+}
+
+.sanctum-graha-mini img {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 6px;
+  display: block;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* ==================== DESKTOP PRODUCTION SHELL (body.sanctum-web) ==================== */
+body.sanctum-web {
+  --bg-canvas: var(--sanctum-bg);
+  --bg-elevated: var(--sanctum-bg-mid);
+  --bg-card: var(--sanctum-glass);
+  --bg-well: var(--sanctum-well);
+  --border-hairline: var(--sanctum-border);
+  --border-strong: var(--sanctum-border-strong);
+  --ink: var(--sanctum-ink);
+  --ink-muted: var(--sanctum-ink-muted);
+  --gold: var(--sanctum-gold-bright);
+  --gold-soft: rgba(223, 185, 110, 0.14);
+  --warn: var(--sanctum-coral);
+  background:
+    radial-gradient(1120px 640px at 84% -6%, rgba(232, 122, 46, 0.15), transparent 60%),
+    radial-gradient(920px 580px at 10% 18%, rgba(31, 91, 94, 0.18), transparent 62%),
+    var(--sanctum-bg) !important;
+  color: var(--sanctum-ink) !important;
+  font-family: var(--sanctum-font-ui) !important;
+}
+
+body.sanctum-web h1,
+body.sanctum-web h2,
+body.sanctum-web h3,
+body.sanctum-web .sanctum-serif,
+body.sanctum-web .gk-yoga-name,
+body.sanctum-web .gk-house-heading {
+  font-family: var(--sanctum-font-display) !important;
+}
+
+body.sanctum-web button,
+body.sanctum-web input,
+body.sanctum-web select,
+body.sanctum-web textarea {
+  font-family: var(--sanctum-font-ui) !important;
+}
+
+body.sanctum-web #gatewayView,
+body.sanctum-web #webTopBar,
+body.sanctum-web #workspaceShell {
+  position: relative;
+  z-index: 2;
+}
+
+body.sanctum-web #webTopBar {
+  background: var(--sanctum-glass-strong) !important;
+  border-bottom: 1px solid var(--sanctum-border) !important;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+body.sanctum-web .bento-card,
+body.sanctum-web .gw-feature-card,
+body.sanctum-web .gw-entry-card {
+  background: var(--sanctum-glass) !important;
+  border: 1px solid var(--sanctum-border) !important;
+  border-radius: 20px !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--sanctum-shadow-card) !important;
+  color: var(--sanctum-ink);
+}
+
+body.sanctum-web .bento-well {
+  background: var(--sanctum-well) !important;
+  border: 1px solid var(--sanctum-border) !important;
+  border-radius: 14px !important;
+  color: var(--sanctum-ink);
+}
+
+body.sanctum-web .btn-gold {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f3cd7e 0%, #dfb156 100%) !important;
+  color: #141008 !important;
+  border: 1px solid rgba(255, 241, 200, 0.72) !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 6px 20px rgba(223, 185, 110, 0.24) !important;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease !important;
+}
+
+body.sanctum-web .btn-gold:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+body.sanctum-web .btn-ghost {
+  background: rgba(223, 185, 110, 0.07) !important;
+  color: var(--sanctum-ink) !important;
+  border: 1px solid var(--sanctum-border) !important;
+  border-radius: 12px !important;
+}
+
+body.sanctum-web .btn-ghost:hover {
+  background: rgba(223, 185, 110, 0.16) !important;
+  border-color: var(--sanctum-border-strong) !important;
+}
+
+body.sanctum-web .btn-ghost.is-active,
+body.sanctum-web .nav-rail-btn.is-active {
+  background: rgba(223, 185, 110, 0.16) !important;
+  border-color: var(--sanctum-border-strong) !important;
+  color: var(--sanctum-gold-bright) !important;
+}
+
+body.sanctum-web .field-input {
+  background: var(--sanctum-well) !important;
+  color: var(--sanctum-ink) !important;
+  border-color: var(--sanctum-border) !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-web {
+  background:
+    radial-gradient(1080px 620px at 82% -4%, rgba(214, 114, 44, 0.14), transparent 60%),
+    radial-gradient(880px 560px at 12% 24%, rgba(31, 91, 94, 0.09), transparent 62%),
+    var(--sanctum-bg) !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-web .btn-gold {
+  background: linear-gradient(135deg, #c35016 0%, #9f3c0d 100%) !important;
+  color: #fffdf9 !important;
+  border-color: rgba(159, 60, 13, 0.85) !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-web .field-input,
+html[data-sanctum-theme="dawn"] body.sanctum-web select,
+html[data-sanctum-theme="dawn"] body.sanctum-web input {
+  color-scheme: light !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-web .field-input option {
+  background: #fffdf9 !important;
+  color: #141b34 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-yoga-card,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-planet-row,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-guide-panel,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-inline-chip,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-meta-pill,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-varga-badge,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-guide-pill,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-filter-pill {
+  background: rgba(255, 253, 249, 0.92) !important;
+  border-color: rgba(154, 110, 28, 0.28) !important;
+  color: #141b34 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-yoga-name,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-house-heading,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-planet-name,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-yoga-sec-label,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-guide-section-title,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-varga-badge,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-filter-pill.is-active {
+  color: #8a5210 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-yoga-summary,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-yoga-sec-body {
+  color: #141b34 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-status-pill,
+html[data-sanctum-theme="dawn"] body.sanctum-web .gk-ask-yoga-btn {
+  background: rgba(180, 70, 18, 0.1) !important;
+  border-color: rgba(180, 70, 18, 0.4) !important;
+  color: #8f340a !important;
+}
+
+/* ==================== MOBILE PRODUCTION SHELL (body.sanctum-mob) ==================== */
+body.sanctum-mob.ui-obsidian {
+  background:
+    radial-gradient(640px 440px at 85% 0%, rgba(232, 122, 46, 0.18), transparent 62%),
+    radial-gradient(540px 420px at 12% 30%, rgba(31, 91, 94, 0.2), transparent 62%),
+    var(--sanctum-bg) !important;
+  color: var(--sanctum-ink) !important;
+  font-family: var(--sanctum-font-ui) !important;
+  --ink: var(--sanctum-ink);
+  --ink-muted: var(--sanctum-ink-muted);
+  --accent: var(--sanctum-gold-bright);
+  --accent-light: #f5d68a;
+  --accent-deep: #141008;
+}
+
+body.sanctum-mob h1,
+body.sanctum-mob h2,
+body.sanctum-mob h3,
+body.sanctum-mob .astro-brand-title,
+body.sanctum-mob .astro-serif,
+body.sanctum-mob .chiseled-heading,
+body.sanctum-mob .sanctum-serif,
+body.sanctum-mob .gk-yoga-name,
+body.sanctum-mob .gk-house-heading {
+  font-family: var(--sanctum-font-display) !important;
+}
+
+body.sanctum-mob button,
+body.sanctum-mob input,
+body.sanctum-mob select,
+body.sanctum-mob textarea {
+  font-family: var(--sanctum-font-ui) !important;
+}
+
+body.sanctum-mob.ui-obsidian #appShell {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(13, 20, 40, 0.86) 0%, rgba(6, 10, 20, 0.94) 100%) !important;
+  border: 1px solid var(--sanctum-border) !important;
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.72) !important;
+}
+
+body.sanctum-mob.ui-obsidian .embossed-card {
+  background: var(--sanctum-glass) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--sanctum-border) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--sanctum-shadow-card) !important;
+  color: var(--sanctum-ink) !important;
+}
+
+body.sanctum-mob.ui-obsidian .debossed-well {
+  background: var(--sanctum-well) !important;
+  border: 1px solid var(--sanctum-border) !important;
+  border-radius: 14px !important;
+  color: var(--sanctum-ink) !important;
+}
+
+body.sanctum-mob.ui-obsidian .shining-btn {
+  background: rgba(223, 185, 110, 0.08) !important;
+  color: var(--sanctum-ink) !important;
+  border: 1px solid var(--sanctum-border) !important;
+  border-radius: 14px !important;
+}
+
+body.sanctum-mob.ui-obsidian .shining-btn.is-active {
+  background: linear-gradient(135deg, #f3cd7e 0%, #dfb156 100%) !important;
+  color: #141008 !important;
+  border: 1px solid rgba(255, 241, 200, 0.78) !important;
+  box-shadow: 0 4px 18px rgba(223, 185, 110, 0.28) !important;
+  font-weight: 600 !important;
+}
+
+body.sanctum-mob.ui-obsidian .chiseled-accent {
+  color: var(--sanctum-gold-bright) !important;
+}
+
+/* Mobile Floating Frosted Glass Sanctum Bottom Dock with Raised Guru Ji Medallion Orb */
+body.sanctum-mob #bottomDock4 {
+  background: var(--sanctum-glass-strong) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  border-top: 1px solid var(--sanctum-border) !important;
+  box-shadow: 0 -10px 32px rgba(2, 5, 14, 0.56) !important;
+}
+
+.dock-guru-orb {
+  position: relative;
+  margin-top: -18px;
+  width: 50px;
+  height: 50px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(245, 214, 138, 0.78);
+  box-shadow: 0 0 22px rgba(232, 122, 46, 0.48), 0 8px 18px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  background: #060a14;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
+}
+
+.dock-btn:hover .dock-guru-orb,
+.dock-btn.is-dock-active .dock-guru-orb {
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 0 28px rgba(245, 214, 138, 0.65), 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+
+.dock-guru-orb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 24%;
+  transform: scale(1.22);
+  display: block;
+}
+
+/* Mobile Dawn Parchment Light Mode */
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian {
+  background:
+    radial-gradient(620px 420px at 82% 0%, rgba(214, 114, 44, 0.14), transparent 62%),
+    var(--sanctum-bg) !important;
+  color: #141b34 !important;
+  --ink: #141b34;
+  --ink-muted: #3d4863 !important;
+  --accent: #8a5210;
+  --accent-light: #8a5210;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian #appShell {
+  background: linear-gradient(180deg, rgba(250, 242, 234, 0.96) 0%, rgba(243, 230, 214, 0.98) 100%) !important;
+  border-color: rgba(154, 110, 28, 0.3) !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .astro-brand-title,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .chiseled-heading {
+  color: #141b34 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .chiseled-accent {
+  color: #8a5210 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .engraved-sub,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .astro-subtitle {
+  color: #3d4863 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian select,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian input {
+  background: rgba(255, 253, 249, 0.95) !important;
+  color: #141b34 !important;
+  color-scheme: light !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .shining-btn.is-active {
+  background: linear-gradient(135deg, #c35016 0%, #9f3c0d 100%) !important;
+  color: #fffdf9 !important;
+  border-color: rgba(159, 60, 13, 0.85) !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-yoga-card,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-planet-row,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-guide-panel,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-inline-chip,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-meta-pill,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-varga-badge,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-guide-pill,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-filter-pill {
+  background: rgba(255, 253, 249, 0.92) !important;
+  border-color: rgba(154, 110, 28, 0.28) !important;
+  color: #141b34 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-yoga-name,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-house-heading,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-planet-name,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-yoga-sec-label,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-varga-badge,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-filter-pill.is-active {
+  color: #8a5210 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-yoga-summary,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-yoga-sec-body {
+  color: #141b34 !important;
+}
+
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-status-pill,
+html[data-sanctum-theme="dawn"] body.sanctum-mob.ui-obsidian .gk-ask-yoga-btn {
+  background: rgba(180, 70, 18, 0.1) !important;
+  border-color: rgba(180, 70, 18, 0.4) !important;
+  color: #8f340a !important;
+}
+
+/* ==================== CALM MOTION TOGGLE & OS REDUCED MOTION ==================== */
+html[data-motion="calm"] .sanctum-spin-slow,
+html[data-motion="calm"] .sanctum-spin-rev,
+html[data-motion="calm"] .sanctum-float,
+html[data-motion="calm"] .sanctum-aura-ring,
+html[data-motion="calm"] .sanctum-fade-rise,
+html[data-motion="calm"] .guruji-sanctum-stage::before,
+html[data-motion="calm"] .graha-orb-wrap::after,
+html[data-motion="calm"] .sanctum-btn-saffron::after,
+html[data-motion="calm"] .gw-orbit-outer,
+html[data-motion="calm"] .gw-orbit-inner,
+html[data-motion="calm"] .gw-aura,
+html[data-motion="calm"] .anim-mandala-bg {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sanctum-spin-slow,
+  .sanctum-spin-rev,
+  .sanctum-float,
+  .sanctum-aura-ring,
+  .sanctum-fade-rise,
+  .guruji-sanctum-stage::before,
+  .graha-orb-wrap::after,
+  .sanctum-btn-saffron::after,
+  .gw-orbit-outer,
+  .gw-orbit-inner,
+  .gw-aura,
+  .anim-mandala-bg {
+    animation: none !important;
+  }
+}

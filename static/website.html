@@ -7,6 +7,7 @@
   <meta name="description" content="Gajkesari desktop workspace for Vedic Astrology, Panchang Muhurat, Hastarekha Palmistry, and Vastu Shastra." />
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/accessibility.css" />
+  <link rel="stylesheet" href="/static/css/sanctum.css" />
   <style>
     :root {
       --bg-canvas: #0B0E14;
@@ -22,11 +23,9 @@
       --ok: #5BD39A;
       --warn: #F08A8A;
       --amber: #E5B96B;
+      --font-display: "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif;
     }
     * { box-sizing: border-box; }
-    html, body, button, input, select, textarea, svg text {
-      font-family: "Palatino Linotype", "Book Antiqua", "Georgia", serif !important;
-    }
     html, body {
       margin: 0;
       padding: 0;
@@ -35,7 +34,7 @@
         radial-gradient(760px 460px at 92% 4%, rgba(92, 120, 170, 0.08), transparent 60%),
         var(--bg-canvas);
       color: var(--ink);
-      font-family: "Palatino Linotype", "Book Antiqua", "Georgia", serif !important;
+      font-family: var(--sanctum-font-ui);
       font-size: 1rem;
       line-height: 1.65;
       min-height: 100vh;
@@ -213,7 +212,8 @@
     }
   </style>
 </head>
-<body>
+<body class="sanctum-web">
+  <canvas id="sanctumStarCanvas" aria-hidden="true"></canvas>
   <!-- Narrow viewport helper banner -->
   <div id="mobileSwitchBanner" class="hidden items-center justify-between gap-3 px-4 py-2 text-xs" style="background: rgba(229,197,123,0.12); border-bottom: 1px solid rgba(229,197,123,0.28);">
     <span>Viewing desktop layout on a smaller screen.</span>
@@ -258,7 +258,9 @@
           <div class="text-xs sm:text-sm muted mt-1">thegajakesari.com · Classical Jyotisha, Hastarekha &amp; Vastu</div>
         </div>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button type="button" data-sanctum-theme-toggle class="btn-ghost px-3 py-1.5 text-xs" data-help-title="Sanctum Theme" data-help="Switch between Midnight Cosmic Sanctum and Dawn Parchment light mode."><span data-theme-label>Midnight</span></button>
+        <button type="button" data-sanctum-motion-toggle class="btn-ghost px-3 py-1.5 text-xs" data-help-title="Motion Mode" data-help="Switch between Living 60 FPS cosmic animations and Calm Motion."><span data-motion-label>Living</span></button>
         <span id="gwRightNowBadge" class="text-xs sm:text-sm px-3.5 py-1.5 rounded-full bento-well gold font-medium">Loading</span>
         <a href="/app" class="btn-ghost px-4 py-2 text-xs sm:text-sm no-underline flex items-center gap-1.5">
           <span data-sg="phone" data-sg-size="15"></span>
@@ -271,17 +273,22 @@
     <div class="relative z-10 w-full max-w-[1440px] mx-auto my-auto py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-16 items-center">
       <!-- Left Editorial Column -->
       <div class="lg:col-span-7 space-y-8">
-        <div class="space-y-4 max-w-2xl">
-          <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium gold tracking-wide uppercase">
-            <span data-sg="sparkles" data-sg-size="15"></span>
-            <span>Deterministic Sidereal Astronomy</span>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-5 max-w-2xl">
+          <div data-guru-stage="gateway" data-state="idle" class="guruji-sanctum-stage sanctum-float" style="width:118px;height:118px;">
+            <img src="/static/assets/sanctum/guruji_meditating.webp" alt="Guru Ji meditating Vedic Rishi with golden Enso halo" class="guruji-portrait-img" />
           </div>
-          <h1 class="text-2xl sm:text-3xl font-semibold leading-snug tracking-tight">
-            Calm, deterministic Vedic wisdom built for everyday clarity.
-          </h1>
-          <p class="text-base sm:text-lg muted leading-relaxed max-w-xl">
-            Cast sidereal birth charts for yourself and your family, discover daily Panchang Muhurat windows, inspect actual palm creases, and map your home directions with zero fear tactics.
-          </p>
+          <div class="space-y-3 min-w-0 flex-1">
+            <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium gold tracking-wide uppercase">
+              <span data-sg="sparkles" data-sg-size="15"></span>
+              <span>Deterministic Sidereal Astronomy</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-semibold leading-tight tracking-tight sanctum-gold-text">
+              Calm, deterministic Vedic wisdom built for everyday clarity.
+            </h1>
+            <p class="text-base sm:text-lg muted leading-relaxed max-w-xl">
+              Cast sidereal birth charts for yourself and your family, discover daily Panchang Muhurat windows, inspect actual palm creases, and map your home directions with zero fear tactics.
+            </p>
+          </div>
         </div>
 
         <!-- Live Panchang & Muhurat Strip -->
@@ -463,6 +470,12 @@
         <button type="button" data-text-scale-btn="comfort" class="btn-ghost text-scale-btn px-2 py-1 rounded-lg" style="font-size:0.9375rem;">A+</button>
         <button type="button" data-text-scale-btn="large" class="btn-ghost text-scale-btn px-2 py-1 rounded-lg" style="font-size:1rem;">A++</button>
       </div>
+      <button type="button" data-sanctum-theme-toggle class="btn-ghost hidden lg:flex items-center px-2.5 h-9 text-xs" data-help-title="Sanctum Theme" data-help="Switch between Midnight Cosmic Sanctum and Dawn Parchment light mode.">
+        <span data-theme-label>Midnight</span>
+      </button>
+      <button type="button" data-sanctum-motion-toggle class="btn-ghost hidden xl:flex items-center px-2.5 h-9 text-xs" data-help-title="Motion Mode" data-help="Switch between Living 60 FPS cosmic animations and Calm Motion.">
+        <span data-motion-label>Living</span>
+      </button>
       <div class="bento-well p-1 flex items-center gap-1 text-xs">
         <button type="button" id="webBtnSaral" class="btn-ghost is-active px-2.5 py-1 rounded-lg text-xs" data-help-title="Saral (Simple Mode)" data-help="Warm everyday language with zero Sanskrit jargon. Best for quick, clear practical guidance.">Saral</button>
         <button type="button" id="webBtnShastra" class="btn-ghost px-2.5 py-1 rounded-lg text-xs" data-help-title="Shastra (Classical Mode)" data-help="Full classical reasoning showing planets, houses, yogas, Nakshatras, and exact Vedic text citations.">Shastra</button>
@@ -516,15 +529,18 @@
     <!-- Center Fluid Stage -->
     <main class="min-w-0 space-y-5">
       <!-- TAB: TODAY -->
-      <section id="wtab-today" class="space-y-5">
-        <div class="bento-card p-6 space-y-4">
+      <section id="wtab-today" class="space-y-5 sanctum-fade-rise">
+        <div class="bento-card p-6 space-y-4 relative overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-xs uppercase tracking-wider gold font-medium">Personal Sky Today</div>
             <span id="webDasaBadge" class="bento-well px-3 py-1 text-xs muted">Dasa: Add profile</span>
           </div>
-          <p id="webTodaySummary" class="text-base sm:text-lg leading-relaxed max-w-2xl">
-            Add your birth profile or continue as guest to view today's sidereal Panchang, auspicious Muhurat windows, and live planetary transits.
-          </p>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p id="webTodaySummary" class="text-base sm:text-lg leading-relaxed max-w-2xl">
+              Add your birth profile or continue as guest to view today's sidereal Panchang, auspicious Muhurat windows, and live planetary transits.
+            </p>
+            <div id="webMoonPhaseMount" class="sanctum-float shrink-0" aria-hidden="true"></div>
+          </div>
           <div class="flex flex-wrap gap-2.5 pt-1">
             <button type="button" onclick="setWebTab('muhurat')" class="btn-gold px-4 py-2 text-xs">Find Today's Muhurat</button>
             <button type="button" onclick="setWebTab('kundali')" class="btn-ghost px-4 py-2 text-xs">Open Kundali</button>
@@ -534,6 +550,31 @@
         </div>
 
         <div id="webTodayMiniRibbon"></div>
+
+        <!-- Artisanal Navagraha Medallion Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="Featured Navagraha Medallions">
+          <button type="button" onclick="setWebTab('kundali')" class="bento-card p-4 flex items-center gap-3.5 text-left cursor-pointer hover:opacity-95">
+            <img src="/static/assets/sanctum/graha_sun.webp" alt="Surya Sun Medallion" class="w-16 h-16 rounded-full shrink-0 sanctum-float" loading="lazy" />
+            <div class="min-w-0">
+              <div class="text-base font-semibold sanctum-serif gold">Surya · Sun</div>
+              <div class="text-xs muted">Vitality, purpose &amp; direction</div>
+            </div>
+          </button>
+          <button type="button" onclick="setWebTab('kundali')" class="bento-card p-4 flex items-center gap-3.5 text-left cursor-pointer hover:opacity-95">
+            <img src="/static/assets/sanctum/graha_moon.webp" alt="Chandra Moon Medallion" class="w-16 h-16 rounded-full shrink-0 sanctum-float" style="animation-delay:-1.8s;" loading="lazy" />
+            <div class="min-w-0">
+              <div class="text-base font-semibold sanctum-serif gold">Chandra · Moon</div>
+              <div class="text-xs muted">Mind, poise &amp; lunar rhythm</div>
+            </div>
+          </button>
+          <button type="button" onclick="setWebTab('kundali')" class="bento-card p-4 flex items-center gap-3.5 text-left cursor-pointer hover:opacity-95">
+            <img src="/static/assets/sanctum/graha_jupiter.webp" alt="Guru Jupiter Medallion" class="w-16 h-16 rounded-full shrink-0 sanctum-float" style="animation-delay:-3.4s;" loading="lazy" />
+            <div class="min-w-0">
+              <div class="text-base font-semibold sanctum-serif gold">Guru · Jupiter</div>
+              <div class="text-xs muted">Wisdom, ethics &amp; counsel</div>
+            </div>
+          </button>
+        </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="bento-card p-5 space-y-1">
@@ -915,6 +956,15 @@
       <!-- TAB: GURU JI -->
       <section id="wtab-guruji" class="hidden space-y-4">
         <div class="bento-card p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-2 border-b border-white/10">
+            <div data-guru-stage="desktop" data-state="idle" class="guruji-sanctum-stage sanctum-float" style="width:94px;height:94px;">
+              <img src="/static/assets/sanctum/guruji_meditating.webp" alt="Guru Ji meditating Vedic Rishi" class="guruji-portrait-img" />
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <h2 class="text-2xl font-semibold sanctum-serif gold leading-tight">Guru Ji Sanctum</h2>
+              <p class="text-xs sm:text-sm muted">Ask anything in natural English, Hindi, or Hinglish. Every reading starts from verified sidereal calculations and classical manuals.</p>
+            </div>
+          </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" data-gq="Give me an overview of my active Dasha and core strengths." class="gq-chip btn-ghost is-active px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="sparkles" data-sg-size="14"></span>Chart Summary</button>
             <button type="button" data-gq="How does my career and tenth house look?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="career" data-sg-size="14"></span>Career &amp; D10</button>
@@ -1032,9 +1082,14 @@
 
       <!-- Docked Ask Guru Ji Companion -->
       <div class="bento-card p-4 space-y-3">
-        <div class="flex items-center gap-2 text-xs font-medium gold">
-          <span data-sg="guru" data-sg-size="16"></span>
-          <span>Ask Guru Ji</span>
+        <div class="flex items-center gap-2.5 text-xs font-medium gold">
+          <div data-guru-stage="rail" data-state="idle" class="guruji-sanctum-stage" style="width:38px;height:38px;">
+            <img src="/static/assets/sanctum/guruji_meditating.webp" alt="" class="guruji-portrait-img" loading="lazy" />
+          </div>
+          <div>
+            <div class="text-sm font-semibold sanctum-serif gold">Ask Guru Ji</div>
+            <div class="text-[11px] muted">Live Shastra Companion</div>
+          </div>
         </div>
         <div id="rrChatLog" class="space-y-2 max-h-60 overflow-y-auto text-xs">
           <div class="bento-well p-2.5 muted">Ask a quick question while browsing any module.</div>
@@ -1179,6 +1234,7 @@
   <script src="/static/vendor/help_tips.js"></script>
   <script src="/static/vendor/muhurat_clock.js"></script>
   <script src="/static/vendor/kundali_clarity.js"></script>
+  <script src="/static/vendor/cosmic_canvas.js"></script>
   <script>
     const SACRED_SVG = {
       home: '<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none"/><path d="M12 2.4v2.3M12 19.3v2.3M2.4 12h2.3M19.3 12h2.3M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>',
@@ -1337,7 +1393,14 @@
       WEB_TAB = tab;
       ["today", "muhurat", "kundali", "palm", "vastu", "guruji", "acharyas"].forEach(t => {
         const el = document.getElementById(`wtab-${t}`);
-        if (el) el.classList.toggle("hidden", t !== tab);
+        if (el) {
+          el.classList.toggle("hidden", t !== tab);
+          if (t === tab) {
+            el.classList.remove("sanctum-fade-rise");
+            void el.offsetWidth;
+            el.classList.add("sanctum-fade-rise");
+          }
+        }
       });
       document.querySelectorAll(".nav-rail-btn[data-wtab]").forEach(btn => {
         btn.classList.toggle("is-active", btn.getAttribute("data-wtab") === tab);
@@ -1659,6 +1722,9 @@
           const el = document.getElementById(id);
           if (el && v) el.textContent = v;
         });
+        if (window.GajkesariSanctum && window.GajkesariSanctum.renderMoonPhaseSvg) {
+          window.GajkesariSanctum.renderMoonPhaseSvg(document.getElementById("webMoonPhaseMount"), pg.tithi || 8, 80);
+        }
         const badge = document.getElementById("gwRightNowBadge");
         if (badge) badge.textContent = (rn.verdict || "active").toUpperCase();
         document.getElementById("rrStatusPill").textContent = city;
@@ -1706,14 +1772,20 @@
       const gGrid = document.getElementById("webTransitsGrid");
       clearEl(gGrid);
       const transits = (ACTIVE_CHART.gochara && ACTIVE_CHART.gochara.transits) || [];
-      transits.forEach(t => {
+      transits.forEach((t, tidx) => {
         const card = document.createElement("div");
-        card.className = "bento-card p-4 flex items-start justify-between gap-3 text-xs";
+        card.className = "bento-card p-4 flex items-start justify-between gap-3 text-xs sanctum-fade-rise";
+        card.style.animationDelay = `${Math.min(tidx * 50, 220)}ms`;
         const toneColor = t.tone === "positive" ? "var(--ok)" : (t.tone === "mixed" ? "var(--amber)" : "var(--ink-muted)");
+        const pArt = window.GajkesariSanctum && window.GajkesariSanctum.getGrahaArt(t.body);
+        const artHtml = pArt ? `<img src="${pArt}" alt="" loading="lazy" class="gk-graha-medallion" />` : "";
         card.innerHTML = `
-          <div>
-            <div class="font-medium text-sm">${escapeHtml(t.body)} · ${escapeHtml(t.transit_sign)}</div>
-            <div class="muted mt-0.5">House ${t.house_from_moon} from Moon · ${escapeHtml(t.status)}</div>
+          <div class="flex items-center gap-3 min-w-0">
+            ${artHtml}
+            <div class="min-w-0">
+              <div class="font-medium text-sm">${escapeHtml(t.body)} · ${escapeHtml(t.transit_sign)}</div>
+              <div class="muted mt-0.5">House ${t.house_from_moon} from Moon · ${escapeHtml(t.status)}</div>
+            </div>
           </div>
           <span class="px-2 py-0.5 rounded-full shrink-0" style="border: 1px solid ${toneColor}; color: ${toneColor};">${escapeHtml(t.tone)}</span>
         `;
@@ -2399,6 +2471,7 @@
         }
       };
       try {
+        if (window.GajkesariSanctum) window.GajkesariSanctum.setGuruState("listening");
         const resp = await fetch("/api/agent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -2414,6 +2487,7 @@
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) {
+          if (window.GajkesariSanctum) window.GajkesariSanctum.setGuruState("idle");
           showReply(data.error || `Request failed (HTTP ${resp.status}). Please try again.`, true);
           return;
         }
@@ -2428,8 +2502,13 @@
         WEB_CHAT_HISTORY.push({ role: "user", content: question });
         WEB_CHAT_HISTORY.push({ role: "assistant", content: ans.slice(0, 600) });
         if (WEB_CHAT_HISTORY.length > 10) WEB_CHAT_HISTORY.splice(0, WEB_CHAT_HISTORY.length - 10);
+        if (window.GajkesariSanctum) {
+          window.GajkesariSanctum.setGuruState("speaking");
+          setTimeout(() => window.GajkesariSanctum.setGuruState("idle"), 4500);
+        }
         showReply(ans, false, String(data.backend || ""), data.ui_actions || []);
       } catch (_) {
+        if (window.GajkesariSanctum) window.GajkesariSanctum.setGuruState("idle");
         showReply("Could not reach the server. Please check your connection and try again.", true);
       }
     }
@@ -2836,6 +2915,17 @@
     }
 
     (async function bootWebsite() {
+      if (window.GajkesariSanctum) {
+        window.GajkesariSanctum.initSanctumRuntime();
+        window.GajkesariSanctum.renderMoonPhaseSvg(document.getElementById("webMoonPhaseMount"), 8, 80);
+        ["wgInput", "rrChatInput"].forEach(id => {
+          const inp = document.getElementById(id);
+          if (inp) {
+            inp.addEventListener("focus", () => window.GajkesariSanctum.setGuruState("listening"));
+            inp.addEventListener("blur", () => window.GajkesariSanctum.setGuruState("idle"));
+          }
+        });
+      }
       hydrateSg();
       document.getElementById("wmDate").value = localDateIso(new Date());
       fetchMuhurat();

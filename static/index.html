@@ -7,6 +7,7 @@
   <meta name="description" content="Gajkesari Vedic Astrology, Panchang Muhurat, Hastarekha Palmistry, and Live Vastu Shastra." />
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/accessibility.css" />
+  <link rel="stylesheet" href="/static/css/sanctum.css" />
   <style>
     :root {
       /* Strict Single-Palette Monochromatic System:
@@ -36,18 +37,14 @@
       --glare-x: 35%;
       --glare-y: 20%;
 
-      --font-display: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
-      --font-sans: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
-    }
-
-    html, body, button, input, select, textarea, svg text {
-      font-family: "Palatino Linotype", "Book Antiqua", "Georgia", serif !important;
+      --font-display: "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", "Georgia", serif;
+      --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
     }
 
     body {
       background: linear-gradient(135deg, var(--page-bg-1) 0%, var(--page-bg-2) 100%);
       color: var(--ink);
-      font-family: "Palatino Linotype", "Book Antiqua", "Georgia", serif !important;
+      font-family: var(--font-sans);
       font-size: 16px;
       line-height: 1.62;
       letter-spacing: 0.01em;
@@ -57,8 +54,8 @@
     body.mode-signature,
     body.mode-all-serif,
     body.mode-all-sans {
-      --font-display: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
-      --font-sans: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
+      --font-display: "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", "Georgia", serif;
+      --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
     }
 
     .astro-serif {
@@ -424,10 +421,10 @@
       background: radial-gradient(ellipse at 50% 0%, #102338 0%, #05070C 52%) !important;
       background-color: #05070C !important;
       color: #E2E8F0 !important;
-      font-family: "Palatino Linotype", "Book Antiqua", "Georgia", serif !important;
+      font-family: var(--sanctum-font-ui) !important;
       font-weight: 400 !important;
-      --font-sans: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
-      --font-display: "Palatino Linotype", "Book Antiqua", "Georgia", serif;
+      --font-sans: var(--sanctum-font-ui);
+      --font-display: var(--sanctum-font-display);
       --ink: #F1F5F9;
       --ink-muted: #8B9BB4;
       --accent: #F5B82E;
@@ -626,7 +623,8 @@
     }
   </style>
 </head>
-<body class="mode-signature ui-obsidian min-h-screen antialiased p-0 sm:p-7">
+<body class="mode-signature ui-obsidian sanctum-mob min-h-screen antialiased p-0 sm:p-7">
+  <canvas id="sanctumStarCanvas" aria-hidden="true"></canvas>
 
   <!-- Steady Embossed App Shell -->
   <div id="appShell" class="embossed-app-shell max-w-md mx-auto rounded-none sm:rounded-[32px] flex flex-col">
@@ -1011,22 +1009,46 @@
     <!-- MAIN CONTENT VIEWPORT (1+2 Calm Home + Thumb-Zone Padding) -->
     <main class="relative z-10 p-5 sm:p-6 pb-24 space-y-6">
 
-      <!-- ==================== TAB 1: TODAY (1 + 2 Calm Home) ==================== -->
-      <section id="tab-today" class="space-y-4">
-        <!-- 1. Adaptive Hero Card (Promotes User's Top Priority / 3+ Visit Module) -->
-        <div id="todayHeroCard" class="embossed-card rounded-2xl p-6 space-y-3.5 text-center">
-          <div id="todayHeroEyebrow" class="text-xs font-medium uppercase tracking-widest chiseled-accent">Personal Sky Today</div>
-          <p id="todayMessage" class="text-base sm:text-lg leading-relaxed"></p>
-          <div class="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+      <!-- ==================== TAB 1: TODAY (Cosmic Vedic Sanctum Home) ==================== -->
+      <section id="tab-today" class="space-y-4 sanctum-fade-rise">
+        <!-- 1. Adaptive Hero Card with Live Astronomical Moon Phase -->
+        <div id="todayHeroCard" class="embossed-card rounded-2xl p-5 sm:p-6 space-y-3.5 text-left relative overflow-hidden">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0 space-y-1.5 flex-1">
+              <div id="todayHeroEyebrow" class="text-xs font-semibold uppercase tracking-widest chiseled-accent">Personal Sky Today</div>
+              <p id="todayMessage" class="text-base sm:text-lg leading-relaxed"></p>
+            </div>
+            <div id="mobMoonPhaseMount" class="sanctum-float shrink-0" aria-hidden="true"></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-0.5">
             <span id="todayDasaBadge" class="debossed-well px-3.5 py-1.5 rounded-full text-xs sm:text-sm engraved-sub">Dasa: —</span>
           </div>
-          <div class="pt-1.5 flex flex-col sm:flex-row justify-center gap-2.5">
-            <button type="button" id="todayHeroPrimaryCta" onclick="navigateToTab(getTopFocusTab())" class="shining-btn is-active px-6 py-3 rounded-xl text-sm sm:text-base">Open Top Focus</button>
+          <div class="pt-1.5 flex flex-col sm:flex-row gap-2.5">
+            <button type="button" id="todayHeroPrimaryCta" onclick="navigateToTab(getTopFocusTab())" class="shining-btn is-active px-6 py-3 rounded-xl text-sm sm:text-base flex-1">Open Top Focus</button>
             <button type="button" id="btnToggleTodayDetails" onclick="document.getElementById('todayExtraDetails').classList.toggle('hidden')" class="shining-btn px-5 py-3 rounded-xl text-sm sm:text-base">View Transits</button>
           </div>
         </div>
 
         <div id="mobileTodayMiniRibbon"></div>
+
+        <!-- 1b. Artisanal Navagraha Quick Medallions Strip -->
+        <div class="sanctum-graha-strip" aria-label="Featured Navagraha Medallions">
+          <button type="button" onclick="navigateToTab('kundali')" class="sanctum-graha-mini cursor-pointer">
+            <img src="/static/assets/sanctum/graha_sun.webp" alt="Surya Sun Medallion" class="sanctum-float" loading="lazy" />
+            <div class="text-sm font-semibold chiseled-heading">Surya</div>
+            <div class="text-xs engraved-sub">Vitality</div>
+          </button>
+          <button type="button" onclick="navigateToTab('kundali')" class="sanctum-graha-mini cursor-pointer">
+            <img src="/static/assets/sanctum/graha_moon.webp" alt="Chandra Moon Medallion" class="sanctum-float" style="animation-delay:-1.7s;" loading="lazy" />
+            <div class="text-sm font-semibold chiseled-heading">Chandra</div>
+            <div class="text-xs engraved-sub">Mind</div>
+          </button>
+          <button type="button" onclick="navigateToTab('kundali')" class="sanctum-graha-mini cursor-pointer">
+            <img src="/static/assets/sanctum/graha_jupiter.webp" alt="Guru Jupiter Medallion" class="sanctum-float" style="animation-delay:-3.2s;" loading="lazy" />
+            <div class="text-sm font-semibold chiseled-heading">Guru</div>
+            <div class="text-xs engraved-sub">Wisdom</div>
+          </button>
+        </div>
 
         <!-- 2. Two Compact Quick Cards (1 + 2 Calm Home Density) -->
         <div class="grid grid-cols-2 gap-3">
@@ -1138,9 +1160,19 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 3: GURU JI AI ==================== -->
+      <!-- ==================== TAB 3: GURU JI AI (Living Sanctum Companion) ==================== -->
       <section id="tab-guruji" class="hidden space-y-5">
-        <!-- All Topic Pills Harmonized in the Active Sapphire Blue Palette -->
+        <div class="embossed-card p-5 rounded-3xl flex items-center gap-4">
+          <div data-guru-stage="mobile" data-state="idle" class="guruji-sanctum-stage sanctum-float" style="width:86px;height:86px;">
+            <img src="/static/assets/sanctum/guruji_meditating.webp" alt="Guru Ji meditating Vedic Rishi" class="guruji-portrait-img" />
+          </div>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="text-xl font-bold sanctum-serif chiseled-accent">Guru Ji Sanctum</div>
+            <p class="text-xs engraved-sub leading-snug">Deterministic Jyotisha, Panchang Muhurat, Hastarekha, and Vastu counsel in Saral or Shastra depth.</p>
+          </div>
+        </div>
+
+        <!-- All Topic Pills Harmonized in the Active Palette -->
         <div class="flex flex-wrap gap-2.5">
           <button data-q="overview" class="q-pill shining-btn is-active px-4 py-2 rounded-2xl text-sm font-bold flex items-center gap-1.5">
             <span data-sg="sparkles" data-sg-size="15"></span>Chart Summary
@@ -1684,6 +1716,13 @@
               </button>
             </div>
             <div class="flex items-center justify-between gap-2 w-full pt-2 border-t border-white/10">
+              <span class="text-xs engraved-sub font-semibold">Sanctum Atmosphere</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-sanctum-theme-toggle class="shining-btn px-3 py-1 rounded-xl text-xs font-medium">Theme: <span data-theme-label>Midnight</span></button>
+                <button type="button" data-sanctum-motion-toggle class="shining-btn px-3 py-1 rounded-xl text-xs font-medium">Motion: <span data-motion-label>Living</span></button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 w-full pt-2 border-t border-white/10">
               <span class="text-xs engraved-sub font-semibold">Reader Size</span>
               <div class="debossed-well p-1 rounded-xl flex items-center gap-1" role="group" aria-label="Reader Size">
                 <button type="button" data-text-scale-btn="standard" class="shining-btn text-scale-btn is-active px-2.5 py-1 rounded-lg">Standard</button>
@@ -1721,8 +1760,10 @@
         <span id="dockFocusIcon" class="dock-icon-pill w-9 h-7 rounded-full border border-transparent flex items-center justify-center"><span data-sg="muhurat" data-sg-size="19"></span></span>
         <span id="dockFocusLabel">Muhurat</span>
       </button>
-      <button type="button" data-dock="guruji" onclick="navigateToTab('guruji')" class="dock-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-xs font-medium transition-colors">
-        <span class="dock-icon-pill w-9 h-7 rounded-full border border-transparent flex items-center justify-center"><span data-sg="guru" data-sg-size="19"></span></span>
+      <button type="button" data-dock="guruji" onclick="navigateToTab('guruji')" class="dock-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-xs font-medium transition-colors" aria-label="Ask Guru Ji">
+        <span class="dock-guru-orb">
+          <img src="/static/assets/sanctum/guruji_meditating.webp" alt="" loading="lazy" />
+        </span>
         <span>Guru Ji</span>
       </button>
       <button type="button" data-dock="more" onclick="navigateToTab('more')" class="dock-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-xs font-medium transition-colors">
@@ -1735,6 +1776,7 @@
   <script src="/static/vendor/help_tips.js"></script>
   <script src="/static/vendor/muhurat_clock.js"></script>
   <script src="/static/vendor/kundali_clarity.js"></script>
+  <script src="/static/vendor/cosmic_canvas.js"></script>
   <script>
     let REGISTER = "saral";
     let CHART_STYLE = "north";
@@ -1999,7 +2041,14 @@
       applyThemePalette(TAB_THEMES[tab] || TAB_THEMES.today);
       ["today","muhurat","palm","kundali","guruji","vastu","acharyas","more"].forEach(t => {
         const el = document.getElementById(`tab-${t}`);
-        if (el) el.classList.toggle("hidden", t !== tab);
+        if (el) {
+          el.classList.toggle("hidden", t !== tab);
+          if (t === tab) {
+            el.classList.remove("sanctum-fade-rise");
+            void el.offsetWidth;
+            el.classList.add("sanctum-fade-rise");
+          }
+        }
       });
       const top = getTopFocusTab();
       document.querySelectorAll(".dock-btn").forEach(b => {
@@ -2099,19 +2148,32 @@
 
       const transits = gochara.transits || [];
       clearEl(trEl);
-      transits.slice(0, 6).forEach(t => {
+      transits.slice(0, 6).forEach((t, tidx) => {
         const card = document.createElement("div");
-        card.className = "embossed-card p-5 rounded-3xl space-y-1.5";
+        card.className = "embossed-card p-5 rounded-3xl space-y-1.5 sanctum-fade-rise";
+        card.style.animationDelay = `${Math.min(tidx * 55, 220)}ms`;
         const row = document.createElement("div");
         row.className = "flex items-center justify-between gap-2";
+        const leftId = document.createElement("div");
+        leftId.className = "flex items-center gap-2.5 min-w-0";
+        const pArt = window.GajkesariSanctum && window.GajkesariSanctum.getGrahaArt(t.body || t.planet);
+        if (pArt) {
+          const img = document.createElement("img");
+          img.src = pArt;
+          img.alt = "";
+          img.loading = "lazy";
+          img.className = "gk-graha-medallion";
+          leftId.appendChild(img);
+        }
         const title = document.createElement("span");
         title.className = "font-bold text-base sm:text-lg chiseled-heading";
         title.textContent = `${t.body || t.planet || ""} (${t.transit_sign || ""} · House ${t.house_from_moon || ""} from Moon)`;
+        leftId.appendChild(title);
         const badge = document.createElement("span");
         const isGood = t.tone === "Subha" || t.favourable;
-        badge.className = `shining-btn ${isGood ? "is-active" : ""} px-3.5 py-0.5 rounded-full text-xs font-bold`;
+        badge.className = `shining-btn ${isGood ? "is-active" : ""} px-3.5 py-0.5 rounded-full text-xs font-bold shrink-0`;
         badge.textContent = t.tone === "Subha" ? "Subha ✓" : ((t.vedha_obstructors && t.vedha_obstructors.length) ? "Vedha Blocked" : (t.tone || "Steady Effort"));
-        row.appendChild(title);
+        row.appendChild(leftId);
         row.appendChild(badge);
         const body = document.createElement("p");
         body.className = "text-sm sm:text-base leading-relaxed";
@@ -2234,11 +2296,12 @@
 
     async function askServerAgent(questionText) {
       navigateToTab("guruji");
+      if (window.GajkesariSanctum) window.GajkesariSanctum.setGuruState("listening");
       const card = document.getElementById("guruAnswerCard");
       clearEl(card);
       const loading = document.createElement("div");
       loading.className = "text-sm engraved-sub";
-      loading.textContent = "Server Agent invoking MCP tools...";
+      loading.textContent = "Guru Ji is consulting ephemeris math and classical manuals...";
       card.appendChild(loading);
       try {
         const vi = document.getElementById("vastuItemPicker");
@@ -2271,8 +2334,13 @@
         AGENT_HISTORY.push({ role: "user", content: questionText });
         AGENT_HISTORY.push({ role: "assistant", content: LAST_AGENT_RESP.answer || "" });
         if (AGENT_HISTORY.length > 10) AGENT_HISTORY = AGENT_HISTORY.slice(-10);
+        if (window.GajkesariSanctum) {
+          window.GajkesariSanctum.setGuruState("speaking");
+          setTimeout(() => window.GajkesariSanctum.setGuruState("idle"), 4500);
+        }
         renderGuruJi();
       } catch (_) {
+        if (window.GajkesariSanctum) window.GajkesariSanctum.setGuruState("idle");
         loading.textContent = "Could not reach server agent.";
       }
     }
@@ -3395,6 +3463,9 @@
         const data = await resp.json();
         LAST_MOBILE_MUHURAT = data;
         renderMobileMuhuratClock(data);
+        if (data && data.right_now && data.right_now.panchanga && window.GajkesariSanctum && window.GajkesariSanctum.renderMoonPhaseSvg) {
+          window.GajkesariSanctum.renderMoonPhaseSvg(document.getElementById("mobMoonPhaseMount"), data.right_now.panchanga.tithi || 8, 72);
+        }
         const discEl = document.getElementById("muhuratDisclaimer");
         if (discEl && data.disclaimer) discEl.textContent = data.disclaimer;
         if (!resp.ok || data.status !== "ok") {
@@ -4829,6 +4900,15 @@
 
     applyThemePalette(TAB_THEMES.today);
     (async function bootApp() {
+      if (window.GajkesariSanctum) {
+        window.GajkesariSanctum.initSanctumRuntime();
+        window.GajkesariSanctum.renderMoonPhaseSvg(document.getElementById("mobMoonPhaseMount"), 8, 72);
+        const askInp = document.getElementById("customAskInput");
+        if (askInp) {
+          askInp.addEventListener("focus", () => window.GajkesariSanctum.setGuruState("listening"));
+          askInp.addEventListener("blur", () => window.GajkesariSanctum.setGuruState("idle"));
+        }
+      }
       hydrateSacredIcons();
       initFaceIdRing();
       renderSavedPalms();

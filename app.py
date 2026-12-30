@@ -959,6 +959,26 @@ async def serve_static_vendor(filename: str):
     return FileResponse(fpath, media_type="application/javascript; charset=utf-8", headers={"Cache-Control": "public, max-age=86400"})
 
 
+_SANCTUM_MEDIA_TYPES = {
+    ".webp": "image/webp",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+}
+
+
+@api.get("/static/assets/sanctum/{filename}")
+async def serve_sanctum_asset(filename: str):
+    safe = os.path.basename(filename)
+    ext = os.path.splitext(safe)[1].lower()
+    media_type = _SANCTUM_MEDIA_TYPES.get(ext)
+    if not media_type:
+        return JSONResponse({"error": "Not found."}, status_code=404)
+    fpath = os.path.join(ROOT_DIR, "static", "assets", "sanctum", safe)
+    if not os.path.isfile(fpath):
+        return JSONResponse({"error": "Not found."}, status_code=404)
+    return FileResponse(fpath, media_type=media_type, headers={"Cache-Control": "public, max-age=604800"})
+
+
 @api.get("/privacy")
 @api.get("/terms")
 @api.get("/refund")
