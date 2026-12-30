@@ -1222,14 +1222,27 @@
       ACTIVE_CHART = null;
       LAST_PALM_SCAN = null;
       if (Array.isArray(WEB_CHAT_HISTORY)) WEB_CHAT_HISTORY.length = 0;
-      const chatFeedEl = document.getElementById("webChatFeed");
-      if (chatFeedEl) clearEl(chatFeedEl);
-      const rrAnsEl = document.getElementById("rrChatAns");
-      if (rrAnsEl) rrAnsEl.textContent = "Ask a quick question while browsing any module.";
-      const chartCanvasEl = document.getElementById("webChartCanvas");
-      if (chartCanvasEl) clearEl(chartCanvasEl);
-      const yogasEl = document.getElementById("webYogasList");
-      if (yogasEl) clearEl(yogasEl);
+      // Wipe every on-screen trace of the previous person: Guru Ji answers, quick chat, chart, yogas,
+      // house reading and the personalised Muhurat. Each view goes back to its signed-out placeholder.
+      const resetTo = (id, cls, msg) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        clearEl(el);
+        if (cls === null) { el.textContent = msg; return; }
+        const d = document.createElement("div");
+        d.className = cls;
+        d.textContent = msg;
+        el.appendChild(d);
+      };
+      resetTo("wgAnswerBox", "muted text-xs", "Choose a topic above or ask anything below to receive a grounded Shastra or Saral answer.");
+      resetTo("rrChatLog", "bento-well p-2.5 muted", "Ask a quick question while browsing any module.");
+      resetTo("wkChartSvg", null, "Add a birth profile to render your sidereal chart.");
+      resetTo("wkYogaList", null, "No yogas computed yet.");
+      resetTo("wkHousePanel", "text-sm muted", "Select a birth profile and tap any house to examine its classical reading.");
+      try {
+        LAST_WEB_MUHURAT = null;
+        fetchMuhurat();
+      } catch (_) {}
       if (broadcast) {
         try { localStorage.setItem(LOGOUT_SYNC_KEY, String(Date.now())); } catch (_) {}
       }
@@ -1587,12 +1600,21 @@
       }
     }
 
+    function localDateIso(d) {
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
     async function fetchMuhurat() {
       const city = document.getElementById("wmCity").value.trim() || "Delhi";
       const now = new Date();
       const pad = n => String(n).padStart(2, "0");
-      const dateStr = document.getElementById("wmDate").value || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const todayLocal = localDateIso(now);
+      const dateStr = document.getElementById("wmDate").value || todayLocal;
       const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      // Today: send this instant with the browser's UTC offset; the server converts it to the city's own time.
+      // Any other date is meant as a calendar date in the city, so it is sent as city-local time (tz null).
+      const tzVal = dateStr === todayLocal ? -now.getTimezoneOffset() / 60.0 : null;
       const act = document.getElementById("wmActivity").value || "general";
       const moonPl = ACTIVE_CHART && ACTIVE_CHART.planets
         ? (Array.isArray(ACTIVE_CHART.planets) ? ACTIVE_CHART.planets.find(p => (p.body || p.name) === "Moon") : ACTIVE_CHART.planets.Moon)
@@ -1602,7 +1624,7 @@
         const resp = await fetch("/api/muhurta", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ city, date: dateStr, time: timeStr, activity: act, tz: -now.getTimezoneOffset() / 60.0, natal_moon_lon: natalMoonLon })
+          body: JSON.stringify({ city, date: dateStr, time: timeStr, activity: act, tz: tzVal, natal_moon_lon: natalMoonLon })
         });
         if (!resp.ok) return;
         const m = await resp.json();
@@ -2816,7 +2838,7 @@
 
     (async function bootWebsite() {
       hydrateSg();
-      document.getElementById("wmDate").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("wmDate").value = localDateIso(new Date());
       fetchMuhurat();
       const params = new URLSearchParams(window.location.search || "");
       const authErrCode = params.get("auth_error");
