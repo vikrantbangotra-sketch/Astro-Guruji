@@ -6,6 +6,7 @@ module.exports = {
     "./static/acharya.html",
     "./static/legal.html",
     "./static/js/**/*.js",
+    "./static/vendor/**/*.js",
   ],
   theme: {
     extend: {},

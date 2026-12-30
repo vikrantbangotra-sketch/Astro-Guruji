@@ -274,6 +274,7 @@ def _compact_result(res):
         return digest
     out = dict(res)
     out.pop("all_windows", None)
+    out.pop("timeline_24h", None)
     out.pop("vargas", None)
     out.pop("ashtakavarga", None)
     return out

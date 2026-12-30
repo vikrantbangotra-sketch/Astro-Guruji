@@ -533,6 +533,8 @@
           </div>
         </div>
 
+        <div id="webTodayMiniRibbon"></div>
+
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="bento-card p-5 space-y-1">
             <div class="text-xs muted">Tithi</div>
@@ -594,8 +596,13 @@
           </div>
 
           <div class="xl:col-span-8 space-y-4">
+            <div class="bento-card p-5">
+              <div id="webMuhuratClockHost">
+                <div class="text-sm muted">Loading 24 hour solar Muhurat clock...</div>
+              </div>
+            </div>
             <div class="bento-card p-5 space-y-1.5">
-              <div class="text-xs uppercase tracking-wider muted">Right Now Status</div>
+              <div class="text-xs uppercase tracking-wider muted">Right Now Summary</div>
               <div id="wmRightNowText" class="text-sm font-medium">Loading live Panchang...</div>
               <p id="wmDisclaimer" class="text-xs muted pt-1">Muhurta windows reflect classical Panchanga tradition for reflective planning, never guaranteed outcomes.</p>
             </div>
@@ -1163,6 +1170,7 @@
     </div>
   </div>
 
+  <script src="/static/vendor/muhurat_clock.js"></script>
   <script>
     const SACRED_SVG = {
       home: '<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none"/><path d="M12 2.4v2.3M12 19.3v2.3M2.4 12h2.3M19.3 12h2.3M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>',
@@ -1554,18 +1562,51 @@
     window.closeWebAccountModal = closeWebAccountModal;
 
     // ==================== TODAY & MUHURAT ====================
+    let LAST_WEB_MUHURAT = null;
+    let WEB_MUHURAT_PERSONAL = true;
+
+    function renderWebMuhuratClock(m) {
+      if (!window.GajkesariMuhuratClock) return;
+      const hasChart = Boolean(ACTIVE_CHART && ACTIVE_CHART.planets);
+      const clockHost = document.getElementById("webMuhuratClockHost");
+      if (clockHost) {
+        window.GajkesariMuhuratClock.mount(clockHost, m, {
+          register: WEB_REGISTER,
+          hasNatalChart: hasChart,
+          usePersonal: hasChart && WEB_MUHURAT_PERSONAL,
+          onTogglePersonal: (val) => {
+            WEB_MUHURAT_PERSONAL = Boolean(val);
+            fetchMuhurat();
+          },
+        });
+      }
+      const miniHost = document.getElementById("webTodayMiniRibbon");
+      if (miniHost && m && m.status === "ok") {
+        window.GajkesariMuhuratClock.renderMiniRibbon(miniHost, m, () => setWebTab("muhurat"));
+      }
+    }
+
     async function fetchMuhurat() {
       const city = document.getElementById("wmCity").value.trim() || "Delhi";
-      const dateStr = document.getElementById("wmDate").value || new Date().toISOString().slice(0, 10);
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      const dateStr = document.getElementById("wmDate").value || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
       const act = document.getElementById("wmActivity").value || "general";
+      const moonPl = ACTIVE_CHART && ACTIVE_CHART.planets
+        ? (Array.isArray(ACTIVE_CHART.planets) ? ACTIVE_CHART.planets.find(p => (p.body || p.name) === "Moon") : ACTIVE_CHART.planets.Moon)
+        : null;
+      const natalMoonLon = (WEB_MUHURAT_PERSONAL && moonPl && typeof moonPl.lon === "number") ? moonPl.lon : null;
       try {
         const resp = await fetch("/api/muhurta", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ city, date: dateStr, activity: act, tz: 5.5 })
+          body: JSON.stringify({ city, date: dateStr, time: timeStr, activity: act, tz: -now.getTimezoneOffset() / 60.0, natal_moon_lon: natalMoonLon })
         });
         if (!resp.ok) return;
         const m = await resp.json();
+        LAST_WEB_MUHURAT = m;
+        renderWebMuhuratClock(m);
         const discEl = document.getElementById("wmDisclaimer");
         if (discEl && m.disclaimer) discEl.textContent = m.disclaimer;
         if (m.status !== "ok") {
@@ -2595,6 +2636,7 @@
     function refreshRegisterViews() {
       renderTodayFromChart();
       renderHousePanel();
+      if (LAST_WEB_MUHURAT) renderWebMuhuratClock(LAST_WEB_MUHURAT);
       if (WEB_TAB === "vastu") evaluateVastu();
     }
     document.getElementById("webBtnSaral").addEventListener("click", () => {
@@ -2626,6 +2668,7 @@
     });
 
     document.getElementById("webMuhuratForm").addEventListener("submit", (e) => { e.preventDefault(); fetchMuhurat(); });
+    document.getElementById("wmActivity").addEventListener("change", () => fetchMuhurat());
     document.getElementById("wkBtnToggleForm").addEventListener("click", () => {
       document.getElementById("wkInlineFormWrap").classList.toggle("hidden");
     });

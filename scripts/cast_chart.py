@@ -2421,6 +2421,254 @@ def compute_muhurta(
         if w["verdict"] == "avoid" and w["is_day"]
     ]
 
+    # 5. Civil 24-hour continuous timeline (00:00 to 24:00 local, 144 x 10-min slots)
+    # Seamlessly stitches pre-sunrise previous Vedic day (00:00 -> sunrise) with today's Vedic day (sunrise -> 24:00)
+    civil_start_jd = _julday_fallback(y, m, d, -tz_hours) if not HAS_SWISSEPH else swe.julday(y, m, d, -tz_hours)
+    today_sunrise_jd = solar["sunrise_jd"]
+    today_sunset_jd = solar["sunset_jd"]
+    today_next_sunrise_jd = solar["next_sunrise_jd"]
+    prev_sunrise_jd = solar["prev_sunrise_jd"]
+    prev_sunset_jd = solar["prev_sunset_jd"]
+
+    today_dinamana = today_sunset_jd - today_sunrise_jd
+    today_ratrimana = today_next_sunrise_jd - today_sunset_jd
+    prev_ratrimana = today_sunrise_jd - prev_sunset_jd
+
+    today_wd = _jd_to_local_dt(today_sunrise_jd, tz_hours).weekday()
+    prev_wd = _jd_to_local_dt(prev_sunrise_jd, tz_hours).weekday()
+    today_lord_idx = HORA_CHALDEAN.index(VARA_NAMES[today_wd][2])
+    prev_lord_idx = HORA_CHALDEAN.index(VARA_NAMES[prev_wd][2])
+
+    def _oct_jd(base_sr, dina, oct_n):
+        return base_sr + ((oct_n - 1) / 8.0) * dina, base_sr + (oct_n / 8.0) * dina
+
+    c_rahu_s, c_rahu_e = _oct_jd(today_sunrise_jd, today_dinamana, RAHU_OCTANT[today_wd])
+    c_yama_s, c_yama_e = _oct_jd(today_sunrise_jd, today_dinamana, YAMAGANDA_OCTANT[today_wd])
+    c_guli_s, c_guli_e = _oct_jd(today_sunrise_jd, today_dinamana, GULIKA_OCTANT[today_wd])
+    c_noon_jd = 0.5 * (today_sunrise_jd + today_sunset_jd)
+    c_abhi_s = c_noon_jd - (24.0 / 1440.0)
+    c_abhi_e = c_noon_jd + (24.0 / 1440.0)
+    c_abhi_wed_cav = (today_wd == 2)
+    c_brahma_s = today_sunrise_jd - (96.0 / 1440.0)
+    c_brahma_e = today_sunrise_jd - (48.0 / 1440.0)
+
+    def _jd_to_civil_min(jdt):
+        return int(round((jdt - civil_start_jd) * 1440.0))
+
+    def _hora_at_civil(mid_jd):
+        if mid_jd < today_sunrise_jd:
+            frac = max(0.0, min(0.9999, (mid_jd - prev_sunset_jd) / max(1e-6, prev_ratrimana)))
+            h_idx = 12 + int(frac * 12)
+            return HORA_CHALDEAN[(prev_lord_idx + h_idx) % 7], False
+        if mid_jd < today_sunset_jd:
+            frac = max(0.0, min(0.9999, (mid_jd - today_sunrise_jd) / max(1e-6, today_dinamana)))
+            h_idx = int(frac * 12)
+            return HORA_CHALDEAN[(today_lord_idx + h_idx) % 7], True
+        frac = max(0.0, min(0.9999, (mid_jd - today_sunset_jd) / max(1e-6, today_ratrimana)))
+        h_idx = 12 + int(frac * 12)
+        return HORA_CHALDEAN[(today_lord_idx + h_idx) % 7], False
+
+    def _score_to_pct(sc, in_r, in_y, is_v):
+        if in_r and (in_y or is_v):
+            return 6
+        if in_r:
+            return 10
+        if in_y:
+            return 15
+        if is_v:
+            return 18
+        table = {-3: 28, -2: 36, -1: 44, 0: 52, 1: 64, 2: 74, 3: 84, 4: 90}
+        if sc <= -3:
+            return 28
+        if sc >= 5:
+            return 95
+        return table.get(sc, 52)
+
+    if act_key == "travel":
+        activity_mode = "always_active"
+    elif act_key == "study":
+        activity_mode = "brahma_focus"
+    else:
+        activity_mode = "daytime"
+
+    slots_24h = []
+    for i in range(144):
+        minute = i * 10
+        mid_jd = civil_start_jd + (minute + 5.0) / 1440.0
+        t_idx, k_idx, y_idx, nk_idx, m_sign, _sl, _ml = _panchanga_state_at(mid_jd, ayanamsa)
+        t_num = t_idx + 1
+        is_rikta = (t_num % 15) in (4, 9, 14)
+        if k_idx == 0:
+            karana_name = "Kimstughna"
+        elif k_idx == 57:
+            karana_name = "Shakuni"
+        elif k_idx == 58:
+            karana_name = "Chatushpada"
+        elif k_idx == 59:
+            karana_name = "Naga"
+        else:
+            karana_name = MOVABLE_KARANAS[(k_idx - 1) % 7]
+        is_vishti = "Vishti" in karana_name
+
+        hora_lord, is_day_slot = _hora_at_civil(mid_jd)
+        in_r = is_day_slot and (c_rahu_s <= mid_jd < c_rahu_e)
+        in_y = is_day_slot and (c_yama_s <= mid_jd < c_yama_e)
+        in_g = is_day_slot and (c_guli_s <= mid_jd < c_guli_e)
+        in_ab = c_abhi_s <= mid_jd < c_abhi_e
+        in_br = c_brahma_s <= mid_jd < c_brahma_e
+
+        tara_slot = None
+        chandra_slot = None
+        if natal_nak_idx is not None:
+            t_pos = ((nk_idx - natal_nak_idx) % 27) + 1
+            t_mod = ((t_pos - 1) % 9) + 1
+            t_name, t_good, t_desc = TARABALA_NAMES[t_mod]
+            tara_slot = {"tara": t_name, "favorable": t_good, "note": t_desc}
+            c_house = ((m_sign - natal_moon_sign) % 12) + 1
+            c_good = c_house not in (4, 8, 12)
+            chandra_slot = {
+                "house_from_natal_moon": c_house,
+                "favorable": c_good,
+                "note": "Ashtama Chandra (8th) — avoid" if c_house == 8 else ("Avoid 4/8/12 transit" if not c_good else "Chandra Shuddhi clear"),
+            }
+
+        s_reasons = []
+        s_cautions = []
+        sc = 0
+        if in_r:
+            s_cautions.append("Rahu Kaal")
+            sc -= 5
+        if in_y:
+            s_cautions.append("Yamaganda")
+            sc -= 4
+        if in_g:
+            s_cautions.append("Gulika Kaal")
+            sc -= 1
+        if is_vishti:
+            s_cautions.append("Vishti / Bhadra Karana")
+            sc -= 4
+        if is_rikta and act_cfg["avoid_rikta"]:
+            s_cautions.append(f"Rikta Tithi ({TITHI_NAMES[t_idx]})")
+            sc -= 3
+        if any(nk_idx in NAK_GANA_GROUPS[g] for g in act_cfg["nak_groups"]):
+            s_reasons.append(f"{NAKS[nk_idx]} Nakshatra")
+            sc += 3
+        if hora_lord in act_cfg["horas"]:
+            s_reasons.append(f"{hora_lord} Hora")
+            sc += 2
+        if in_ab and not c_abhi_wed_cav:
+            s_reasons.append("Abhijit Muhurta")
+            sc += 3
+        if tara_slot:
+            if tara_slot["favorable"]:
+                s_reasons.append(f"Tarabala {tara_slot['tara']}")
+                sc += 2
+            else:
+                s_cautions.append(f"Tarabala {tara_slot['tara']}")
+                sc -= 3
+        if chandra_slot:
+            if chandra_slot["favorable"]:
+                s_reasons.append("Chandra Shuddhi clear")
+                sc += 1
+            else:
+                s_cautions.append(chandra_slot["note"])
+                sc -= 4
+
+        raw_pct = _score_to_pct(sc, in_r, in_y, is_vishti)
+        if in_br and act_key == "study" and not is_vishti:
+            raw_pct = min(96, raw_pct + 14)
+            s_reasons.insert(0, "Brahma Muhurta (ideal pre-sunrise focus)")
+        elif in_br:
+            s_reasons.append("Brahma Muhurta (quiet contemplative window)")
+
+        if in_r or in_y or is_vishti:
+            s_verdict = "avoid"
+        elif raw_pct >= 78:
+            s_verdict = "excellent"
+        elif raw_pct >= 60:
+            s_verdict = "favorable"
+        else:
+            s_verdict = "neutral"
+
+        slots_24h.append({
+            "min": minute,
+            "time": f"{minute // 60:02d}:{minute % 60:02d}",
+            "raw_pct": raw_pct,
+            "smooth_pct": raw_pct,
+            "verdict": s_verdict,
+            "is_day": is_day_slot,
+            "hora": hora_lord,
+            "tithi": TITHI_NAMES[t_idx],
+            "nakshatra": NAKS[nk_idx],
+            "yoga": NITYA_YOGAS[y_idx],
+            "karana": karana_name,
+            "moon_sign": SIGNS[m_sign],
+            "flags": {
+                "rahu": in_r,
+                "yama": in_y,
+                "gulika": in_g,
+                "abhijit": in_ab,
+                "brahma": in_br,
+                "vishti": is_vishti,
+                "rikta": is_rikta,
+            },
+            "tarabala": tara_slot["tara"] if tara_slot else None,
+            "tarabala_good": tara_slot["favorable"] if tara_slot else None,
+            "chandra_good": chandra_slot["favorable"] if chandra_slot else None,
+            "reasons": s_reasons[:4],
+            "cautions": s_cautions[:4],
+        })
+
+    # Apply ~15-min symmetric Sandhi transition smoothing [0.20, 0.60, 0.20] across adjacent 10-min slots
+    n_slots = len(slots_24h)
+    for idx in range(n_slots):
+        prev_p = slots_24h[(idx - 1) % n_slots]["raw_pct"]
+        curr_p = slots_24h[idx]["raw_pct"]
+        next_p = slots_24h[(idx + 1) % n_slots]["raw_pct"]
+        sm = int(round(0.20 * prev_p + 0.60 * curr_p + 0.20 * next_p))
+        slots_24h[idx]["smooth_pct"] = sm
+        slots_24h[idx]["is_transition"] = abs(sm - curr_p) >= 8
+
+    now_min = hh * 60 + mm
+    # Pick best upcoming practical daytime slot for quick-jump chip
+    best_candidates = [
+        s for s in slots_24h
+        if s["min"] >= now_min and s["raw_pct"] >= 60 and (activity_mode != "daytime" or (390 <= s["min"] <= 1320))
+    ]
+    if not best_candidates:
+        best_candidates = [
+            s for s in slots_24h
+            if s["raw_pct"] >= 55 and (activity_mode != "daytime" or (390 <= s["min"] <= 1320))
+        ]
+    next_best_slot = max(best_candidates, key=lambda x: (x["raw_pct"], -x["min"])) if best_candidates else None
+
+    timeline_24h = {
+        "step_min": 10,
+        "activity_mode": activity_mode,
+        "now_min": now_min,
+        "landmarks": {
+            "sunrise_min": max(0, min(1439, _jd_to_civil_min(today_sunrise_jd))),
+            "sunset_min": max(0, min(1439, _jd_to_civil_min(today_sunset_jd))),
+            "sunrise_str": _jd_to_local_dt(today_sunrise_jd, tz_hours).strftime("%H:%M"),
+            "sunset_str": _jd_to_local_dt(today_sunset_jd, tz_hours).strftime("%H:%M"),
+            "brahma_start_min": max(0, min(1439, _jd_to_civil_min(c_brahma_s))),
+            "brahma_end_min": max(0, min(1439, _jd_to_civil_min(c_brahma_e))),
+            "brahma_str": f"{_fmt_dt(c_brahma_s)}–{_fmt_dt(c_brahma_e)}",
+            "abhijit_start_min": max(0, min(1439, _jd_to_civil_min(c_abhi_s))),
+            "abhijit_end_min": max(0, min(1439, _jd_to_civil_min(c_abhi_e))),
+            "abhijit_str": f"{_fmt_dt(c_abhi_s)}–{_fmt_dt(c_abhi_e)}",
+            "rahu_start_min": max(0, min(1439, _jd_to_civil_min(c_rahu_s))),
+            "rahu_end_min": max(0, min(1439, _jd_to_civil_min(c_rahu_e))),
+            "rahu_str": f"{_fmt_dt(c_rahu_s)}–{_fmt_dt(c_rahu_e)}",
+            "yamaganda_start_min": max(0, min(1439, _jd_to_civil_min(c_yama_s))),
+            "yamaganda_end_min": max(0, min(1439, _jd_to_civil_min(c_yama_e))),
+            "gulika_start_min": max(0, min(1439, _jd_to_civil_min(c_guli_s))),
+            "gulika_end_min": max(0, min(1439, _jd_to_civil_min(c_guli_e))),
+            "next_best_min": next_best_slot["min"] if next_best_slot else max(0, min(1439, _jd_to_civil_min(c_abhi_s))),
+        },
+        "slots": slots_24h,
+    }
+
     # Strip internal JD keys before returning JSON
     for lst in (windows, recommended, avoid_windows):
         for item in lst:
@@ -2466,6 +2714,7 @@ def compute_muhurta(
         "recommended_windows": recommended,
         "avoid_windows": avoid_windows,
         "all_windows": windows,
+        "timeline_24h": timeline_24h,
         "activities_catalog": [
             {"key": k, "label": v["label"]} for k, v in MUHURTA_ACTIVITIES.items()
         ],

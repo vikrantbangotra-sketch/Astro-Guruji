@@ -134,6 +134,7 @@ def step_frontend_js_and_sync():
             "  if (!m) { console.error('Missing script block in', f); process.exit(1); }"
             "  new Function(m[1]);"
             "}"
+            "new Function(fs.readFileSync('static/vendor/muhurat_clock.js','utf8'));"
         )
         subprocess.run([node_bin, "-e", js_check], cwd=ROOT, check=True)
     print("[PASS] Step 2: Frontend JS syntax & single canonical mobile HTML OK")

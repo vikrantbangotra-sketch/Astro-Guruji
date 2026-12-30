@@ -1023,6 +1023,8 @@
           </div>
         </div>
 
+        <div id="mobileTodayMiniRibbon"></div>
+
         <!-- 2. Two Compact Quick Cards (1 + 2 Calm Home Density) -->
         <div class="grid grid-cols-2 gap-3">
           <button type="button" id="homeQuickCard1" onclick="navigateToTab('muhurat')" class="embossed-card p-4 rounded-2xl text-left space-y-1.5 hover:opacity-95 transition-opacity">
@@ -1331,7 +1333,7 @@
 
           <div class="space-y-3">
             <div>
-              <label class="text-xs font-medium engraved-sub block mb-1">Activity Intent</label>
+              <label for="muhuratActivity" class="text-xs font-medium engraved-sub block mb-1">Activity Intent</label>
               <select id="muhuratActivity" class="debossed-well w-full rounded-xl px-3.5 py-2.5 text-sm sm:text-base focus:outline-none">
                 <option value="general">General Auspicious Work</option>
                 <option value="buy_vehicle">Buying Vehicle or Machinery</option>
@@ -1344,11 +1346,11 @@
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="text-xs font-medium engraved-sub block mb-1">City</label>
+                <label for="muhuratCity" class="text-xs font-medium engraved-sub block mb-1">City</label>
                 <input id="muhuratCity" type="text" value="Delhi" class="debossed-well w-full rounded-xl px-3.5 py-2.5 text-sm sm:text-base focus:outline-none" />
               </div>
               <div>
-                <label class="text-xs font-medium engraved-sub block mb-1">Date</label>
+                <label for="muhuratDate" class="text-xs font-medium engraved-sub block mb-1">Date</label>
                 <input id="muhuratDate" type="date" class="debossed-well w-full rounded-xl px-3.5 py-2.5 text-sm sm:text-base focus:outline-none" />
               </div>
             </div>
@@ -1357,6 +1359,12 @@
           <button id="btnCheckMuhurat" class="shining-btn is-active w-full py-3 rounded-xl text-sm sm:text-base">
             Find Best Time Windows
           </button>
+        </div>
+
+        <div class="embossed-card rounded-2xl p-4">
+          <div id="mobileMuhuratClockHost">
+            <div class="text-sm engraved-sub">Loading 24 hour solar Muhurat clock...</div>
+          </div>
         </div>
 
         <div id="muhuratRightNowCard" class="embossed-card rounded-2xl p-5 space-y-1.5">
@@ -1710,6 +1718,7 @@
     </nav>
   </div>
 
+  <script src="/static/vendor/muhurat_clock.js"></script>
   <script>
     let REGISTER = "saral";
     let CHART_STYLE = "north";
@@ -3310,6 +3319,31 @@
       return box;
     }
 
+    let LAST_MOBILE_MUHURAT = null;
+    let MOBILE_MUHURAT_PERSONAL = true;
+
+    function renderMobileMuhuratClock(data) {
+      if (!window.GajkesariMuhuratClock) return;
+      const hasChart = Boolean(ACTIVE_CHART && ACTIVE_CHART.planets);
+      const clockHost = document.getElementById("mobileMuhuratClockHost");
+      if (clockHost) {
+        window.GajkesariMuhuratClock.mount(clockHost, data, {
+          register: REGISTER,
+          compact: true,
+          hasNatalChart: hasChart,
+          usePersonal: hasChart && MOBILE_MUHURAT_PERSONAL,
+          onTogglePersonal: (val) => {
+            MOBILE_MUHURAT_PERSONAL = Boolean(val);
+            fetchMuhurat();
+          },
+        });
+      }
+      const miniHost = document.getElementById("mobileTodayMiniRibbon");
+      if (miniHost && data && data.status === "ok") {
+        window.GajkesariMuhuratClock.renderMiniRibbon(miniHost, data, () => navigateToTab("muhurat"));
+      }
+    }
+
     async function fetchMuhurat() {
       if (MUHURAT_ABORT) MUHURAT_ABORT.abort();
       MUHURAT_ABORT = new AbortController();
@@ -3320,7 +3354,7 @@
       const cityVal = document.getElementById("muhuratCity").value || "Delhi";
       const actVal = document.getElementById("muhuratActivity").value || "general";
       const moonPl = ACTIVE_CHART && ACTIVE_CHART.planets ? (Array.isArray(ACTIVE_CHART.planets) ? ACTIVE_CHART.planets.find(p => (p.body || p.name) === "Moon") : ACTIVE_CHART.planets.Moon) : null;
-      const natalMoonLon = moonPl && typeof moonPl.lon === "number" ? moonPl.lon : null;
+      const natalMoonLon = (MOBILE_MUHURAT_PERSONAL && moonPl && typeof moonPl.lon === "number") ? moonPl.lon : null;
 
       try {
         const resp = await fetch("/api/muhurta", {
@@ -3337,6 +3371,8 @@
           })
         });
         const data = await resp.json();
+        LAST_MOBILE_MUHURAT = data;
+        renderMobileMuhuratClock(data);
         const discEl = document.getElementById("muhuratDisclaimer");
         if (discEl && data.disclaimer) discEl.textContent = data.disclaimer;
         if (!resp.ok || data.status !== "ok") {
@@ -3376,6 +3412,7 @@
     }
 
     document.getElementById("btnCheckMuhurat").addEventListener("click", fetchMuhurat);
+    document.getElementById("muhuratActivity").addEventListener("change", fetchMuhurat);
 
     // ---- Real Palm Reading (Hastarekha) Computer Vision & Palm Memory Logic ----
     const PALM_MEM_KEY = "gajkesari_palm_profiles_v1";
@@ -4023,12 +4060,14 @@
       document.getElementById("btnSaral").classList.add("is-active");
       document.getElementById("btnShastra").classList.remove("is-active");
       renderAll();
+      if (LAST_MOBILE_MUHURAT) renderMobileMuhuratClock(LAST_MOBILE_MUHURAT);
     });
     document.getElementById("btnShastra").addEventListener("click", () => {
       REGISTER = "shastra";
       document.getElementById("btnShastra").classList.add("is-active");
       document.getElementById("btnSaral").classList.remove("is-active");
       renderAll();
+      if (LAST_MOBILE_MUHURAT) renderMobileMuhuratClock(LAST_MOBILE_MUHURAT);
     });
 
     document.getElementById("mobBtnToggleKundaliForm").addEventListener("click", () => {
@@ -4769,6 +4808,7 @@
       renderHomeVastuMap();
       syncAdaptiveUI();
       renderSavedProfiles();
+      fetchMuhurat();
 
       const params = new URLSearchParams(window.location.search || "");
       const authErrCode = params.get("auth_error");
