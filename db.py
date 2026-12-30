@@ -194,6 +194,11 @@ def _db_conn():
 
 
 def _exec(conn, sql, params=()):
+    # psycopg parses "%" placeholders whenever a params sequence is passed, even an
+    # empty one, so a literal "%" (e.g. LIKE 'abc%') in a parameterless statement
+    # must be sent with no params at all.
+    if not params:
+        return conn.execute(_adapt_sql(sql))
     return conn.execute(_adapt_sql(sql), params)
 
 
