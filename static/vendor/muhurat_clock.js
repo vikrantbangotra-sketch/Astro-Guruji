@@ -297,7 +297,7 @@
       pWrap.setAttribute("role", "group");
       pWrap.setAttribute("aria-label", "Panchang personalization mode");
 
-      const mkBtn = (lbl, active, val) => {
+      const mkBtn = (lbl, active, val, helpTxt) => {
         const b = document.createElement("button");
         b.type = "button";
         b.textContent = lbl;
@@ -311,12 +311,39 @@
         b.style.border = active
           ? "1px solid rgba(229, 197, 123, 0.45)"
           : "1px solid transparent";
+        b.setAttribute("data-help-title", `${lbl} Panchang`);
+        b.setAttribute("data-help", helpTxt);
         b.addEventListener("click", () => onTogglePersonal(val));
         return b;
       };
-      pWrap.appendChild(mkBtn("Personal", usePersonal, true));
-      pWrap.appendChild(mkBtn("General", !usePersonal, false));
-      topRow.appendChild(pWrap);
+      pWrap.appendChild(
+        mkBtn(
+          "Personal",
+          usePersonal,
+          true,
+          "Matches today's sky against your own birth star (Tarabala & Moon transit) for personalized timing.",
+        ),
+      );
+      pWrap.appendChild(
+        mkBtn(
+          "General",
+          !usePersonal,
+          false,
+          "Shows universal city Panchang timing without personal birth chart weighting.",
+        ),
+      );
+      const pOuter = document.createElement("div");
+      pOuter.className = "inline-flex items-center gap-1.5";
+      pOuter.appendChild(pWrap);
+      if (compact && global.GajkesariHelp) {
+        pOuter.appendChild(
+          global.GajkesariHelp.createInfoButton(
+            "Personal vs General",
+            "Personal matches today's windows to your own birth star (Tarabala & Moon transit). General shows universal timing for your city.",
+          ),
+        );
+      }
+      topRow.appendChild(pOuter);
     }
     root.appendChild(topRow);
 
@@ -399,21 +426,40 @@
     const ctrlWrap = document.createElement("div");
     ctrlWrap.className = "w-full space-y-3";
 
-    // Quick Jump Chips
+    // Quick Jump Chips (with hover help & mobile info button)
+    const jumpLabelRow = document.createElement("div");
+    jumpLabelRow.className = "flex items-center gap-2";
     const jumpLabel = document.createElement("div");
     jumpLabel.className = "text-xs uppercase tracking-wider font-semibold";
     jumpLabel.style.color = "var(--ink-muted, #B8C4D6)";
     jumpLabel.textContent = "Quick Jump";
+    jumpLabelRow.appendChild(jumpLabel);
+    if (compact && global.GajkesariHelp) {
+      jumpLabelRow.appendChild(
+        global.GajkesariHelp.createInfoButton(
+          "Quick Jump Timings",
+          "Tap any button to move the clock needle straight to that window: Abhijit is a supportive 48 minute midday window; Rahu Kaal is a daily 90 minute pause better kept for routine work; Brahma is a quiet pre sunrise study window.",
+        ),
+      );
+    }
 
     const jumpGrid = document.createElement("div");
     jumpGrid.className = "flex flex-wrap gap-2";
 
     const jumps = [
-      { key: "now", label: `Now (${minToHHMM(nowMin)})`, min: nowMin },
+      {
+        key: "now",
+        label: `Now (${minToHHMM(nowMin)})`,
+        min: nowMin,
+        helpTitle: "Right Now",
+        help: "Snaps the clock needle and wave cursor back to the current local time.",
+      },
       {
         key: "best",
         label: `Next Best (${minToHHMM(lm.next_best_min || 720)})`,
         min: lm.next_best_min || 720,
+        helpTitle: "Next Best Window",
+        help: "Jumps straight to the strongest upcoming waking window for your chosen activity.",
       },
       {
         key: "abhijit",
@@ -421,6 +467,8 @@
         min: Math.round(
           ((lm.abhijit_start_min || 720) + (lm.abhijit_end_min || 768)) / 2,
         ),
+        helpTitle: "Abhijit Muhurta",
+        help: "A naturally supportive 48 minute midday window centered around local solar noon.",
       },
       {
         key: "rahu",
@@ -428,6 +476,8 @@
         min: Math.round(
           ((lm.rahu_start_min || 750) + (lm.rahu_end_min || 820)) / 2,
         ),
+        helpTitle: "Rahu Kaal",
+        help: "A daily 90 minute daytime period traditionally used for routine tasks rather than major new starts.",
       },
     ];
     if (
@@ -438,6 +488,8 @@
         key: "brahma",
         label: `Brahma (${lm.brahma_str || ""})`,
         min: Math.round((lm.brahma_start_min + lm.brahma_end_min) / 2),
+        helpTitle: "Brahma Muhurta",
+        help: "A quiet, deeply focused 48 minute window shortly before local sunrise ideal for study and reflection.",
       });
     }
 
@@ -454,6 +506,8 @@
         "inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 3px 8px rgba(0, 0, 0, 0.32)";
       btn.style.color = "var(--ink, #F3EFE6)";
       btn.textContent = j.label;
+      btn.setAttribute("data-help-title", j.helpTitle);
+      btn.setAttribute("data-help", j.help);
       btn.addEventListener("click", () => {
         isScrubbed = j.key !== "now";
         setSelectedMinute(j.min);
@@ -472,10 +526,26 @@
 
     const restHdr = document.createElement("div");
     restHdr.className = "flex items-center justify-between gap-2";
+    const restTitleWrap = document.createElement("span");
+    restTitleWrap.className = "inline-flex items-center gap-1.5";
     const restTitle = document.createElement("span");
     restTitle.className = "text-xs font-semibold";
     restTitle.style.color = "var(--ink, #F3EFE6)";
     restTitle.textContent = "Your Rest Hours (Dimmed Off Hours)";
+    restTitle.setAttribute("data-help-title", "Adjustable Rest Hours");
+    restTitle.setAttribute(
+      "data-help",
+      "Dims your sleeping or off duty hours on the clock so practical waking windows stand out clearly. Travel stays active 24/7.",
+    );
+    restTitleWrap.appendChild(restTitle);
+    if (compact && global.GajkesariHelp) {
+      restTitleWrap.appendChild(
+        global.GajkesariHelp.createInfoButton(
+          "Your Rest Hours",
+          "Set the hours when you normally rest so late night windows appear dimmed on the clock for daytime tasks. You can still tap any dimmed hour to read its raw astrological score. Travel always stays active 24/7.",
+        ),
+      );
+    }
     const restModeTag = document.createElement("span");
     restModeTag.className = "text-xs";
     restModeTag.style.color = "#E5C57B";
@@ -485,7 +555,7 @@
         : activityMode === "brahma_focus"
           ? "Brahma Highlighted"
           : "Daytime Activity";
-    restHdr.appendChild(restTitle);
+    restHdr.appendChild(restTitleWrap);
     restHdr.appendChild(restModeTag);
 
     const restInputsRow = document.createElement("div");
@@ -544,7 +614,7 @@
       legendRow.appendChild(item);
     });
 
-    ctrlWrap.appendChild(jumpLabel);
+    ctrlWrap.appendChild(jumpLabelRow);
     ctrlWrap.appendChild(jumpGrid);
     ctrlWrap.appendChild(restCard);
     ctrlWrap.appendChild(legendRow);

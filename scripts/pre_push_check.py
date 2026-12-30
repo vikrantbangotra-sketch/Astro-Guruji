@@ -135,6 +135,7 @@ def step_frontend_js_and_sync():
             "  new Function(m[1]);"
             "}"
             "new Function(fs.readFileSync('static/vendor/muhurat_clock.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/help_tips.js','utf8'));"
         )
         subprocess.run([node_bin, "-e", js_check], cwd=ROOT, check=True)
     print("[PASS] Step 2: Frontend JS syntax & single canonical mobile HTML OK")

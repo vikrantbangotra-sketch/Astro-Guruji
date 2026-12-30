@@ -668,9 +668,12 @@
       </div>
 
       <div class="flex items-center justify-between gap-2">
-        <div class="debossed-well p-1 rounded-xl flex items-center gap-1 shrink-0">
-          <button id="btnSaral" class="shining-btn is-active px-3 py-1 rounded-lg text-xs font-medium" style="min-height:32px;">Saral</button>
-          <button id="btnShastra" class="shining-btn px-3 py-1 rounded-lg text-xs font-medium" style="min-height:32px;">Shastra</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="debossed-well p-1 rounded-xl flex items-center gap-1 shrink-0">
+            <button id="btnSaral" class="shining-btn is-active px-3 py-1 rounded-lg text-xs font-medium" style="min-height:32px;" data-help-title="Saral (Simple Mode)" data-help="Warm everyday language with zero Sanskrit jargon. Best for quick, clear practical guidance.">Saral</button>
+            <button id="btnShastra" class="shining-btn px-3 py-1 rounded-lg text-xs font-medium" style="min-height:32px;" data-help-title="Shastra (Classical Mode)" data-help="Full classical reasoning showing planets, houses, yogas, Nakshatras, and exact Vedic text citations.">Shastra</button>
+          </div>
+          <button type="button" id="btnInfoRegister" class="gk-info-btn" aria-label="Explain Saral and Shastra" data-help-title="Saral vs Shastra" data-help-modal="Saral gives warm, everyday explanations with zero Sanskrit jargon. Shastra shows full classical Vedic reasoning, planetary houses, yogas, and exact traditional citations. Switch anytime!">i</button>
         </div>
         <span class="text-[11px] engraved-sub truncate">Astrology · Palmistry · Vastu</span>
       </div>
@@ -1101,12 +1104,15 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="debossed-well p-1.5 rounded-2xl flex items-center gap-1.5">
-            <button id="btnNorth" class="shining-btn is-active px-4 py-1.5 rounded-xl text-sm font-bold">North Style</button>
-            <button id="btnSouth" class="shining-btn px-4 py-1.5 rounded-xl text-sm font-bold">South Style</button>
+          <div class="flex items-center gap-2">
+            <div class="debossed-well p-1.5 rounded-2xl flex items-center gap-1.5">
+              <button id="btnNorth" class="shining-btn is-active px-4 py-1.5 rounded-xl text-sm font-bold" data-help-title="North Indian Style" data-help="Diamond chart where your 1st House (Self) always stays at the top center.">North Style</button>
+              <button id="btnSouth" class="shining-btn px-4 py-1.5 rounded-xl text-sm font-bold" data-help-title="South Indian Style" data-help="Square chart where zodiac signs stay in fixed boxes and your Rising Sign is marked with a diagonal line.">South Style</button>
+            </div>
+            <button type="button" class="gk-info-btn" aria-label="Explain chart styles and divisional charts" data-help-title="Chart Styles & Vargas" data-help-modal="North Style keeps the 1st House at the top diamond; South Style keeps signs in fixed square boxes. Both show identical math. Below it, D1 is your overall birth chart, D9 explores partnerships, and D10 explores career.">i</button>
           </div>
 
-          <select id="vargaPicker" class="shining-btn rounded-2xl px-3.5 py-2 text-sm sm:text-base font-bold cursor-pointer focus:outline-none w-full sm:w-auto max-w-full">
+          <select id="vargaPicker" aria-label="Select divisional chart" class="shining-btn rounded-2xl px-3.5 py-2 text-sm sm:text-base font-bold cursor-pointer focus:outline-none w-full sm:w-auto max-w-full">
             <option value="D1">D1 · Birth Chart (Rasi)</option>
             <option value="D9">D9 · Marriage & Dharma (Navamsa)</option>
             <option value="D10">D10 · Career & Work (Dasamsa)</option>
@@ -1235,8 +1241,11 @@
 
             <div class="w-full space-y-2">
               <div class="flex items-center justify-between text-xs engraved-sub">
-                <span>Heading dial (or rotate phone):</span>
-                <button type="button" id="btnSnapIdeal" class="shining-btn px-3 py-1 rounded-lg text-xs">
+                <span class="inline-flex items-center gap-1.5">
+                  <span>Heading dial (or rotate phone):</span>
+                  <button type="button" class="gk-info-btn" aria-label="Explain Vastu compass and Snap Ideal" data-help-title="Vastu Compass & Snap Ideal" data-help-modal="Point your phone or drag the dial to match your room direction. Tap Snap Ideal to instantly rotate the compass to the recommended Vastu direction for the selected item.">i</button>
+                </span>
+                <button type="button" id="btnSnapIdeal" class="shining-btn px-3 py-1 rounded-lg text-xs" data-help-title="Snap Ideal" data-help="Instantly rotates the dial to the best traditional direction for the selected item.">
                   Snap Ideal
                 </button>
               </div>
@@ -1393,10 +1402,13 @@
               <h2 class="text-lg font-medium chiseled-heading">Hastarekha Palm Scanner</h2>
               <p class="text-xs engraved-sub">RAM-only line &amp; ridge analysis · Raw photos never saved</p>
             </div>
-            <label for="palmCombinedToggle" class="flex items-center gap-2 debossed-well px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer">
-              <input id="palmCombinedToggle" type="checkbox" class="accent-current" />
-              <span>Palm + Astrology</span>
-            </label>
+            <div class="flex items-center gap-1.5">
+              <label for="palmCombinedToggle" class="flex items-center gap-2 debossed-well px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer" data-help-title="Palm + Astrology" data-help="Combines your traced palm observations with your loaded birth chart for a richer view. Raw photos stay strictly on your phone.">
+                <input id="palmCombinedToggle" type="checkbox" class="accent-current" />
+                <span>Palm + Astrology</span>
+              </label>
+              <button type="button" class="gk-info-btn" aria-label="Explain Palm plus Astrology" data-help-title="Palm + Astrology" data-help-modal="When switched on, Gajkesari compares your observed palm creases with your Vedic birth chart together. Raw palm photos never leave your phone.">i</button>
+            </div>
           </div>
 
           <div class="grid grid-cols-3 gap-2 text-xs">
@@ -1718,6 +1730,7 @@
     </nav>
   </div>
 
+  <script src="/static/vendor/help_tips.js"></script>
   <script src="/static/vendor/muhurat_clock.js"></script>
   <script>
     let REGISTER = "saral";

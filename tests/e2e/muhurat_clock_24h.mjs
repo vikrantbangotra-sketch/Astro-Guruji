@@ -128,6 +128,22 @@ async function main() {
         "Desktop Reset to Now button did not appear after jumping to Rahu Kaal",
       );
 
+    // Test Desktop mouse hover tooltip on Shastra button
+    await dPage.locator("#webBtnShastra").hover();
+    await dPage
+      .locator("#gkHelpHoverTooltip")
+      .waitFor({ state: "visible", timeout: 4000 });
+    const tipTxt = await dPage.locator("#gkHelpHoverTooltip").textContent();
+    if (!tipTxt || !tipTxt.includes("Shastra")) {
+      throw new Error(`Desktop hover tooltip missing expected text: ${tipTxt}`);
+    }
+    if (OUT_DIR) {
+      await dPage.screenshot({
+        path: path.join(OUT_DIR, "desktop_hover_tooltip.png"),
+        fullPage: false,
+      });
+    }
+
     await dPage.locator("#webBtnShastra").click();
     await dPage.waitForTimeout(250);
     if (OUT_DIR)
@@ -189,6 +205,28 @@ async function main() {
         path: path.join(OUT_DIR, "mobile_today_mini_ribbon.png"),
         fullPage: false,
       });
+
+    // Test Mobile subtle 'i' info button next to Saral / Shastra
+    await mPage.locator("#btnInfoRegister").click();
+    await mPage
+      .locator("#gkHelpInfoSheet")
+      .waitFor({ state: "visible", timeout: 4000 });
+    const sheetTxt = await mPage.locator("#gkHelpInfoSheet").textContent();
+    if (!sheetTxt || !sheetTxt.includes("Saral vs Shastra")) {
+      throw new Error(`Mobile info sheet missing expected text: ${sheetTxt}`);
+    }
+    if (OUT_DIR) {
+      await mPage.screenshot({
+        path: path.join(OUT_DIR, "mobile_info_sheet.png"),
+        fullPage: false,
+      });
+    }
+    await mPage
+      .locator("#gkHelpInfoSheet button", { hasText: "Got it" })
+      .click();
+    await mPage
+      .locator("#gkHelpInfoSheet")
+      .waitFor({ state: "hidden", timeout: 3000 });
 
     await mPage.locator("#mobileTodayMiniRibbon button").click();
     await mPage

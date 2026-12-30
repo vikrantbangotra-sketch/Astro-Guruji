@@ -168,3 +168,156 @@ input[type="radio"] {
   border-color: rgba(229, 197, 123, 0.48) !important;
   color: #E5C57B !important;
 }
+
+/* Contextual Hover Tooltip (Desktop) & Subtle 'i' Info Sheet (Mobile/Touch) */
+.gk-help-tooltip.hidden,
+.gk-help-sheet-backdrop.hidden {
+  display: none !important;
+}
+
+.gk-help-tooltip {
+  position: fixed;
+  z-index: 9999;
+  max-width: 280px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(26, 34, 52, 0.97), rgba(12, 17, 28, 0.98));
+  border: 1px solid rgba(232, 206, 142, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 28px rgba(0, 0, 0, 0.52);
+  color: #F3EFE6;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.gk-help-tooltip-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #E8CE8E;
+  margin-bottom: 3px;
+  line-height: 1.3;
+}
+
+.gk-help-tooltip-body {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #E2E8F0;
+}
+
+.gk-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 999px;
+  background: linear-gradient(160deg, rgba(32, 42, 62, 0.92), rgba(15, 20, 32, 0.95));
+  border: 1px solid rgba(232, 206, 142, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.32);
+  color: #E8CE8E;
+  font-size: 0.875rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.gk-info-btn:hover {
+  border-color: rgba(232, 206, 142, 0.78);
+  background: rgba(232, 206, 142, 0.16);
+}
+
+body.ui-soft .gk-info-btn {
+  background: rgba(9, 114, 148, 0.12);
+  border-color: rgba(9, 114, 148, 0.45);
+  color: #054E68;
+}
+
+.gk-help-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: rgba(7, 10, 16, 0.68);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+}
+
+@media (min-width: 640px) {
+  .gk-help-sheet-backdrop {
+    align-items: center;
+  }
+}
+
+.gk-help-sheet-card {
+  width: 100%;
+  max-width: 400px;
+  border-radius: 20px;
+  padding: 20px;
+  background: linear-gradient(160deg, rgba(26, 34, 52, 0.98), rgba(12, 17, 28, 0.99));
+  border: 1px solid rgba(232, 206, 142, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 44px rgba(0, 0, 0, 0.6);
+  color: #F3EFE6;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gk-help-sheet-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gk-help-sheet-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(232, 206, 142, 0.16);
+  border: 1px solid rgba(232, 206, 142, 0.45);
+  color: #E8CE8E;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.gk-help-sheet-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #E8CE8E;
+}
+
+.gk-help-sheet-body {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #F3EFE6;
+}
+
+.gk-help-sheet-close {
+  align-self: flex-end;
+  min-height: 44px;
+  padding: 8px 20px;
+  border-radius: 12px;
+  background: #E5C57B;
+  color: #14110A;
+  border: 1px solid #E5C57B;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gk-help-tooltip {
+    transition: none;
+  }
+}

@@ -458,24 +458,24 @@
 
     <!-- Right Controls -->
     <div class="flex items-center gap-2 shrink-0">
-      <div class="bento-well p-1 hidden xl:flex items-center gap-1" role="group" aria-label="Text Size">
-        <button type="button" data-text-scale-btn="standard" class="btn-ghost text-scale-btn is-active px-2 py-1 rounded-lg" style="font-size:0.875rem;" title="Standard text size (100%)">A</button>
-        <button type="button" data-text-scale-btn="comfort" class="btn-ghost text-scale-btn px-2 py-1 rounded-lg" style="font-size:0.9375rem;" title="Comfort text size (112%)">A+</button>
-        <button type="button" data-text-scale-btn="large" class="btn-ghost text-scale-btn px-2 py-1 rounded-lg" style="font-size:1rem;" title="Large text size (125%)">A++</button>
+      <div class="bento-well p-1 hidden xl:flex items-center gap-1" role="group" aria-label="Text Size" data-help-title="Reader Size" data-help="Adjust text size across Gajkesari (Standard 100%, Comfort 112%, or Large 125%) for effortless reading.">
+        <button type="button" data-text-scale-btn="standard" class="btn-ghost text-scale-btn is-active px-2 py-1 rounded-lg" style="font-size:0.875rem;">A</button>
+        <button type="button" data-text-scale-btn="comfort" class="btn-ghost text-scale-btn px-2 py-1 rounded-lg" style="font-size:0.9375rem;">A+</button>
+        <button type="button" data-text-scale-btn="large" class="btn-ghost text-scale-btn px-2 py-1 rounded-lg" style="font-size:1rem;">A++</button>
       </div>
       <div class="bento-well p-1 flex items-center gap-1 text-xs">
-        <button type="button" id="webBtnSaral" class="btn-ghost is-active px-2.5 py-1 rounded-lg text-xs">Saral</button>
-        <button type="button" id="webBtnShastra" class="btn-ghost px-2.5 py-1 rounded-lg text-xs">Shastra</button>
+        <button type="button" id="webBtnSaral" class="btn-ghost is-active px-2.5 py-1 rounded-lg text-xs" data-help-title="Saral (Simple Mode)" data-help="Warm everyday language with zero Sanskrit jargon. Best for quick, clear practical guidance.">Saral</button>
+        <button type="button" id="webBtnShastra" class="btn-ghost px-2.5 py-1 rounded-lg text-xs" data-help-title="Shastra (Classical Mode)" data-help="Full classical reasoning showing planets, houses, yogas, Nakshatras, and exact Vedic text citations.">Shastra</button>
       </div>
-      <button type="button" id="webActivePersonPill" onclick="openWebAccountModal()" class="btn-ghost hidden md:flex items-center gap-1.5 px-3 h-9 text-xs">
+      <button type="button" id="webActivePersonPill" onclick="openWebAccountModal()" class="btn-ghost hidden md:flex items-center gap-1.5 px-3 h-9 text-xs" data-help-title="Active Birth Profile" data-help="Switch between your own birth chart and up to 4+ saved family or close one profiles.">
         <span data-sg="profile" data-sg-size="15"></span>
         <span id="webActivePersonName">No Profile</span>
       </button>
-      <button type="button" id="webAccountBtn" onclick="openWebAccountModal()" class="btn-ghost flex items-center gap-1.5 px-3 h-9 text-xs">
+      <button type="button" id="webAccountBtn" onclick="openWebAccountModal()" class="btn-ghost flex items-center gap-1.5 px-3 h-9 text-xs" data-help-title="Account & Cloud Sync" data-help="Sign in to sync your saved profiles, palm descriptors, and home Vastu maps securely across phone and desktop.">
         <span data-sg="cloud" data-sg-size="15" class="gold"></span>
         <span id="webAccountLabel">Guest</span>
       </button>
-      <button type="button" id="btnToggleRightRail" class="btn-ghost hidden lg:flex items-center justify-center w-9 h-9" title="Toggle Companion Rail">
+      <button type="button" id="btnToggleRightRail" class="btn-ghost hidden lg:flex items-center justify-center w-9 h-9" aria-label="Toggle Companion Rail" data-help-title="Companion Panel" data-help="Show or hide the side panel with live Panchang, quick Guru Ji chat, and phone QR link.">
         <span data-sg="panel" data-sg-size="16"></span>
       </button>
     </div>
@@ -675,10 +675,10 @@
           <div class="xl:col-span-6 bento-card p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="bento-well p-1 flex items-center gap-1 text-xs">
-                <button type="button" id="wkNorth" class="btn-ghost is-active px-3 py-1 rounded-lg">North</button>
-                <button type="button" id="wkSouth" class="btn-ghost px-3 py-1 rounded-lg">South</button>
+                <button type="button" id="wkNorth" class="btn-ghost is-active px-3 py-1 rounded-lg" data-help-title="North Indian Chart" data-help="Diamond chart style where the 1st House (Self) always sits at the top center.">North</button>
+                <button type="button" id="wkSouth" class="btn-ghost px-3 py-1 rounded-lg" data-help-title="South Indian Chart" data-help="Square chart style where zodiac signs stay in fixed boxes and your Rising Sign is marked with a diagonal line.">South</button>
               </div>
-              <select id="wkVarga" class="field-input w-auto text-xs py-1.5">
+              <select id="wkVarga" class="field-input w-auto text-xs py-1.5" data-help-title="Divisional Charts (Vargas)" data-help="Zoom into specific life areas: D1 is your overall birth chart, D9 focuses on partnerships and inner strength, and D10 focuses on career.">
                 <option value="D1">D1 · Birth Chart (Rasi)</option>
                 <option value="D9">D9 · Navamsa</option>
                 <option value="D10">D10 · Dasamsa</option>
@@ -782,7 +782,7 @@
                   <option value="western">Western (Cheiro / Benham)</option>
                 </select>
               </div>
-              <label class="flex items-center gap-2 text-xs muted mt-5 cursor-pointer">
+              <label class="flex items-center gap-2 text-xs muted mt-5 cursor-pointer" data-help-title="Combine Palm + Birth Chart" data-help="Cross checks your traced palm creases with your Vedic birth chart for a combined reading. Raw photos stay strictly on your device.">
                 <input id="wpCombined" type="checkbox" />
                 <span>Combine with Birth Chart</span>
               </label>
@@ -1170,6 +1170,7 @@
     </div>
   </div>
 
+  <script src="/static/vendor/help_tips.js"></script>
   <script src="/static/vendor/muhurat_clock.js"></script>
   <script>
     const SACRED_SVG = {
