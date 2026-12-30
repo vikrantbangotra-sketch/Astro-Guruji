@@ -1641,15 +1641,18 @@ async def muhurta_api(request: Request):
     body, err = await _read_json_obj(request)
     if err:
         return err
-    now_local = dt.datetime.now()
-    date_s = str(body.get("date") or now_local.strftime("%Y-%m-%d"))
-    time_s = str(body.get("time") or now_local.strftime("%H:%M"))
     try:
+        # "tz" says how to read date/time: a number is a UTC offset (e.g. the browser's), null means
+        # "already in the city's local time". The engine always answers in the city's own time.
+        tz_val = float(body["tz"]) if body.get("tz") is not None else (None if "tz" in body else 5.5)
+        now_at_tz = dt.datetime.now(dt.UTC).replace(tzinfo=None) + dt.timedelta(hours=tz_val if tz_val is not None and abs(tz_val) <= 14 else 5.5)
+        date_s = str(body.get("date") or now_at_tz.strftime("%Y-%m-%d"))
+        time_s = str(body.get("time") or now_at_tz.strftime("%H:%M"))
         return await anyio.to_thread.run_sync(
             lambda: cc.compute_muhurta(
                 date_str=date_s,
                 time_str=time_s,
-                tz_hours=float(body.get("tz", 5.5)),
+                tz_hours=tz_val,
                 lat=float(body["lat"]) if body.get("lat") is not None else None,
                 lon=float(body["lon"]) if body.get("lon") is not None else None,
                 city=str(body.get("city") or "Delhi"),
@@ -1660,6 +1663,8 @@ async def muhurta_api(request: Request):
         )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
+    except (TypeError, OverflowError):
+        return JSONResponse({"error": "Invalid date, time, time zone or coordinates."}, status_code=400)
 
 
 @api.post("/api/palm/scan")

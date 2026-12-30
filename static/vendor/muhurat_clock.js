@@ -284,7 +284,15 @@
     const hSub = document.createElement("div");
     hSub.className = "text-xs";
     hSub.style.color = "var(--ink-muted, #B8C4D6)";
-    hSub.textContent = `${muhuratData.place || "Delhi"} · Sunrise ${lm.sunrise_str || "—"} · Sunset ${lm.sunset_str || "—"}`;
+    // All times come back in the city's own civil time. Say so when the viewer is in another time zone.
+    const viewerTz = -new Date().getTimezoneOffset() / 60.0;
+    const placeTimeNote =
+      typeof muhuratData.tz === "number" &&
+      muhuratData.tz_label &&
+      Math.abs(muhuratData.tz - viewerTz) > 0.01
+        ? ` · ${muhuratData.place || "City"} local time (${muhuratData.tz_label})`
+        : "";
+    hSub.textContent = `${muhuratData.place || "Delhi"} · Sunrise ${lm.sunrise_str || "—"} · Sunset ${lm.sunset_str || "—"}${placeTimeNote}`;
     titleWrap.appendChild(hTitle);
     titleWrap.appendChild(hSub);
     topRow.appendChild(titleWrap);

@@ -426,12 +426,16 @@ def _deterministic_mcp_agent(question, register, chart_data, city, palm_payload,
         elif re.search(r"\b(doctor|surgery|medical|hospital)\b", q_low):
             act = "medical"
 
-        target_dt = dt.datetime.now() + (dt.timedelta(days=1) if "tomorrow" in q_low else dt.timedelta(days=0))
+        # Send the current instant in UTC; the engine converts it to the city's own local time.
+        # "Tomorrow" is asked for as 09:00 city-local time (tz None) on the next calendar day.
+        now_utc = dt.datetime.now(dt.UTC).replace(tzinfo=None)
+        is_tomorrow = "tomorrow" in q_low
+        target_dt = now_utc + dt.timedelta(days=1, hours=5.5) if is_tomorrow else now_utc
         m_args = {
             "date": target_dt.strftime("%Y-%m-%d"),
-            "time": "09:00" if "tomorrow" in q_low else target_dt.strftime("%H:%M"),
+            "time": "09:00" if is_tomorrow else target_dt.strftime("%H:%M"),
             "city": city or "Delhi",
-            "tz": 5.5,
+            "tz": None if is_tomorrow else 0.0,
             "activity": act,
             "natal_moon_lon": natal_moon_lon,
         }

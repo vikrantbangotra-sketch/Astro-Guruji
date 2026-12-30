@@ -49,7 +49,7 @@ MCP_TOOLS = [
                 "date": {"type": "string", "description": "Target date YYYY-MM-DD"},
                 "time": {"type": "string", "description": "Query time HH:MM"},
                 "city": {"type": "string", "description": "City name"},
-                "tz": {"type": "number"},
+                "tz": {"type": "number", "description": "UTC offset in hours of the supplied date and time; results are returned in the city's own local time"},
                 "lat": {"type": "number"},
                 "lon": {"type": "number"},
                 "activity": {
@@ -187,11 +187,13 @@ def _tool_cast_chart(args):
 
 
 def _tool_compute_muhurta(args):
-    now_local = dt.datetime.now()
+    # "tz" says how to read date/time: a number is a UTC offset, null means the city's own local time.
+    tz_val = float(args["tz"]) if args.get("tz") is not None else (None if "tz" in args else 5.5)
+    now_at_tz = dt.datetime.now(dt.UTC).replace(tzinfo=None) + dt.timedelta(hours=tz_val if tz_val is not None and abs(tz_val) <= 14 else 5.5)
     return cc.compute_muhurta(
-        date_str=str(args.get("date") or now_local.strftime("%Y-%m-%d")),
-        time_str=str(args.get("time") or now_local.strftime("%H:%M")),
-        tz_hours=float(args.get("tz", 5.5)),
+        date_str=str(args.get("date") or now_at_tz.strftime("%Y-%m-%d")),
+        time_str=str(args.get("time") or now_at_tz.strftime("%H:%M")),
+        tz_hours=tz_val,
         lat=float(args["lat"]) if args.get("lat") is not None else None,
         lon=float(args["lon"]) if args.get("lon") is not None else None,
         city=str(args.get("city") or "Delhi"),

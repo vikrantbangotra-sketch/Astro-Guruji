@@ -285,6 +285,52 @@ CITIES = {
     "zurich": (47.3769, 8.5417), "amsterdam": (52.3676, 4.9041), "johannesburg": (-26.2041, 28.0473),
 }
 
+# Civil time zone of each gazetteer city that is not on Indian Standard Time: (IANA zone, standard
+# UTC offset in hours). The IANA zone gives daylight-saving-correct offsets; the standard offset is
+# the fallback when the zone database is unavailable. Every other gazetteer city is in India (UTC+5:30).
+CITY_TIMEZONES = {
+    "kathmandu": ("Asia/Kathmandu", 5.75), "colombo": ("Asia/Colombo", 5.5), "dhaka": ("Asia/Dhaka", 6.0),
+    "london": ("Europe/London", 0.0), "new york": ("America/New_York", -5.0),
+    "san francisco": ("America/Los_Angeles", -8.0), "los angeles": ("America/Los_Angeles", -8.0),
+    "chicago": ("America/Chicago", -6.0), "toronto": ("America/Toronto", -5.0),
+    "vancouver": ("America/Vancouver", -8.0), "dubai": ("Asia/Dubai", 4.0), "abu dhabi": ("Asia/Dubai", 4.0),
+    "singapore": ("Asia/Singapore", 8.0), "kuala lumpur": ("Asia/Kuala_Lumpur", 8.0), "tokyo": ("Asia/Tokyo", 9.0),
+    "hong kong": ("Asia/Hong_Kong", 8.0), "sydney": ("Australia/Sydney", 10.0), "melbourne": ("Australia/Melbourne", 10.0),
+    "auckland": ("Pacific/Auckland", 12.0), "paris": ("Europe/Paris", 1.0), "berlin": ("Europe/Berlin", 1.0),
+    "zurich": ("Europe/Zurich", 1.0), "amsterdam": ("Europe/Amsterdam", 1.0),
+    "johannesburg": ("Africa/Johannesburg", 2.0),
+}
+_INDIA_TIMEZONE = ("Asia/Kolkata", 5.5)
+
+
+def city_utc_offset(city_key, utc_dt):
+    """UTC offset in hours of a gazetteer city at the given UTC instant (naive datetime)."""
+    zone_name, std_offset = CITY_TIMEZONES.get(city_key, _INDIA_TIMEZONE)
+    try:
+        from zoneinfo import ZoneInfo
+
+        off = utc_dt.replace(tzinfo=dt.UTC).astimezone(ZoneInfo(zone_name)).utcoffset()
+        return off.total_seconds() / 3600.0
+    except Exception:
+        return std_offset
+
+
+def format_utc_offset(tz_hours):
+    total_min = int(round(abs(tz_hours) * 60))
+    return f"UTC{'+' if tz_hours >= 0 else '-'}{total_min // 60:02d}:{total_min % 60:02d}"
+
+
+def _parse_date_time(date_str, time_str):
+    try:
+        y, m, d = [int(x) for x in str(date_str).split("-")]
+        hh, mm = [int(x) for x in str(time_str).split(":")[:2]]
+        if not (0 <= hh <= 23 and 0 <= mm <= 59):
+            raise ValueError
+        return dt.datetime(y, m, d, hh, mm)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Date must be YYYY-MM-DD and time must be HH:MM (00:00 to 23:59).") from exc
+
+
 NAK_SPAN = 13.0 + 20.0 / 60.0  # 13.333333333333334 degrees
 
 # ----------------------------- Built-in Ephemeris Fallback -----------------------------
@@ -2097,7 +2143,15 @@ def compute_muhurta(
     ayanamsa="lahiri",
     natal_moon_lon=None,
 ):
-    """Compute Panchang-based Muhurat windows, Dosha Kala, Hora, Abhijit, and personal Tarabala/Chandra Shuddhi."""
+    """Compute Panchang-based Muhurat windows, Dosha Kala, Hora, Abhijit, and personal Tarabala/Chandra Shuddhi.
+
+    For a gazetteer city the result is always computed and expressed in that city's own civil time,
+    because the Vedic weekday, Rahu Kaal and hora lords belong to the place, not to the viewer.
+    `tz_hours` only says how to read the supplied date and time:
+      - a number: they are in that UTC offset (for example the browser's) and are converted to the city's time;
+      - None: they are already in the city's local time.
+    When only lat/lon are given there is no city time zone to look up, so `tz_hours` is used as is (default 5.5).
+    """
     raw_act = str(activity or "general").strip().lower()
     if raw_act in DECLINED_MUHURTA_ACTIVITIES:
         decl = DECLINED_MUHURTA_ACTIVITIES[raw_act]
@@ -2119,23 +2173,52 @@ def compute_muhurta(
             ],
         }
 
+    requested_tz = tz_hours
+    if tz_hours is not None and not (-14.0 <= float(tz_hours) <= 14.0):
+        raise ValueError("Time zone offset must be between -14 and +14 hours.")
+    tz_source = "request"
     if lat is not None and lon is not None:
+        if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+            raise ValueError("Latitude must be within -90..90 and longitude within -180..180.")
         place_label = city or f"{lat:.2f}, {lon:.2f}"
+        if tz_hours is None:
+            tz_hours = 5.5
+        _parse_date_time(date_str, time_str)
     elif city:
         key = city.strip().lower()
         if key not in CITIES:
             raise ValueError(f"City '{city}' not in gazetteer; supply lat and lon.")
         lat, lon = CITIES[key]
         place_label = city.strip().title()
+        given_dt = _parse_date_time(date_str, time_str)
+        try:
+            if tz_hours is None:
+                # Date and time are already city-local; find the offset in force around that moment.
+                approx_utc = given_dt - dt.timedelta(hours=CITY_TIMEZONES.get(key, _INDIA_TIMEZONE)[1])
+                tz_hours = city_utc_offset(key, approx_utc)
+            else:
+                utc_dt = given_dt - dt.timedelta(hours=float(tz_hours))
+                place_tz = city_utc_offset(key, utc_dt)
+                if abs(place_tz - float(tz_hours)) > 1e-9:
+                    local_dt = utc_dt + dt.timedelta(hours=place_tz)
+                    date_str = local_dt.strftime("%Y-%m-%d")
+                    time_str = local_dt.strftime("%H:%M")
+                tz_hours = place_tz
+        except OverflowError as exc:
+            raise ValueError("Date is outside the supported range.") from exc
+        tz_source = "city"
     else:
         raise ValueError("Provide lat/lon or a city in the gazetteer.")
+    tz_hours = float(tz_hours)
 
     if abs(lat) > 66.5:
         # Still check solar solver, which handles polar day/night explicitly
         pass
 
     y, m, d = [int(x) for x in date_str.split("-")]
-    hh, mm = [int(x) for x in time_str.split(":")]
+    hh, mm = [int(x) for x in time_str.split(":")[:2]]
+    if not (2 <= y <= 9998):
+        raise ValueError("Date is outside the supported range.")
     query_date = dt.date(y, m, d)
     query_ut = (hh + mm / 60.0) - tz_hours
     query_jd = _julday_fallback(y, m, d, query_ut) if not HAS_SWISSEPH else swe.julday(y, m, d, query_ut)
@@ -2686,6 +2769,9 @@ def compute_muhurta(
         "lat": lat,
         "lon": lon,
         "tz": tz_hours,
+        "tz_label": format_utc_offset(tz_hours),
+        "tz_source": tz_source,
+        "requested_tz": requested_tz,
         "query_date": date_str,
         "query_time": time_str,
         "vedic_date": vedic_date.isoformat(),
