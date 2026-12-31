@@ -45,6 +45,7 @@ PY_MODULES = [
     "llm_proxy.py",
     "mcp_server.py",
     "scripts/cast_chart.py",
+    "scripts/matchmaking_engine.py",
     "scripts/palm_vision.py",
     "scripts/hastarekha_rules.py",
     "scripts/vastu_engine.py",
@@ -120,12 +121,19 @@ def step_dockerfile_completeness():
     assert os.path.isfile(acc_css) and os.path.getsize(acc_css) > 1000, "Missing static/css/accessibility.css"
     sanc_css = os.path.join(ROOT, "static", "css", "sanctum.css")
     assert os.path.isfile(sanc_css) and os.path.getsize(sanc_css) > 1000, "Missing static/css/sanctum.css"
+    fluid_css = os.path.join(ROOT, "static", "css", "fluidic_sanctum.css")
+    assert os.path.isfile(fluid_css) and os.path.getsize(fluid_css) > 1000, "Missing static/css/fluidic_sanctum.css"
+    mp_model = os.path.join(ROOT, "static", "vendor", "mediapipe", "hand_landmarker.task")
+    assert os.path.isfile(mp_model) and os.path.getsize(mp_model) > 5_000_000, "Missing self-hosted MediaPipe hand_landmarker.task"
     sanc_dir = os.path.join(ROOT, "static", "assets", "sanctum")
     for art in (
         "guruji_meditating.webp", "guruji_walking.webp",
         "graha_sun.webp", "graha_moon.webp", "graha_mars.webp",
         "graha_mercury.webp", "graha_jupiter.webp", "graha_venus.webp",
         "graha_saturn.webp", "graha_rahu.webp", "graha_ketu.webp",
+        "palm_cosmic_hero.webp",
+        "palm_cosmic_hero_female.webp",
+        "gajkesari_logo_cosmic.webp",
     ):
         ap = os.path.join(sanc_dir, art)
         assert os.path.isfile(ap) and os.path.getsize(ap) > 5000, f"Missing Sanctum artwork: {art}"
@@ -146,8 +154,18 @@ def step_frontend_js_and_sync():
             "  new Function(m[1]);"
             "}"
             "new Function(fs.readFileSync('static/vendor/muhurat_clock.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/muhurat_elastic_clock.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/celestial_icons.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/sanctum_webgl.js','utf8'));"
             "new Function(fs.readFileSync('static/vendor/help_tips.js','utf8'));"
             "new Function(fs.readFileSync('static/vendor/kundali_clarity.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/kundali_formation.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/milan_cosmic_stage.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/kundali_milan.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/palm_landmarks.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/palm_studio.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/vastu_cosmic.js','utf8'));"
+            "new Function(fs.readFileSync('static/vendor/gajkesari_brand.js','utf8'));"
             "new Function(fs.readFileSync('static/vendor/cosmic_canvas.js','utf8'));"
         )
         subprocess.run([node_bin, "-e", js_check], cwd=ROOT, check=True)
@@ -207,7 +225,11 @@ def step_live_8_modules():
         assert st_art == 200 and raw_art[:4] == b"RIFF", f"Sanctum WebP asset failed: {st_art}"
         assert _req("GET", "/static/assets/sanctum/app.py")[0] == 404
         assert _req("GET", "/static/css/sanctum.css")[0] == 200
+        assert _req("GET", "/static/css/fluidic_sanctum.css")[0] == 200
         assert _req("GET", "/static/vendor/cosmic_canvas.js")[0] == 200
+        assert _req("GET", "/static/vendor/sanctum_webgl.js")[0] == 200
+        assert _req("GET", "/static/vendor/celestial_icons.js")[0] == 200
+        assert _req("GET", "/static/vendor/muhurat_elastic_clock.js")[0] == 200
 
         st, _, raw = _req("POST", "/api/auth/register", {"email": "spoof_admin@example.com", "password": "Password123!", "display_name": "Admin Candidate"})
         assert st == 200

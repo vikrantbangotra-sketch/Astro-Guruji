@@ -5,62 +5,57 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gajkesari · Privacy, Terms, Refund &amp; Grievance Notice</title>
   <link rel="stylesheet" href="/static/css/accessibility.css" />
+  <link rel="stylesheet" href="/static/css/fluidic_sanctum.css?v=20261231q" />
   <style>
-    :root {
-      --bg: #0D1016;
-      --surface: #141923;
-      --border: rgba(229, 197, 123, 0.18);
-      --text: #EEF2F7;
-      --muted: #B8C4D6;
-      --gold: #E5C57B;
-    }
+    :root { --font-display: "Palatino Linotype", "Book Antiqua", "Georgia", serif; }
     * { box-sizing: border-box; }
-    body, code, a, h1, h2, p, li {
-      font-family: "Palatino Linotype", "Book Antiqua", "Georgia", serif !important;
-    }
     body {
       margin: 0;
-      background: var(--bg);
-      color: var(--text);
+      background: var(--fl-bg);
+      color: var(--fl-ink);
+      font-family: var(--fl-font-ui);
       line-height: 1.65;
     }
     header {
-      border-bottom: 1px solid var(--border);
-      background: rgba(13, 16, 22, 0.94);
       position: sticky;
       top: 0;
-      padding: 16px 24px;
+      z-index: 10;
+      padding: 14px clamp(18px, 3vw, 48px);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
     }
-    a { color: var(--gold); text-decoration: none; }
+    a { color: var(--fl-gold); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    nav { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; }
-    main { max-width: 68ch; margin: 0 auto; padding: 32px 24px 64px; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 14px; }
+    main { position: relative; z-index: 2; max-width: 74ch; margin: 0 auto; padding: 32px 24px 64px; }
     section {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 24px 28px;
+      padding: 26px 30px;
       margin-bottom: 24px;
     }
-    h1 { font-size: 1.65rem; margin: 0 0 10px; color: var(--gold); }
-    h2 { font-size: 1.25rem; margin: 0 0 12px; color: var(--gold); }
-    p, li { color: var(--text); font-size: 1.0625rem; line-height: 1.7; }
-    .muted { color: var(--muted); font-size: 0.9375rem; }
+    h1 { font-size: 1.75rem; margin: 0 0 10px; }
+    h2 { font-size: 1.3rem; margin: 0 0 12px; }
+    p, li { font-size: 1.03125rem; line-height: 1.7; }
+    .muted { font-size: 0.9375rem; }
     ul { padding-left: 20px; }
   </style>
 </head>
-<body>
+<body class="fluidic-legal">
+  <canvas id="sanctumStarCanvas" aria-hidden="true"></canvas>
   <header>
-    <div><a href="/" style="font-weight: 600; font-size: 17px;">Gajkesari</a> <span class="muted">· Legal &amp; DPDP Notice</span></div>
-    <nav>
+    <a href="/" class="gk-brand-lockup">
+      <span data-gk-brand-emblem data-gk-size="mobile-top"></span>
+      <span><span class="gk-brand-wordmark is-mobile-top">Gajkesari</span> <span class="muted">· Legal &amp; DPDP Notice</span></span>
+    </a>
+    <nav class="shared-cosmic-nav">
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms</a>
       <a href="/refund">Refunds</a>
-      <a href="/contact">Grievance &amp; Contact</a>
+      <a href="/contact">Contact</a>
+      <a href="/acharya">Acharyas</a>
+      <button type="button" data-sanctum-theme-toggle class="fluidic-chip" style="padding:6px 14px;font-size:0.875rem;"><span data-theme-label>Midnight</span></button>
       <a href="/">Back to App</a>
     </nav>
   </header>
@@ -103,8 +98,14 @@
       </ul>
     </section>
   </main>
+  <script src="/static/vendor/sanctum_webgl.js"></script>
+  <script src="/static/vendor/gajkesari_brand.js?v=20261231q"></script>
+  <script src="/static/vendor/cosmic_canvas.js"></script>
   <script>
     (function () {
+      if (window.GajkesariSanctum && window.GajkesariSanctum.initSanctumRuntime) {
+        window.GajkesariSanctum.initSanctumRuntime();
+      }
       var p = (window.location.pathname || "").replace(/^\//, "").toLowerCase();
       if (p && document.getElementById(p)) {
         document.getElementById(p).scrollIntoView({ behavior: "instant" });

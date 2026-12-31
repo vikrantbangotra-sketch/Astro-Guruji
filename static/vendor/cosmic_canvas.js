@@ -339,6 +339,48 @@
   }
 
   let _starCtrl = null;
+  const _guruOrbCtrls = [];
+
+  function upgradeGuruStages(root) {
+    if (!global.GajkesariWebGL || !global.GajkesariWebGL.mountGuruSingularityOrb) {
+      return;
+    }
+    const scope = root || document;
+    scope.querySelectorAll("[data-guru-stage]").forEach((stage) => {
+      if (stage.dataset.fluidicOrbMounted) return;
+      stage.dataset.fluidicOrbMounted = "1";
+      const kind = stage.getAttribute("data-guru-stage") || "desktop";
+      const isCompact = kind === "rail" || kind === "dock" || kind === "mini";
+      const existingImg = stage.querySelector("img");
+      if (existingImg) {
+        // Keep image hidden for backwards asset check while 3D living energy takes center stage
+        existingImg.style.display = "none";
+      }
+      const rect = stage.getBoundingClientRect();
+      const dim = Math.max(
+        isCompact ? 42 : 112,
+        Math.round(rect.width || parseFloat(stage.style.width) || (isCompact ? 46 : 150)),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.className = "guru-singularity-canvas";
+      canvas.width = dim;
+      canvas.height = dim;
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      canvas.setAttribute(
+        "aria-label",
+        "Omnipresent Guru Ji living cosmic energy. Hover to bend plasma, click to morph form.",
+      );
+      stage.classList.add("guru-singularity-wrap");
+      stage.appendChild(canvas);
+      const ctrl = global.GajkesariWebGL.mountGuruSingularityOrb(canvas, {
+        compact: isCompact,
+        interactive: !isCompact,
+        state: stage.getAttribute("data-state") || "idle",
+      });
+      _guruOrbCtrls.push(ctrl);
+    });
+  }
 
   function applySanctumTheme(theme) {
     const t = theme === "dawn" ? "dawn" : "midnight";
@@ -351,7 +393,10 @@
       lbl.textContent = t === "dawn" ? "Dawn" : "Midnight";
       btn.setAttribute("aria-pressed", t === "dawn" ? "true" : "false");
     });
-    if (_starCtrl) _starCtrl.refresh();
+    if (_starCtrl && _starCtrl.refresh) _starCtrl.refresh();
+    if (global.GajkesariMotionHub && global.GajkesariMotionHub.refreshAll) {
+      global.GajkesariMotionHub.refreshAll();
+    }
     return t;
   }
 
@@ -366,16 +411,22 @@
       lbl.textContent = m === "calm" ? "Calm" : "Living";
       btn.setAttribute("aria-pressed", m === "calm" ? "true" : "false");
     });
-    if (_starCtrl) _starCtrl.refresh();
+    if (_starCtrl && _starCtrl.refresh) _starCtrl.refresh();
+    if (global.GajkesariMotionHub && global.GajkesariMotionHub.refreshAll) {
+      global.GajkesariMotionHub.refreshAll();
+    }
     return m;
   }
 
   function setGuruState(state) {
-    const valid = ["idle", "listening", "speaking"].includes(state)
+    const valid = ["idle", "listening", "contemplating", "speaking"].includes(state)
       ? state
       : "idle";
     document.querySelectorAll("[data-guru-stage]").forEach((el) => {
       el.setAttribute("data-state", valid);
+    });
+    _guruOrbCtrls.forEach((ctrl) => {
+      if (ctrl && ctrl.setState) ctrl.setState(valid);
     });
   }
 
@@ -391,8 +442,17 @@
 
     const canvas = document.getElementById("sanctumStarCanvas");
     if (canvas && !_starCtrl) {
-      _starCtrl = mountStarfield(canvas);
+      if (global.GajkesariWebGL && global.GajkesariWebGL.mountMilkyWayNebula) {
+        _starCtrl = global.GajkesariWebGL.mountMilkyWayNebula(canvas);
+      } else {
+        _starCtrl = mountStarfield(canvas);
+      }
     }
+
+    if (global.GajkesariIcons && global.GajkesariIcons.hydrate) {
+      global.GajkesariIcons.hydrate(document);
+    }
+    upgradeGuruStages(document);
 
     document.querySelectorAll("[data-sanctum-theme-toggle]").forEach((btn) => {
       if (btn.dataset.sanctumBound) return;
@@ -420,6 +480,7 @@
     tithiToNumber,
     mountStarfield,
     renderMoonPhaseSvg,
+    upgradeGuruStages,
     applySanctumTheme,
     applySanctumMotion,
     setGuruState,

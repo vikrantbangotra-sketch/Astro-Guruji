@@ -669,13 +669,47 @@
 
       const headTop = mk("div", "gk-yoga-head-top");
       const titleCol = mk("div", "gk-yoga-title-col");
-      titleCol.appendChild(
-        mk("span", "gk-yoga-name", y.name || "Classical Yoga"),
-      );
-      if (y.subtitle) {
-        titleCol.appendChild(mk("span", "gk-yoga-sub", y.subtitle));
+
+      // Match a classical Navagraha medallion to the Yoga name for rich Fluidic Stadium Capsule identity
+      const yogaNameLower = String(y.name || "").toLowerCase();
+      let medPlanet = "jupiter";
+      if (yogaNameLower.includes("aditya") || yogaNameLower.includes("surya") || yogaNameLower.includes("vesi") || yogaNameLower.includes("vasi")) medPlanet = "sun";
+      else if (yogaNameLower.includes("chandra") || yogaNameLower.includes("sunapha") || yogaNameLower.includes("anapha") || yogaNameLower.includes("adhi")) medPlanet = "moon";
+      else if (yogaNameLower.includes("ruchaka") || yogaNameLower.includes("mangal") || yogaNameLower.includes("chandra-mangala")) medPlanet = "mars";
+      else if (yogaNameLower.includes("bhadra") || yogaNameLower.includes("budha")) medPlanet = "mercury";
+      else if (yogaNameLower.includes("malavya") || yogaNameLower.includes("shukra") || yogaNameLower.includes("lakshmi")) medPlanet = "venus";
+      else if (yogaNameLower.includes("sasa") || yogaNameLower.includes("shani")) medPlanet = "saturn";
+      else if (yogaNameLower.includes("rahu")) medPlanet = "rahu";
+      else if (yogaNameLower.includes("ketu")) medPlanet = "ketu";
+      const medSrc =
+        global.GajkesariSanctum && global.GajkesariSanctum.getGrahaArt
+          ? global.GajkesariSanctum.getGrahaArt(medPlanet)
+          : null;
+      if (medSrc) {
+        const medWrap = mk("div", "gk-yoga-head-left");
+        const img = document.createElement("img");
+        img.src = medSrc;
+        img.alt = "";
+        img.loading = "lazy";
+        img.className = "gk-yoga-medallion";
+        medWrap.appendChild(img);
+        titleCol.appendChild(
+          mk("span", "gk-yoga-name", y.name || "Classical Yoga"),
+        );
+        if (y.subtitle) {
+          titleCol.appendChild(mk("span", "gk-yoga-sub", y.subtitle));
+        }
+        medWrap.appendChild(titleCol);
+        headTop.appendChild(medWrap);
+      } else {
+        titleCol.appendChild(
+          mk("span", "gk-yoga-name", y.name || "Classical Yoga"),
+        );
+        if (y.subtitle) {
+          titleCol.appendChild(mk("span", "gk-yoga-sub", y.subtitle));
+        }
+        headTop.appendChild(titleCol);
       }
-      headTop.appendChild(titleCol);
       headTop.appendChild(mk("span", "gk-chevron", isOpen ? "⌃" : "⌄"));
       hdrBtn.appendChild(headTop);
 

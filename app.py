@@ -959,6 +959,27 @@ async def serve_static_vendor(filename: str):
     return FileResponse(fpath, media_type="application/javascript; charset=utf-8", headers={"Cache-Control": "public, max-age=86400"})
 
 
+_MEDIAPIPE_MEDIA_TYPES = {
+    ".mjs": "application/javascript; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".wasm": "application/wasm",
+    ".task": "application/octet-stream",
+}
+
+
+@api.get("/static/vendor/mediapipe/{relpath:path}")
+async def serve_mediapipe_asset(relpath: str):
+    ext = os.path.splitext(relpath)[1].lower()
+    media_type = _MEDIAPIPE_MEDIA_TYPES.get(ext)
+    if not media_type or ".." in relpath or "\\" in relpath:
+        return JSONResponse({"error": "Not found."}, status_code=404)
+    base_dir = os.path.realpath(os.path.join(ROOT_DIR, "static", "vendor", "mediapipe"))
+    target = os.path.realpath(os.path.join(base_dir, relpath))
+    if not target.startswith(base_dir + os.sep) or not os.path.isfile(target):
+        return JSONResponse({"error": "Not found."}, status_code=404)
+    return FileResponse(target, media_type=media_type, headers={"Cache-Control": "public, max-age=604800"})
+
+
 _SANCTUM_MEDIA_TYPES = {
     ".webp": "image/webp",
     ".png": "image/png",
@@ -1653,6 +1674,33 @@ async def mcp_jsonrpc(request: Request):
     return rpc_resp
 
 
+@api.post("/api/matchmaking")
+async def matchmaking_api(request: Request):
+    """Compute deterministic Kundali Milan (36 Guna Ashtakoota, Manglik + Parihara, D1/D9 synastry, and 5 pillar synthesis)."""
+    from scripts.matchmaking_engine import compute_matchmaking
+    rl = _rate_limit_or_429(request, "matchmaking", 30, 60)
+    if rl:
+        return rl
+    body, err = await _read_json_obj(request)
+    if err:
+        return err
+    bride = body.get("bride")
+    groom = body.get("groom")
+    if not isinstance(bride, dict) or not isinstance(groom, dict):
+        return JSONResponse({"error": "Provide both 'bride' and 'groom' birth profiles."}, status_code=400)
+    ayanamsa = str(body.get("ayanamsa") or "lahiri").lower()
+    if ayanamsa not in ("lahiri", "raman", "kp"):
+        ayanamsa = "lahiri"
+    try:
+        return await anyio.to_thread.run_sync(
+            lambda: compute_matchmaking(bride=bride, groom=groom, ayanamsa=ayanamsa)
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except (TypeError, OverflowError):
+        return JSONResponse({"error": "Invalid birth date, time, or time zone for matchmaking."}, status_code=400)
+
+
 @api.post("/api/muhurta")
 async def muhurta_api(request: Request):
     rl = _rate_limit_or_429(request, "muhurta", 60, 60)
@@ -1698,6 +1746,8 @@ async def palm_scan_api(request: Request):
         return err
     image_b64 = body.get("image") or body.get("data_url") or ""
     frames_b64 = body.get("frames") if isinstance(body.get("frames"), list) else None
+    landmarks = body.get("landmarks") if "landmarks" in body else None
+    handedness = body.get("handedness") if isinstance(body.get("handedness"), str) else None
     try:
         return await anyio.to_thread.run_sync(
             lambda: pv.analyze_palm_image(
@@ -1706,6 +1756,8 @@ async def palm_scan_api(request: Request):
                 existing_palms=body.get("existing_palms") or [],
                 return_enhanced=bool(body.get("return_enhanced", True)),
                 frames_b64=frames_b64,
+                landmarks=landmarks,
+                handedness=handedness,
             )
         )
     except ValueError as exc:

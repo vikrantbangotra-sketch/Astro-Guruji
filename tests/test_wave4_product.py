@@ -59,6 +59,26 @@ def test_p1_14_p1_15_palm_right_hand_mirror_and_experimental_wording():
     assert "same palm recognized" not in cmp_res["label"].lower()
 
 
+def test_palm_vision_handles_warm_indoor_lighting_and_portrait_photo():
+    # Synthetic portrait 3:4 open hand under warm tungsten cast with clear creases
+    img = np.full((640, 480, 3), (28, 34, 48), dtype=np.uint8)
+    # Warm tungsten-shifted skin tone (slightly higher red/yellow)
+    skin = (128, 168, 224)
+    cv2.ellipse(img, (240, 380), (118, 138), 0, 0, 360, skin, -1)
+    for fx, fy, fh in [(152, 195, 118), (198, 162, 142), (246, 152, 148), (294, 174, 132), (344, 300, 92)]:
+        cv2.ellipse(img, (fx, fy), (20, fh // 2), 0, 0, 360, skin, -1)
+    # Draw crisp heart, head, life, and fate creases
+    cv2.polylines(img, [np.array([[155, 315], [210, 308], [268, 300], [322, 288]], np.int32)], False, (62, 85, 128), 3)
+    cv2.polylines(img, [np.array([[152, 355], [210, 364], [272, 376], [318, 388]], np.int32)], False, (58, 80, 124), 3)
+    cv2.polylines(img, [np.array([[312, 336], [278, 382], [266, 438], [268, 496]], np.int32)], False, (58, 80, 124), 3)
+    cv2.polylines(img, [np.array([[238, 492], [236, 424], [235, 352], [234, 300]], np.int32)], False, (68, 92, 136), 2)
+    res = pv.analyze_palm_image(image_b64=_b64_png(img), side="right")
+    assert res["quality"] in ("ok", "partial")
+    assert len(res["findings"]) >= 2
+    assert len(res["overlay_lines"]) >= 2
+    assert res["biometric_signature"] is not None
+
+
 def test_p1_24_vastu_location_vs_facing_mode_split():
     # Sofa host seated facing North (0 deg) must be LOCKED in facing mode (not far!)
     f_res = ve.evaluate_vastu_heading("sofa_seating", 0.0, mode="facing")

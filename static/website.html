@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/css/tailwind.min.css" />
   <link rel="stylesheet" href="/static/css/accessibility.css" />
   <link rel="stylesheet" href="/static/css/sanctum.css" />
+  <link rel="stylesheet" href="/static/css/fluidic_sanctum.css?v=20261231q" />
   <style>
     :root {
       --bg-canvas: #0B0E14;
@@ -207,6 +208,15 @@
       #leftNavRail { position: static; }
       #mobileSwitchBanner { display: flex; }
     }
+    @media (min-width: 1280px) {
+      .xl-sticky-card {
+        position: sticky;
+        top: 6rem;
+      }
+    }
+    #wgAnswerBox > div, #wgAnswerBox p, #wgAnswerBox li {
+      max-width: 72ch;
+    }
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; animation: none !important; }
     }
@@ -249,13 +259,11 @@
 
     <!-- Top Edge Brand Header -->
     <header class="relative z-10 w-full max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/10">
-      <div class="flex items-center gap-4">
-        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0" style="background: rgba(13,16,22,0.92); border: 1px solid rgba(229,197,123,0.48); box-shadow: 0 0 28px rgba(229,197,123,0.12);">
-          <span data-sg="home" data-sg-size="28" class="gold"></span>
-        </div>
+      <div class="gk-brand-lockup">
+        <span data-gk-brand-emblem data-gk-size="hero"></span>
         <div>
-          <div class="text-2xl sm:text-3xl font-semibold tracking-tight leading-none">Gajkesari</div>
-          <div class="text-xs sm:text-sm muted mt-1">thegajakesari.com · Classical Jyotisha, Hastarekha &amp; Vastu</div>
+          <div class="gk-brand-wordmark is-hero">Gajkesari</div>
+          <div class="gk-brand-sub mt-1">thegajakesari.com · Classical Jyotisha, Hastarekha &amp; Vastu</div>
         </div>
       </div>
       <div class="flex items-center gap-2.5 flex-wrap">
@@ -272,17 +280,17 @@
     <!-- Main Organic Two Column Stage -->
     <div class="relative z-10 w-full max-w-[1440px] mx-auto my-auto py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-16 items-center">
       <!-- Left Editorial Column -->
-      <div class="lg:col-span-7 space-y-8">
-        <div class="flex flex-col sm:flex-row sm:items-center gap-5 max-w-2xl">
-          <div data-guru-stage="gateway" data-state="idle" class="guruji-sanctum-stage sanctum-float" style="width:118px;height:118px;">
-            <img src="/static/assets/sanctum/guruji_meditating.webp" alt="Guru Ji meditating Vedic Rishi with golden Enso halo" class="guruji-portrait-img" />
+      <div class="lg:col-span-7 space-y-7">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-6 max-w-3xl">
+          <div data-guru-stage="gateway" data-state="idle" class="guruji-sanctum-stage shrink-0" style="width:200px;height:200px;">
+            <img src="/static/assets/sanctum/guruji_meditating.webp" alt="Guru Ji cosmic energy" class="guruji-portrait-img" />
           </div>
           <div class="space-y-3 min-w-0 flex-1">
             <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium gold tracking-wide uppercase">
-              <span data-sg="sparkles" data-sg-size="15"></span>
+              <span data-sg="sparkles" data-sg-size="16"></span>
               <span>Deterministic Sidereal Astronomy</span>
             </div>
-            <h1 class="text-2xl sm:text-4xl font-semibold leading-tight tracking-tight sanctum-gold-text">
+            <h1 class="text-3xl sm:text-5xl font-semibold leading-tight tracking-tight sanctum-gold-text" style="font-family:var(--fl-font-display);">
               Calm, deterministic Vedic wisdom built for everyday clarity.
             </h1>
             <p class="text-base sm:text-lg muted leading-relaxed max-w-xl">
@@ -291,63 +299,71 @@
           </div>
         </div>
 
-        <!-- Live Panchang & Muhurat Strip -->
-        <div class="bento-card p-5 sm:p-6 space-y-4 max-w-2xl" style="background: rgba(17,22,34,0.82); backdrop-filter: blur(12px);">
+        <!-- Unboxed Live Panchang & Enlarged Round Stat Strip -->
+        <div class="fluidic-unboxed space-y-4 max-w-3xl">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 text-xs sm:text-sm font-medium gold">
-              <span data-sg="muhurat" data-sg-size="17"></span>
+              <span data-sg="muhurat" data-sg-size="22"></span>
               <span>Live Today's Panchang · Delhi</span>
             </div>
             <span class="text-xs muted">Updated in real time</span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-sm">
-            <div class="bento-well p-3.5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            <div class="bento-well px-4 py-3">
               <div class="text-xs muted">Tithi</div>
               <div id="gwTithi" class="font-medium mt-1">Loading</div>
             </div>
-            <div class="bento-well p-3.5">
+            <div class="bento-well px-4 py-3">
               <div class="text-xs muted">Nakshatra</div>
               <div id="gwStar" class="font-medium mt-1">Loading</div>
             </div>
-            <div class="bento-well p-3.5">
+            <div class="bento-well px-4 py-3">
               <div class="text-xs muted">Abhijit</div>
               <div id="gwAbhijit" class="font-medium mt-1 gold tabular-nums">Loading</div>
             </div>
-            <div class="bento-well p-3.5">
+            <div class="bento-well px-4 py-3">
               <div class="text-xs muted">Rahu Kaal</div>
               <div id="gwRahu" class="font-medium mt-1 tabular-nums" style="color: var(--warn);">Loading</div>
             </div>
           </div>
         </div>
 
-        <!-- 4 Elevated Feature Pillars -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-w-2xl">
-          <div class="gw-feature-card p-4 flex items-start gap-3">
-            <span data-sg="kundali" data-sg-size="20" class="gold mt-0.5"></span>
-            <div>
-              <div class="text-sm font-medium">Dual Register Charts</div>
-              <div class="text-xs sm:text-sm muted mt-0.5">Switch between Saral clarity and Shastra proof anytime.</div>
+        <!-- 4 Fluid Stadium Pillar Capsules (Doubled Celestial Icons!) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-3xl">
+          <div class="fluidic-capsule-row">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <span data-sg="kundali" data-sg-size="36" class="gold shrink-0"></span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold">Dual Register Charts</div>
+                <div class="text-xs muted truncate">Saral clarity and Shastra proof anytime</div>
+              </div>
             </div>
           </div>
-          <div class="gw-feature-card p-4 flex items-start gap-3">
-            <span data-sg="palm" data-sg-size="20" class="gold mt-0.5"></span>
-            <div>
-              <div class="text-sm font-medium">Real Crease Analysis</div>
-              <div class="text-xs sm:text-sm muted mt-0.5">Webcam or phone vision tracing with optional Palm Memory.</div>
+          <div class="fluidic-capsule-row">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <span data-sg="palm" data-sg-size="36" class="gold shrink-0"></span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold">Real Crease Analysis</div>
+                <div class="text-xs muted truncate">Live vision tracing with Palm Memory</div>
+              </div>
             </div>
           </div>
-          <div class="gw-feature-card p-4 flex items-start gap-3">
-            <span data-sg="vastu" data-sg-size="20" class="gold mt-0.5"></span>
-            <div>
-              <div class="text-sm font-medium">16 Zone &amp; 32 Pada Vastu</div>
-              <div class="text-xs sm:text-sm muted mt-0.5">40 everyday items with zero demolition remedies.</div>
+          <div class="fluidic-capsule-row">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <span data-sg="vastu" data-sg-size="36" class="gold shrink-0"></span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold">16 Zone &amp; 32 Pada Vastu</div>
+                <div class="text-xs muted truncate">40 items with zero demolition remedies</div>
+              </div>
             </div>
           </div>
-          <div class="gw-feature-card p-4 flex items-start gap-3">
-            <span data-sg="lock" data-sg-size="20" class="gold mt-0.5"></span>
-            <div>
-              <div class="text-sm font-medium">Zero Fear Charter</div>
-              <div class="text-xs sm:text-sm muted mt-0.5">No death timing, medical verdicts, or upsell scares.</div>
+          <div class="fluidic-capsule-row">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <span data-sg="lock" data-sg-size="36" class="gold shrink-0"></span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold">Zero Fear Charter</div>
+                <div class="text-xs muted truncate">No death timing or medical verdicts</div>
+              </div>
             </div>
           </div>
         </div>
@@ -444,22 +460,20 @@
   </section>
 
   <!-- ==================== 2. STICKY THREE ZONE TOP BAR ==================== -->
-  <header id="webTopBar" class="hidden sticky top-0 z-40 h-16 px-6 flex items-center justify-between gap-4" style="background: rgba(11, 14, 20, 0.86); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border-hairline);">
+  <header id="webTopBar" class="hidden sticky top-0 z-40 h-16 px-6 flex items-center justify-between gap-4" style="background: var(--fl-glass-strong, rgba(11, 14, 20, 0.86)); backdrop-filter: blur(16px); border-bottom: 1px solid var(--fl-hairline, var(--border-hairline));">
     <!-- Left Brand -->
-    <button type="button" onclick="setWebTab('today')" class="flex items-center gap-2.5 shrink-0 bg-transparent border-0 text-left cursor-pointer" style="color: var(--ink);">
-      <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: #101520; border: 1px solid rgba(229,197,123,0.35);">
-        <span data-sg="home" data-sg-size="19" class="gold"></span>
-      </div>
+    <button type="button" onclick="setWebTab('today')" class="gk-brand-lockup">
+      <span data-gk-brand-emblem data-gk-size="top"></span>
       <div>
-        <div class="text-sm font-semibold leading-tight">Gajkesari</div>
-        <div class="text-[11px] muted leading-tight">thegajakesari.com</div>
+        <div class="gk-brand-wordmark is-top">Gajkesari</div>
+        <div class="gk-brand-sub">thegajakesari.com</div>
       </div>
     </button>
 
     <!-- Center Quick Ask / Jump Bar -->
     <form id="webQuickSearchForm" class="flex-1 max-w-md hidden sm:flex items-center gap-2 px-3 h-10 rounded-xl" style="background: var(--bg-well); border: 1px solid var(--border-hairline);">
-      <span data-sg="sparkles" data-sg-size="15" class="gold"></span>
-      <input id="webQuickSearch" type="text" placeholder="Jump to Kundali, Vastu, Palm, or ask Guru Ji..." class="w-full bg-transparent text-xs focus:outline-none" style="color: var(--ink);" />
+      <span data-sg="sparkles" data-sg-size="18" class="gold"></span>
+      <input id="webQuickSearch" type="text" aria-label="Jump to module or ask Guru Ji" placeholder="Jump to Kundali, Vastu, Palm, or ask Guru Ji..." class="w-full bg-transparent text-xs focus:outline-none" style="color: var(--ink);" />
       <button type="submit" class="text-xs gold font-medium shrink-0 bg-transparent border-0 cursor-pointer">Go</button>
     </form>
 
@@ -481,113 +495,111 @@
         <button type="button" id="webBtnShastra" class="btn-ghost px-2.5 py-1 rounded-lg text-xs" data-help-title="Shastra (Classical Mode)" data-help="Full classical reasoning showing planets, houses, yogas, Nakshatras, and exact Vedic text citations.">Shastra</button>
       </div>
       <button type="button" id="webActivePersonPill" onclick="openWebAccountModal()" class="btn-ghost hidden md:flex items-center gap-1.5 px-3 h-9 text-xs" data-help-title="Active Birth Profile" data-help="Switch between your own birth chart and up to 4+ saved family or close one profiles.">
-        <span data-sg="profile" data-sg-size="15"></span>
+        <span data-sg="profile" data-sg-size="18"></span>
         <span id="webActivePersonName">No Profile</span>
       </button>
       <button type="button" id="webAccountBtn" onclick="openWebAccountModal()" class="btn-ghost flex items-center gap-1.5 px-3 h-9 text-xs" data-help-title="Account & Cloud Sync" data-help="Sign in to sync your saved profiles, palm descriptors, and home Vastu maps securely across phone and desktop.">
-        <span data-sg="cloud" data-sg-size="15" class="gold"></span>
+        <span data-sg="cloud" data-sg-size="18" class="gold"></span>
         <span id="webAccountLabel">Guest</span>
       </button>
       <button type="button" id="btnToggleRightRail" class="btn-ghost hidden lg:flex items-center justify-center w-9 h-9" aria-label="Toggle Companion Rail" data-help-title="Companion Panel" data-help="Show or hide the side panel with live Panchang, quick Guru Ji chat, and phone QR link.">
-        <span data-sg="panel" data-sg-size="16"></span>
+        <span data-sg="panel" data-sg-size="18"></span>
       </button>
     </div>
   </header>
 
-  <!-- ==================== 3. THREE COLUMN DESKTOP WORKSPACE ==================== -->
+  <!-- ==================== 3. FULL WIDTH BORDERLESS DESKTOP WORKSPACE ==================== -->
   <div id="workspaceShell" class="hidden web-grid">
-    <!-- Left Sticky Navigation & Family Profiles Rail -->
-    <aside id="leftNavRail" class="sticky-rail space-y-4">
-      <nav class="bento-card p-3 space-y-1">
-        <div class="px-2.5 pt-1 pb-2 text-[11px] uppercase tracking-wider muted">Workspace</div>
-        <button type="button" data-wtab="today" class="nav-rail-btn is-active"><span data-sg="home" data-sg-size="17"></span><span>Today</span></button>
-        <button type="button" data-wtab="muhurat" class="nav-rail-btn"><span data-sg="muhurat" data-sg-size="17"></span><span>Muhurat</span></button>
-        <button type="button" data-wtab="kundali" class="nav-rail-btn"><span data-sg="kundali" data-sg-size="17"></span><span>Kundali</span></button>
-        <button type="button" data-wtab="palm" class="nav-rail-btn"><span data-sg="palm" data-sg-size="17"></span><span>Palm Reading</span></button>
-        <button type="button" data-wtab="vastu" class="nav-rail-btn"><span data-sg="vastu" data-sg-size="17"></span><span>Vastu Studio</span></button>
-        <button type="button" data-wtab="guruji" class="nav-rail-btn"><span data-sg="guru" data-sg-size="17"></span><span>Guru Ji</span></button>
-        <button type="button" data-wtab="acharyas" class="nav-rail-btn"><span data-sg="acharyas" data-sg-size="17"></span><span>Acharyas</span></button>
-      </nav>
-
-      <div class="bento-card p-3 space-y-2">
-        <div class="flex items-center justify-between px-1.5">
-          <div class="text-[11px] uppercase tracking-wider muted">Saved People</div>
-          <button type="button" onclick="openWebAccountModal(true)" class="text-xs gold flex items-center gap-1 bg-transparent border-0 cursor-pointer">
-            <span data-sg="plus" data-sg-size="13"></span>Add
-          </button>
-        </div>
-        <div id="railProfilesList" class="space-y-1 text-xs"></div>
+    <!-- Top Floating Pill Navigation Bar (Doubled Luminous Celestial Icons, Replaces Boxy Left Sidebar!) -->
+    <nav id="webFluidNav" class="web-fluid-nav-bar" aria-label="Workspace Modules">
+      <div class="web-fluid-nav-pills">
+        <button type="button" data-wtab="today" class="web-fluid-tab-btn nav-rail-btn is-active"><span data-sg="home" data-sg-size="40"></span><span>Today</span></button>
+        <button type="button" data-wtab="muhurat" class="web-fluid-tab-btn nav-rail-btn"><span data-sg="muhurat" data-sg-size="40"></span><span>Muhurat</span></button>
+        <button type="button" data-wtab="kundali" class="web-fluid-tab-btn nav-rail-btn"><span data-sg="kundali" data-sg-size="40"></span><span>Kundali</span></button>
+        <button type="button" data-wtab="palm" class="web-fluid-tab-btn nav-rail-btn"><span data-sg="palm" data-sg-size="40"></span><span>Palm</span></button>
+        <button type="button" data-wtab="vastu" class="web-fluid-tab-btn nav-rail-btn"><span data-sg="vastu" data-sg-size="40"></span><span>Vastu</span></button>
+        <button type="button" data-wtab="guruji" class="web-fluid-tab-btn nav-rail-btn"><span data-sg="guru" data-sg-size="40"></span><span>Guru Ji</span></button>
+        <button type="button" data-wtab="acharyas" class="web-fluid-tab-btn nav-rail-btn"><span data-sg="acharyas" data-sg-size="40"></span><span>Acharyas</span></button>
       </div>
-
-      <div class="bento-card p-3 space-y-1 text-xs">
-        <a href="/app" class="nav-rail-btn no-underline"><span data-sg="phone" data-sg-size="16"></span><span>Open Mobile App</span></a>
-        <button type="button" id="btnShowGateway" class="nav-rail-btn"><span data-sg="sparkles" data-sg-size="16"></span><span>Welcome Overview</span></button>
-        <button type="button" onclick="openWebAccountModal()" class="nav-rail-btn"><span data-sg="settings" data-sg-size="16"></span><span>Account &amp; Data</span></button>
+      <div class="flex items-center gap-1.5 shrink-0 flex-nowrap">
+        <button type="button" onclick="openWebAccountModal(true)" class="fluidic-chip text-xs">+ Add Person</button>
+        <button type="button" id="btnShowGateway" class="fluidic-chip text-xs">Welcome</button>
+        <a href="/app" class="fluidic-chip text-xs no-underline">Mobile App</a>
       </div>
+    </nav>
+
+    <!-- Hidden Compatibility Container for Saved Profiles List -->
+    <aside id="leftNavRail" class="hidden" aria-hidden="true">
+      <div id="railProfilesList" class="space-y-1 text-xs"></div>
     </aside>
 
     <!-- Center Fluid Stage -->
     <main class="min-w-0 space-y-5">
-      <!-- TAB: TODAY -->
-      <section id="wtab-today" class="space-y-5 sanctum-fade-rise">
-        <div class="bento-card p-6 space-y-4 relative overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs uppercase tracking-wider gold font-medium">Personal Sky Today</div>
-            <span id="webDasaBadge" class="bento-well px-3 py-1 text-xs muted">Dasa: Add profile</span>
+      <!-- TAB: TODAY (CRED-Proportional Full-Span Architectural Bento Hero: Monumental Sky + Live 3D Muhurat Orb) -->
+      <section id="wtab-today" class="space-y-7 sanctum-fade-rise">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <div class="lg:col-span-7 bento-card p-6 sm:p-8 space-y-5 relative overflow-hidden flex flex-col justify-between">
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="cred-eyebrow gold">Personal Sky Today</div>
+                <span id="webDasaBadge" class="bento-well px-3.5 py-1.5 text-xs muted">Dasa: Add profile</span>
+              </div>
+              <h1 class="cred-hero-display">Your sky, computed to the minute.</h1>
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <p id="webTodaySummary" class="text-base sm:text-lg leading-relaxed muted">
+                  Add your birth profile or continue as guest to view today's sidereal Panchang, auspicious Muhurat windows, and live planetary transits.
+                </p>
+                <div id="webMoonPhaseMount" class="sanctum-float shrink-0" aria-hidden="true"></div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-3 pt-2">
+              <button type="button" onclick="setWebTab('muhurat')" class="btn-gold px-6 py-3 text-sm">Find Today's Muhurat</button>
+              <button type="button" onclick="setWebTab('kundali')" class="btn-ghost px-6 py-3 text-sm">Open Kundali</button>
+              <button type="button" onclick="setWebTab('palm')" class="btn-ghost px-6 py-3 text-sm">Scan Palm</button>
+              <button type="button" onclick="setWebTab('vastu')" class="btn-ghost px-6 py-3 text-sm">Vastu Studio</button>
+            </div>
           </div>
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <p id="webTodaySummary" class="text-base sm:text-lg leading-relaxed max-w-2xl">
-              Add your birth profile or continue as guest to view today's sidereal Panchang, auspicious Muhurat windows, and live planetary transits.
-            </p>
-            <div id="webMoonPhaseMount" class="sanctum-float shrink-0" aria-hidden="true"></div>
-          </div>
-          <div class="flex flex-wrap gap-2.5 pt-1">
-            <button type="button" onclick="setWebTab('muhurat')" class="btn-gold px-4 py-2 text-xs">Find Today's Muhurat</button>
-            <button type="button" onclick="setWebTab('kundali')" class="btn-ghost px-4 py-2 text-xs">Open Kundali</button>
-            <button type="button" onclick="setWebTab('palm')" class="btn-ghost px-4 py-2 text-xs">Scan Palm</button>
-            <button type="button" onclick="setWebTab('vastu')" class="btn-ghost px-4 py-2 text-xs">Vastu Studio</button>
-          </div>
+
+          <div id="webTodayMiniRibbon" class="lg:col-span-5 flex flex-col"></div>
         </div>
 
-        <div id="webTodayMiniRibbon"></div>
-
-        <!-- Artisanal Navagraha Medallion Strip -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="Featured Navagraha Medallions">
-          <button type="button" onclick="setWebTab('kundali')" class="bento-card p-4 flex items-center gap-3.5 text-left cursor-pointer hover:opacity-95">
-            <img src="/static/assets/sanctum/graha_sun.webp" alt="Surya Sun Medallion" class="w-16 h-16 rounded-full shrink-0 sanctum-float" loading="lazy" />
-            <div class="min-w-0">
-              <div class="text-base font-semibold sanctum-serif gold">Surya · Sun</div>
-              <div class="text-xs muted">Vitality, purpose &amp; direction</div>
+        <!-- Artisanal Navagraha Medallion Strip (Sculptural Monoliths) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6" aria-label="Featured Navagraha Medallions">
+          <button type="button" onclick="setWebTab('kundali')" class="bento-card cred-graha-card flex items-center text-left cursor-pointer hover:opacity-95">
+            <img src="/static/assets/sanctum/graha_sun.webp" alt="Surya Sun Medallion" class="cred-graha-img rounded-full shrink-0 sanctum-float" loading="lazy" />
+            <div class="min-w-0 space-y-1">
+              <div class="cred-graha-title gold">Surya · Sun</div>
+              <div class="text-sm muted">Vitality, purpose &amp; direction</div>
             </div>
           </button>
-          <button type="button" onclick="setWebTab('kundali')" class="bento-card p-4 flex items-center gap-3.5 text-left cursor-pointer hover:opacity-95">
-            <img src="/static/assets/sanctum/graha_moon.webp" alt="Chandra Moon Medallion" class="w-16 h-16 rounded-full shrink-0 sanctum-float" style="animation-delay:-1.8s;" loading="lazy" />
-            <div class="min-w-0">
-              <div class="text-base font-semibold sanctum-serif gold">Chandra · Moon</div>
-              <div class="text-xs muted">Mind, poise &amp; lunar rhythm</div>
+          <button type="button" onclick="setWebTab('kundali')" class="bento-card cred-graha-card flex items-center text-left cursor-pointer hover:opacity-95">
+            <img src="/static/assets/sanctum/graha_moon.webp" alt="Chandra Moon Medallion" class="cred-graha-img rounded-full shrink-0 sanctum-float" style="animation-delay:-1.8s;" loading="lazy" />
+            <div class="min-w-0 space-y-1">
+              <div class="cred-graha-title gold">Chandra · Moon</div>
+              <div class="text-sm muted">Mind, poise &amp; lunar rhythm</div>
             </div>
           </button>
-          <button type="button" onclick="setWebTab('kundali')" class="bento-card p-4 flex items-center gap-3.5 text-left cursor-pointer hover:opacity-95">
-            <img src="/static/assets/sanctum/graha_jupiter.webp" alt="Guru Jupiter Medallion" class="w-16 h-16 rounded-full shrink-0 sanctum-float" style="animation-delay:-3.4s;" loading="lazy" />
-            <div class="min-w-0">
-              <div class="text-base font-semibold sanctum-serif gold">Guru · Jupiter</div>
-              <div class="text-xs muted">Wisdom, ethics &amp; counsel</div>
+          <button type="button" onclick="setWebTab('kundali')" class="bento-card cred-graha-card flex items-center text-left cursor-pointer hover:opacity-95">
+            <img src="/static/assets/sanctum/graha_jupiter.webp" alt="Guru Jupiter Medallion" class="cred-graha-img rounded-full shrink-0 sanctum-float" style="animation-delay:-3.4s;" loading="lazy" />
+            <div class="min-w-0 space-y-1">
+              <div class="cred-graha-title gold">Guru · Jupiter</div>
+              <div class="text-sm muted">Wisdom, ethics &amp; counsel</div>
             </div>
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="bento-card p-5 space-y-1">
-            <div class="text-xs muted">Tithi</div>
-            <div id="webTodayTithi" class="text-lg font-semibold gold">Loading</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div class="bento-card p-6 sm:p-7 space-y-2">
+            <div class="cred-eyebrow muted">Tithi</div>
+            <div id="webTodayTithi" class="cred-stat-value gold">Loading</div>
           </div>
-          <div class="bento-card p-5 space-y-1">
-            <div class="text-xs muted">Nakshatra</div>
-            <div id="webTodayStar" class="text-lg font-semibold gold">Loading</div>
+          <div class="bento-card p-6 sm:p-7 space-y-2">
+            <div class="cred-eyebrow muted">Nakshatra</div>
+            <div id="webTodayStar" class="cred-stat-value gold">Loading</div>
           </div>
-          <div class="bento-card p-5 space-y-1">
-            <div class="text-xs muted">Abhijit Muhurta</div>
-            <div id="webTodayAbhijit" class="text-lg font-semibold gold">Loading</div>
+          <div class="bento-card p-6 sm:p-7 space-y-2">
+            <div class="cred-eyebrow muted">Abhijit Muhurta</div>
+            <div id="webTodayAbhijit" class="cred-stat-value gold">Loading</div>
           </div>
         </div>
 
@@ -604,7 +616,7 @@
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div class="xl:col-span-4 bento-card p-5 space-y-4">
             <div>
-              <h2 class="text-base font-semibold">Panchang Muhurat Finder</h2>
+              <h2 class="cred-section-title">Panchang Muhurat Finder</h2>
               <p class="text-xs muted mt-0.5">Windows anchored to true local sunrise and sunset.</p>
             </div>
             <form id="webMuhuratForm" class="space-y-3">
@@ -655,12 +667,21 @@
         </div>
       </section>
 
-      <!-- TAB: KUNDALI (Family Bar + Inline Form + Split Pane) -->
+      <!-- TAB: KUNDALI (My Chart | Kundali Milan Segmented Studio) -->
       <section id="wtab-kundali" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="milan-mode-bar" role="tablist" aria-label="Kundali Studio Mode">
+            <button type="button" id="wkModeChart" role="tab" aria-selected="true" class="milan-mode-btn is-active">My Chart</button>
+            <button type="button" id="wkModeMilan" role="tab" aria-selected="false" class="milan-mode-btn">Kundali Milan</button>
+          </div>
+        </div>
+
+        <div id="wkSingleChartPane" class="space-y-5">
         <div id="wkFamilyCard" class="bento-card p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-              <div class="text-xs uppercase tracking-wider gold font-medium">Family &amp; Close Ones</div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h2 class="cred-section-title m-0">Sidereal Kundali</h2>
+              <span class="text-xs uppercase tracking-wider gold font-medium">Family &amp; Close Ones</span>
               <span id="wkFamilyCount" class="bento-well px-2.5 py-0.5 text-[11px] muted">0 of 5+ profiles</span>
             </div>
             <button type="button" id="wkBtnToggleForm" class="btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5">
@@ -704,7 +725,7 @@
                   <label for="wkInTz" class="block text-[11px] muted mb-1">UTC Offset</label>
                   <input id="wkInTz" type="number" step="0.5" value="5.5" title="UTC Offset (India = 5.5)" class="field-input py-1.5 text-xs" />
                 </div>
-                <button type="submit" class="btn-gold px-4 py-1.5 text-xs flex-1 whitespace-nowrap" style="height:34px;">Cast Kundali</button>
+                <button type="submit" class="btn-gold px-4 py-2 text-xs flex-1 whitespace-nowrap">Cast Kundali</button>
               </div>
             </form>
           </div>
@@ -713,7 +734,7 @@
         <div id="wkCityWarn" class="hidden bento-well px-3.5 py-2.5 text-xs" style="border-color: rgba(240,138,138,0.45); color: var(--warn);"></div>
 
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <div class="xl:col-span-6 bento-card p-5 space-y-4">
+          <div class="xl:col-span-6 xl:sticky xl:top-24 xl-sticky-card bento-card p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="bento-well p-1 flex items-center gap-1 text-xs">
                 <button type="button" id="wkNorth" class="btn-ghost is-active px-3 py-1 rounded-lg" data-help-title="North Indian Chart" data-help="Diamond chart style where the 1st House (Self) always sits at the top center.">North</button>
@@ -726,7 +747,7 @@
               </select>
             </div>
             <div class="bento-well p-4 flex items-center justify-center">
-              <div id="wkChartSvg" class="w-full max-w-[360px] aspect-square flex items-center justify-center text-xs muted">
+              <div id="wkChartSvg" class="w-full aspect-square flex items-center justify-center text-xs muted" style="width: min(100%, clamp(420px, 34vw, 580px)); aspect-ratio: 1 / 1;">
                 Add a birth profile to render your sidereal chart.
               </div>
             </div>
@@ -751,106 +772,146 @@
             </div>
           </div>
         </div>
+        </div>
+
+        <!-- Kundali Milan (Matchmaking) Sub-Pane -->
+        <div id="wkMilanPane" class="hidden space-y-5"></div>
       </section>
 
-      <!-- TAB: PALM READING (Split Pane) -->
-      <section id="wtab-palm" class="hidden space-y-5">
-        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <!-- Left: Real Palm Image & Overlay -->
-          <div class="xl:col-span-6 bento-card p-5 space-y-4">
-            <div class="flex items-center justify-between gap-3">
+      <!-- TAB: PALM READING (Blended Cosmic Hastarekha Studio) -->
+      <section id="wtab-palm" class="hidden space-y-6 palm-studio-root">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <!-- Left: Seamlessly Blended Cosmic Palm Scanner & Aspect-Locked Crease Overlay -->
+          <div class="xl:col-span-6 bento-card palm-studio-card p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="min-w-0 flex-1">
-                <h2 class="text-base font-semibold">Hastarekha Palm Scanner</h2>
-                <p class="text-xs muted">Transient RAM vision analysis. Raw photos are never saved.</p>
+                <div class="cred-eyebrow gold">Samudrika &amp; Hastarekha Vision</div>
+                <h2 class="cred-section-title">Hastarekha Palm Studio</h2>
+                <p class="palm-sub muted">Private RAM vision analysis &middot; Raw photos never leave memory or get saved.</p>
               </div>
-              <select id="wpSide" aria-label="Hand side" class="field-input text-xs py-1.5 shrink-0" style="width: auto; min-width: 136px;">
-                <option value="right">Right Hand</option>
-                <option value="left">Left Hand</option>
-              </select>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="palm-art-toggle" role="group" aria-label="Idle palm artwork style">
+                  <button type="button" class="palm-art-btn is-active" data-wp-art="female">Feminine</button>
+                  <button type="button" class="palm-art-btn" data-wp-art="male">Masculine</button>
+                </div>
+                <select id="wpSide" aria-label="Hand side" class="field-input py-2 shrink-0" style="width: auto; min-width: 146px;">
+                  <option value="right">Right Hand</option>
+                  <option value="left">Left Hand</option>
+                </select>
+              </div>
             </div>
 
-            <div class="relative w-full aspect-[4/3] bento-well overflow-hidden flex items-center justify-center">
-              <div id="wpEmptyHint" class="text-center px-6 space-y-2">
-                <div class="flex justify-center"><span data-sg="palm" data-sg-size="34" class="gold"></span></div>
-                <div class="text-xs muted">Use your laptop webcam, upload a clear palm photo, or scan on your phone for rear camera detail.</div>
+            <div id="wpViewport" class="palm-studio-viewport relative w-full aspect-[4/3] overflow-hidden flex items-center justify-center">
+              <div id="wpEmptyHint" class="palm-blended-hero">
+                <img id="wpHeroArtImg" src="/static/assets/sanctum/palm_cosmic_hero_female.webp" alt="Blended cosmic Vedic palm reading illustration" class="palm-hero-img" loading="lazy" />
+                <div class="palm-hero-caption">
+                  <div class="palm-hero-title">Reveal Your Living Palm Lines</div>
+                  <div class="palm-hero-sub">Live auto focus blurs the background &amp; locks onto any open human palm.</div>
+                </div>
               </div>
               <video id="wpVideo" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-contain"></video>
+              <canvas id="wpLiveCanvas" class="hidden palm-live-canvas"></canvas>
               <canvas id="wpCanvas" class="hidden"></canvas>
               <img id="wpOrigImg" alt="Uploaded palm preview" class="hidden absolute inset-0 w-full h-full object-contain" />
+              <img id="wpFocusImg" alt="Focused palm with blurred background" class="hidden absolute inset-0 w-full h-full object-contain" />
               <img id="wpEnhImg" alt="Enhanced palm crease view" class="hidden absolute inset-0 w-full h-full object-contain" />
-              <svg id="wpOverlaySvg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" class="hidden absolute inset-0 w-full h-full pointer-events-none"></svg>
+              <img id="wpMaskImg" alt="Anatomical palm mask proof view" class="hidden absolute inset-0 w-full h-full object-contain" />
+              <svg id="wpOverlaySvg" viewBox="0 0 100 100" preserveAspectRatio="none" class="hidden absolute pointer-events-none z-20"></svg>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" id="wpBtnWebcam" class="btn-gold px-4 py-2 text-xs">Use Webcam</button>
-              <button type="button" id="wpBtnCapture" class="btn-gold px-4 py-2 text-xs hidden">Capture Palm</button>
-              <label class="btn-ghost px-4 py-2 text-xs cursor-pointer">
+            <!-- Live Webcam Auto-Focus Status & Controls -->
+            <div id="wpLiveControls" class="hidden flex flex-wrap items-center justify-between gap-2">
+              <span id="wpLockPill" class="palm-lock-pill">Searching for open palm...</span>
+              <div class="flex flex-wrap items-center gap-2 text-sm">
+                <label class="flex items-center gap-1.5 muted cursor-pointer">
+                  <input id="wpBlurBgToggle" type="checkbox" checked />
+                  <span>Blur Background</span>
+                </label>
+                <label class="flex items-center gap-1.5 muted cursor-pointer">
+                  <input id="wpAutoCapToggle" type="checkbox" checked />
+                  <span>Auto Capture</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" id="wpBtnWebcam" class="btn-gold px-5 py-2.5">Use Webcam</button>
+              <button type="button" id="wpBtnCapture" class="btn-gold px-5 py-2.5 hidden">Capture Now</button>
+              <label class="btn-ghost px-5 py-2.5 cursor-pointer inline-flex items-center">
                 Upload Palm Photo
                 <input id="wpFileInput" type="file" accept="image/*" class="hidden" />
               </label>
-              <button type="button" id="wpToggleEnh" class="btn-ghost px-3 py-2 text-xs hidden">Enhanced View</button>
-              <button type="button" id="wpToggleLines" class="btn-ghost is-active px-3 py-2 text-xs hidden">Lines ON</button>
+              <button type="button" id="wpToggleLines" class="btn-ghost is-active px-4 py-2.5 hidden">Lines ON</button>
             </div>
 
-            <div id="wpStatus" class="text-xs muted">Ready to scan a palm photo.</div>
-            <div id="wpLineLegend" class="flex flex-wrap gap-1.5"></div>
+            <!-- 4-Mode Preview Switcher (Focused Bokeh default!) -->
+            <div id="wpViewBar" class="hidden palm-view-bar" role="tablist" aria-label="Palm preview mode">
+              <button type="button" class="palm-view-btn is-active" data-wp-view="focused" role="tab" aria-selected="true">Focused</button>
+              <button type="button" class="palm-view-btn" data-wp-view="original" role="tab" aria-selected="false">Original</button>
+              <button type="button" class="palm-view-btn" data-wp-view="enhanced" role="tab" aria-selected="false">Enhanced</button>
+              <button type="button" class="palm-view-btn" data-wp-view="mask" role="tab" aria-selected="false">Palm Mask</button>
+            </div>
+
+            <div id="wpStatus" class="palm-status-line muted">Ready to scan a clear open palm photo in indirect light.</div>
+            <div id="wpDiagBox" class="hidden space-y-2"></div>
+            <div id="wpLineLegend" class="flex flex-wrap gap-2"></div>
 
             <!-- Palm Memory Bar -->
-            <div class="border-t border-white/10 pt-3 space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="font-medium gold whitespace-nowrap">Biometric Palm Memory</span>
-                <label class="flex items-center gap-1.5 muted cursor-pointer whitespace-nowrap">
+            <div class="border-t border-white/10 pt-4 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-semibold gold whitespace-nowrap">Biometric Palm Memory</span>
+                <label class="flex items-center gap-2 muted cursor-pointer whitespace-nowrap text-sm">
                   <input id="wpSaveConsent" type="checkbox" checked />
                   <span>Allow saving descriptor</span>
                 </label>
               </div>
-              <div id="wpMatchBanner" class="text-xs muted bento-well px-3 py-2">Upload a palm to generate its non reversible Palm ID and match returning scans.</div>
+              <div id="wpMatchBanner" class="text-sm muted bento-well px-3.5 py-2.5">Upload a palm to generate its non reversible Palm ID and match returning scans.</div>
               <div id="wpSaveBar" class="hidden flex items-center gap-2">
-                <input id="wpLabelInput" type="text" placeholder="Label e.g. My Right Hand" class="field-input text-xs py-1.5" />
-                <button type="button" id="wpBtnRemember" class="btn-gold px-3 py-1.5 text-xs shrink-0">Remember</button>
+                <input id="wpLabelInput" type="text" aria-label="Label for saved palm descriptor" placeholder="Label e.g. My Right Hand" class="field-input py-2" />
+                <button type="button" id="wpBtnRemember" class="btn-gold px-4 py-2 shrink-0">Remember</button>
               </div>
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <div id="wpSavedChips" class="flex flex-wrap gap-1.5"></div>
-                <button type="button" id="wpBtnExport" class="btn-ghost px-2.5 py-1 text-xs">Save Backup</button>
+                <button type="button" id="wpBtnExport" class="btn-ghost px-3.5 py-1.5 text-sm">Save Backup</button>
               </div>
             </div>
           </div>
 
-          <!-- Right: Hastarekha Report & Manual Corrections -->
-          <div class="xl:col-span-6 bento-card p-5 space-y-4">
-            <div class="space-y-2.5">
+          <!-- Right: Auto-Populated Hastarekha Report & Manual Corrections -->
+          <div class="xl:col-span-6 bento-card p-6 space-y-4">
+            <div class="space-y-3">
               <div>
-                <label for="wpMode" class="block text-xs muted mb-1">Reading Tradition</label>
-                <select id="wpMode" class="field-input w-full text-xs">
+                <label for="wpMode" class="block text-sm font-semibold muted mb-1.5">Reading Tradition</label>
+                <select id="wpMode" class="field-input w-full">
                   <option value="compare">Compare Indian &amp; Western</option>
                   <option value="indian">Indian (Samudrika)</option>
                   <option value="western">Western (Cheiro / Benham)</option>
                 </select>
               </div>
-              <label class="flex items-center gap-2 text-xs muted cursor-pointer" data-help-title="Combine Palm + Birth Chart" data-help="Cross checks your traced palm creases with your Vedic birth chart for a combined reading. Raw photos stay strictly on your device.">
+              <label class="flex items-center gap-2.5 text-sm muted cursor-pointer" data-help-title="Combine Palm + Birth Chart" data-help="Cross checks your traced palm creases with your Vedic birth chart for a combined reading. Raw photos stay strictly on your device.">
                 <input id="wpCombined" type="checkbox" />
                 <span>Combine with Birth Chart</span>
               </label>
             </div>
             <div>
-              <label for="wpQuestion" class="block text-xs muted mb-1">Ask a specific question</label>
-              <input id="wpQuestion" type="text" placeholder="e.g. What do my Head and Fate lines suggest about career focus?" class="field-input text-xs" />
+              <label for="wpQuestion" class="block text-sm font-semibold muted mb-1.5">Ask a specific question</label>
+              <input id="wpQuestion" type="text" placeholder="e.g. What do my Head and Fate lines suggest about career focus?" class="field-input" />
             </div>
-            <button type="button" id="wpBtnAnalyze" class="btn-gold w-full py-2.5 text-xs">Analyze Palm Features</button>
+            <button type="button" id="wpBtnAnalyze" class="btn-gold w-full py-3">Analyze Palm Features</button>
 
-            <div id="wpReportOut" class="space-y-3 text-xs">
-              <div class="bento-well p-4 muted">Upload a clear palm photo and click Analyze Palm Features to see structured classical observations attributed to detected lines.</div>
+            <div id="wpReportOut" class="space-y-3.5 text-base">
+              <div class="bento-well p-4 muted">Upload or capture a clear open palm photo to automatically trace major creases and generate your classical Hastarekha reading.</div>
             </div>
 
-            <details class="bento-well p-3 text-xs">
-              <summary class="cursor-pointer font-medium">Manual Line Corrections (Optional)</summary>
-              <div class="grid grid-cols-2 gap-2.5 pt-3">
-                <select id="wpManHead" class="field-input text-xs py-1.5">
+            <details class="bento-well p-4 text-sm">
+              <summary class="cursor-pointer font-semibold">Manual Line Corrections (Optional)</summary>
+              <div class="grid grid-cols-2 gap-3 pt-3">
+                <select id="wpManHead" aria-label="Manual head line correction" class="field-input py-2">
                   <option value="">Head Line: Auto</option>
                   <option value="straight_across">Straight across</option>
                   <option value="descends_moon">Slopes toward Moon</option>
                 </select>
-                <select id="wpManHeart" class="field-input text-xs py-1.5">
+                <select id="wpManHeart" aria-label="Manual heart line correction" class="field-input py-2">
                   <option value="">Heart Line: Auto</option>
                   <option value="clear_upper">Clear upper line</option>
                   <option value="straight_short">Short straight</option>
@@ -865,10 +926,10 @@
       <section id="wtab-vastu" class="hidden space-y-5">
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <!-- Left: Interactive 16 Zone & 32 Pada Dial -->
-          <div class="xl:col-span-5 bento-card p-5 space-y-4">
+          <div class="xl:col-span-5 xl:sticky xl:top-24 xl-sticky-card bento-card p-5 space-y-4">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
-                <h2 class="text-base font-semibold">Vastu Studio</h2>
+                <h2 class="cred-section-title">Vastu Studio</h2>
                 <p class="text-xs muted">16 zones, 32 Padas, and 40 everyday items.</p>
               </div>
               <span class="bento-well px-2.5 py-1 text-[11px] muted whitespace-nowrap shrink-0">Desktop Dial</span>
@@ -886,25 +947,25 @@
             </div>
 
             <div class="bento-well p-4 flex flex-col items-center gap-3 overflow-hidden">
-              <svg id="wvCompassSvg" viewBox="0 0 240 240" class="w-full max-w-[210px] aspect-square">
-                <circle cx="120" cy="120" r="102" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1.2" />
-                <circle cx="120" cy="120" r="76" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+              <svg id="wvCompassSvg" viewBox="0 0 240 240" class="w-full aspect-square" style="width: min(100%, clamp(240px, 20vw, 330px));">
+                <circle cx="120" cy="120" r="102" fill="none" stroke="var(--fl-hairline)" stroke-width="1.4" />
+                <circle cx="120" cy="120" r="76" fill="none" stroke="var(--fl-hairline)" stroke-width="1" stroke-dasharray="3 4" />
                 <path id="wvTargetArc" fill="none" stroke="rgba(91,211,154,0.45)" stroke-width="10" />
                 <path id="wvAvoidArc" fill="none" stroke="rgba(240,138,138,0.40)" stroke-width="10" />
-                <text x="120" y="14" text-anchor="middle" fill="#E5C57B" font-size="11" font-weight="600">N</text>
-                <text x="229" y="124" text-anchor="middle" fill="#94A0B4" font-size="11">E</text>
-                <text x="120" y="236" text-anchor="middle" fill="#94A0B4" font-size="11">S</text>
-                <text x="11" y="124" text-anchor="middle" fill="#94A0B4" font-size="11">W</text>
+                <text x="120" y="14" text-anchor="middle" fill="var(--fl-gold)" font-size="11" font-weight="600">N</text>
+                <text x="229" y="124" text-anchor="middle" fill="var(--fl-muted)" font-size="11">E</text>
+                <text x="120" y="236" text-anchor="middle" fill="var(--fl-muted)" font-size="11">S</text>
+                <text x="11" y="124" text-anchor="middle" fill="var(--fl-muted)" font-size="11">W</text>
                 <g id="wvNeedleGroup" transform="rotate(0 120 120)">
-                  <polygon points="120,34 126,120 120,134 114,120" fill="#E5C57B" />
-                  <circle cx="120" cy="120" r="5" fill="#F3EFE6" />
+                  <polygon points="120,34 126,120 120,134 114,120" fill="var(--fl-gold)" />
+                  <circle cx="120" cy="120" r="5" fill="var(--fl-ink)" />
                 </g>
               </svg>
               <div class="text-center">
                 <div id="wvHeadingLabel" class="text-2xl font-semibold gold tabular-nums">90° E</div>
                 <div id="wvCueText" class="text-xs muted">Drag the dial to evaluate direction</div>
               </div>
-              <input id="wvRange" type="range" min="0" max="359" value="90" class="w-full" style="accent-color: #E5C57B;" />
+              <input id="wvRange" type="range" min="0" max="359" value="90" aria-label="Vastu compass heading in degrees" class="w-full" style="accent-color: var(--fl-gold);" />
             </div>
 
             <div class="text-xs muted bento-well p-3 space-y-1">
@@ -917,8 +978,11 @@
           <div class="xl:col-span-7 space-y-4">
             <div class="bento-card p-5 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 id="wvVerdictTitle" class="text-sm font-semibold">Evaluation</h3>
-                <span id="wvZonePadaPill" class="bento-well px-3 py-1 text-xs gold">E · E4</span>
+                <h3 id="wvVerdictTitle" class="text-lg font-semibold">Evaluation</h3>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="wvElementPill" class="vastu-element-pill" style="color:#9ce07a;">Air</span>
+                  <span id="wvZonePadaPill" class="bento-well px-3 py-1 text-sm gold">E · E4</span>
+                </div>
               </div>
               <p id="wvGuidance" class="text-xs muted leading-relaxed">Select an item and adjust heading degrees.</p>
               <div id="wvRemedyList" class="space-y-1.5 text-xs"></div>
@@ -957,26 +1021,26 @@
       <section id="wtab-guruji" class="hidden space-y-4">
         <div class="bento-card p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-2 border-b border-white/10">
-            <div data-guru-stage="desktop" data-state="idle" class="guruji-sanctum-stage sanctum-float" style="width:94px;height:94px;">
+            <div data-guru-stage="desktop" data-state="idle" class="guruji-sanctum-stage sanctum-float" style="width:clamp(104px, 7.8vw, 144px);height:clamp(104px, 7.8vw, 144px);">
               <img src="/static/assets/sanctum/guruji_meditating.webp" alt="Guru Ji meditating Vedic Rishi" class="guruji-portrait-img" />
             </div>
             <div class="min-w-0 flex-1 space-y-1">
-              <h2 class="text-2xl font-semibold sanctum-serif gold leading-tight">Guru Ji Sanctum</h2>
+              <h2 class="cred-section-title sanctum-serif gold leading-tight">Guru Ji Sanctum</h2>
               <p class="text-xs sm:text-sm muted">Ask anything in natural English, Hindi, or Hinglish. Every reading starts from verified sidereal calculations and classical manuals.</p>
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button type="button" data-gq="Give me an overview of my active Dasha and core strengths." class="gq-chip btn-ghost is-active px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="sparkles" data-sg-size="14"></span>Chart Summary</button>
-            <button type="button" data-gq="How does my career and tenth house look?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="career" data-sg-size="14"></span>Career &amp; D10</button>
-            <button type="button" data-gq="What do my relationships and seventh house indicate?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="heart" data-sg-size="14"></span>Relationships</button>
-            <button type="button" data-gq="Which direction should my work chair face for focus?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="vastu" data-sg-size="14"></span>Work Chair</button>
+            <button type="button" data-gq="Give me an overview of my active Dasha and core strengths." class="gq-chip btn-ghost is-active px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="sparkles" data-sg-size="18"></span>Chart Summary</button>
+            <button type="button" data-gq="How does my career and tenth house look?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="career" data-sg-size="18"></span>Career &amp; D10</button>
+            <button type="button" data-gq="What do my relationships and seventh house indicate?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="heart" data-sg-size="18"></span>Relationships</button>
+            <button type="button" data-gq="Which direction should my work chair face for focus?" class="gq-chip btn-ghost px-3 py-1.5 text-xs flex items-center gap-1.5"><span data-sg="vastu" data-sg-size="18"></span>Work Chair</button>
           </div>
           <div id="wgAnswerBox" class="bento-well p-5 space-y-2 text-sm leading-relaxed">
-            <div class="text-xs gold font-medium flex items-center gap-1.5"><span data-sg="guru" data-sg-size="15"></span><span>Guru Ji Response</span></div>
+            <div class="text-xs gold font-medium flex items-center gap-1.5"><span data-sg="guru" data-sg-size="18"></span><span>Guru Ji Response</span></div>
             <div class="muted text-xs">Choose a topic above or ask anything below to receive a grounded Shastra or Saral answer.</div>
           </div>
           <form id="wgForm" class="flex gap-2">
-            <input id="wgInput" type="text" placeholder="Ask about your chart, Muhurat, Palm, or Vastu..." class="field-input" />
+            <input id="wgInput" type="text" aria-label="Ask Guru Ji a question" placeholder="Ask about your chart, Muhurat, Palm, or Vastu..." class="field-input" />
             <button type="submit" class="btn-gold px-5 py-2 text-xs shrink-0">Ask Guru Ji</button>
           </form>
         </div>
@@ -987,7 +1051,7 @@
         <div class="bento-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div class="space-y-1">
             <div class="flex items-center gap-2.5">
-              <h2 class="text-base font-semibold">Verified Acharyas</h2>
+              <h2 class="cred-section-title">Verified Acharyas</h2>
               <span id="waOnlineBadge" class="bento-well px-3 py-0.5 text-xs gold">0 Acharyas Online</span>
             </div>
             <p class="text-xs muted">Connect with Admin approved human Acharyas via question, scheduled slot, or live voice and video call.</p>
@@ -1095,7 +1159,7 @@
           <div class="bento-well p-2.5 muted">Ask a quick question while browsing any module.</div>
         </div>
         <form id="rrChatForm" class="flex gap-1.5">
-          <input id="rrChatInput" type="text" placeholder="Quick question..." class="field-input py-1.5 px-2.5 text-xs" />
+          <input id="rrChatInput" type="text" aria-label="Ask Guru Ji a quick question" placeholder="Quick question..." class="field-input py-1.5 px-2.5 text-xs" />
           <button type="submit" class="btn-gold px-3 py-1.5 text-xs shrink-0">Ask</button>
         </form>
       </div>
@@ -1108,7 +1172,7 @@
         </div>
         <p class="muted leading-snug">Live palm camera scanning and live magnetometer compass work best on your phone over HTTPS.</p>
         <div class="flex items-center gap-3 bento-well p-2.5">
-          <img id="rrQrImg" src="/api/qr?target=palm" alt="Scannable QR code for mobile app" class="w-16 h-16 rounded-lg shrink-0" style="background:#0D1016; border:1px solid rgba(229,197,123,0.28);" />
+          <img id="rrQrImg" src="/api/qr?target=palm" alt="Scannable QR code for mobile app" class="w-16 h-16 rounded-lg shrink-0" style="background:var(--fl-glass); border:1px solid var(--fl-hairline-warm);" />
           <div class="min-w-0 space-y-1">
             <div id="rrPhoneTargetLabel" class="font-medium truncate">Scan for /app#palm</div>
             <div class="text-[11px] muted">Point phone camera to open</div>
@@ -1117,6 +1181,12 @@
         </div>
       </div>
     </aside>
+
+    <!-- Omnipresent Floating 3D Guru Ji Orb (Click on any tab to open Slide-Over Companion Drawer) -->
+    <button type="button" id="webGuruFab" class="web-guru-fab" aria-label="Ask Guru Ji Companion Drawer" aria-expanded="false">
+      <span class="web-guru-fab-orb" data-guru-stage="mini" data-state="idle"></span>
+      <span>Ask Guru Ji</span>
+    </button>
   </div>
 
   <!-- ==================== 4. ACCOUNT & MULTI PROFILE MODAL ==================== -->
@@ -1192,8 +1262,8 @@
           <div id="amProfilesList" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
           <form id="amAddPersonForm" class="hidden bento-well p-3 space-y-2">
             <div class="grid grid-cols-2 gap-2">
-              <input id="amPName" type="text" required placeholder="Name" class="field-input py-1.5 text-xs" />
-              <select id="amPRel" class="field-input py-1.5 text-xs">
+              <input id="amPName" type="text" required aria-label="Person full name" placeholder="Name" class="field-input py-1.5 text-xs" />
+              <select id="amPRel" aria-label="Relationship" class="field-input py-1.5 text-xs">
                 <option value="self">Self</option>
                 <option value="spouse">Spouse</option>
                 <option value="child">Child</option>
@@ -1202,12 +1272,12 @@
               </select>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <input id="amPDate" type="date" required class="field-input py-1.5 text-xs" />
-              <input id="amPTime" type="time" required class="field-input py-1.5 text-xs" />
+              <input id="amPDate" type="date" required aria-label="Birth date" class="field-input py-1.5 text-xs" />
+              <input id="amPTime" type="time" required aria-label="Birth time" class="field-input py-1.5 text-xs" />
             </div>
             <div class="grid grid-cols-3 gap-2">
-              <input id="amPCity" type="text" required placeholder="City" class="col-span-2 field-input py-1.5 text-xs" />
-              <input id="amPTz" type="number" step="0.5" value="5.5" class="field-input py-1.5 text-xs" />
+              <input id="amPCity" type="text" required aria-label="Birth city" placeholder="City" class="col-span-2 field-input py-1.5 text-xs" />
+              <input id="amPTz" type="number" step="0.5" value="5.5" aria-label="UTC timezone offset" class="field-input py-1.5 text-xs" />
             </div>
             <button type="submit" class="btn-gold w-full py-1.5 text-xs">Save Person</button>
           </form>
@@ -1231,9 +1301,22 @@
     </div>
   </div>
 
+  <script src="/static/vendor/gsap.min.js"></script>
+  <script src="/static/vendor/Flip.min.js"></script>
+  <script src="/static/vendor/DrawSVGPlugin.min.js"></script>
+  <script src="/static/vendor/celestial_icons.js?v=20261231m"></script>
+  <script src="/static/vendor/sanctum_webgl.js"></script>
+  <script src="/static/vendor/muhurat_elastic_clock.js?v=20261231h"></script>
   <script src="/static/vendor/help_tips.js"></script>
   <script src="/static/vendor/muhurat_clock.js"></script>
   <script src="/static/vendor/kundali_clarity.js"></script>
+  <script src="/static/vendor/kundali_formation.js?v=20261231m"></script>
+  <script src="/static/vendor/milan_cosmic_stage.js?v=20261231m"></script>
+  <script src="/static/vendor/kundali_milan.js?v=20261231m"></script>
+  <script src="/static/vendor/palm_landmarks.js?v=20261231p"></script>
+  <script src="/static/vendor/palm_studio.js?v=20261231p"></script>
+  <script src="/static/vendor/vastu_cosmic.js?v=20261231p"></script>
+  <script src="/static/vendor/gajkesari_brand.js?v=20261231q"></script>
   <script src="/static/vendor/cosmic_canvas.js"></script>
   <script>
     const SACRED_SVG = {
@@ -1359,6 +1442,9 @@
     let VASTU_CATALOG = null;
 
     function sgMarkup(name, size = 18) {
+      if (window.GajkesariIcons && window.GajkesariIcons.ICONS && window.GajkesariIcons.ICONS[name]) {
+        return window.GajkesariIcons.svgMarkup(name, size);
+      }
       return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SACRED_SVG[name] || SACRED_SVG.kundali}</svg>`;
     }
     function hydrateSg(root = document) {
@@ -1410,8 +1496,23 @@
       const qrImg = document.getElementById("rrQrImg");
       if (qrImg) qrImg.src = `/api/qr?target=${tab === "vastu" ? "vastu" : "palm"}`;
       if (tab === "muhurat") fetchMuhurat();
-      if (tab === "kundali") { renderWkFamilyBar(); renderWebKundali(); }
-      if (tab === "vastu") { loadVastuCatalog().then(() => evaluateVastu()); renderHomeVastu(); }
+      if (tab === "kundali") {
+        renderWkFamilyBar();
+        renderWebKundali();
+        const chartPane = document.getElementById("wkSingleChartPane");
+        if (chartPane && !chartPane.classList.contains("hidden") && window.GajkesariKundaliFormation) {
+          const chartBox = document.getElementById("wkChartSvg") && document.getElementById("wkChartSvg").parentElement;
+          window.GajkesariKundaliFormation.maybePlayOnce(chartBox || chartPane, ACTIVE_CHART);
+        }
+      }
+      if (tab === "vastu") {
+        if (window.GajkesariVastuCosmic) {
+          window.GajkesariVastuCosmic.mountKalachakraBg(document.getElementById("wtab-vastu"));
+          window.GajkesariVastuCosmic.mountCompass(document.getElementById("wvCompassSvg"));
+        }
+        loadVastuCatalog().then(() => evaluateVastu());
+        renderHomeVastu();
+      }
       if (tab === "acharyas") { fetchAcharyas(true); loadMyConsultations(); }
       if (tab === "palm") renderSavedPalms();
     }
@@ -1534,7 +1635,7 @@
           warnEl.classList.remove("hidden");
         }
         renderTodayFromChart();
-        renderWebKundali();
+        renderWebKundali(true);
       } catch (_) {}
     }
 
@@ -1650,23 +1751,37 @@
     let WEB_MUHURAT_PERSONAL = true;
 
     function renderWebMuhuratClock(m) {
-      if (!window.GajkesariMuhuratClock) return;
       const hasChart = Boolean(ACTIVE_CHART && ACTIVE_CHART.planets);
       const clockHost = document.getElementById("webMuhuratClockHost");
       if (clockHost) {
-        window.GajkesariMuhuratClock.mount(clockHost, m, {
-          register: WEB_REGISTER,
-          hasNatalChart: hasChart,
-          usePersonal: hasChart && WEB_MUHURAT_PERSONAL,
-          onTogglePersonal: (val) => {
-            WEB_MUHURAT_PERSONAL = Boolean(val);
-            fetchMuhurat();
-          },
-        });
+        if (window.GajkesariElasticMuhurat && window.GajkesariElasticMuhurat.mountFromApi) {
+          window.GajkesariElasticMuhurat.mountFromApi(clockHost, m, {
+            register: WEB_REGISTER,
+            hasNatalChart: hasChart,
+            usePersonal: hasChart && WEB_MUHURAT_PERSONAL,
+            onTogglePersonal: (val) => {
+              WEB_MUHURAT_PERSONAL = Boolean(val);
+              fetchMuhurat();
+            },
+          });
+        } else if (window.GajkesariMuhuratClock) {
+          window.GajkesariMuhuratClock.mount(clockHost, m, {
+            register: WEB_REGISTER,
+            hasNatalChart: hasChart,
+            usePersonal: hasChart && WEB_MUHURAT_PERSONAL,
+            onTogglePersonal: (val) => {
+              WEB_MUHURAT_PERSONAL = Boolean(val);
+              fetchMuhurat();
+            },
+          });
+        }
       }
       const miniHost = document.getElementById("webTodayMiniRibbon");
-      if (miniHost && m && m.status === "ok") {
-        window.GajkesariMuhuratClock.renderMiniRibbon(miniHost, m, () => setWebTab("muhurat"));
+      if (miniHost && m && m.status === "ok" && window.GajkesariElasticMuhurat) {
+        window.GajkesariElasticMuhurat.mountCompactOrb(miniHost, m, {
+          register: WEB_REGISTER,
+          onOpen: () => setWebTab("muhurat"),
+        });
       }
     }
 
@@ -1811,7 +1926,7 @@
       return { lagnaIdx, byHouse };
     }
 
-    function renderWebKundali() {
+    function renderWebKundali(ignitePlasma) {
       const box = document.getElementById("wkChartSvg");
       if (!ACTIVE_CHART) return;
       const pdfLink = document.getElementById("wkPdfLink");
@@ -1844,10 +1959,10 @@
       };
 
       if (WEB_STYLE === "north") {
-        add("rect", { x: 8, y: 8, width: 284, height: 284, fill: "#0B0F17", stroke: "#E5C57B", "stroke-width": 1.2 });
-        add("line", { x1: 8, y1: 8, x2: 292, y2: 292, stroke: "rgba(229,197,123,0.45)", "stroke-width": 1 });
-        add("line", { x1: 292, y1: 8, x2: 8, y2: 292, stroke: "rgba(229,197,123,0.45)", "stroke-width": 1 });
-        add("polygon", { points: "150,8 292,150 150,292 8,150", fill: "none", stroke: "rgba(229,197,123,0.6)", "stroke-width": 1.1 });
+        add("rect", { x: 8, y: 8, width: 284, height: 284, fill: "var(--fl-kundali-fill)", stroke: "var(--fl-kundali-stroke)", "stroke-width": 1.4 });
+        add("line", { x1: 8, y1: 8, x2: 292, y2: 292, stroke: "var(--fl-kundali-stroke)", "stroke-opacity": 0.55, "stroke-width": 1.1 });
+        add("line", { x1: 292, y1: 8, x2: 8, y2: 292, stroke: "var(--fl-kundali-stroke)", "stroke-opacity": 0.55, "stroke-width": 1.1 });
+        add("polygon", { points: "150,8 292,150 150,292 8,150", fill: "none", stroke: "var(--fl-kundali-stroke)", "stroke-opacity": 0.72, "stroke-width": 1.2 });
         const pts = { 1:[150,78],2:[84,42],3:[42,84],4:[78,150],5:[42,216],6:[84,258],7:[150,222],8:[216,258],9:[258,216],10:[222,150],11:[258,84],12:[216,42] };
         for (let h = 1; h <= 12; h++) {
           const [cx, cy] = pts[h];
@@ -1855,24 +1970,24 @@
           const g = add("g", { style: "cursor:pointer;" });
           g.addEventListener("click", () => { WEB_SELECTED_HOUSE = h; renderHousePanel(); renderWebKundali(); });
           const c = document.createElementNS(ns, "circle");
-          c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", 26);
-          c.setAttribute("fill", h === WEB_SELECTED_HOUSE ? "rgba(229,197,123,0.16)" : "transparent");
+          c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", 31);
+          c.setAttribute("fill", h === WEB_SELECTED_HOUSE ? "var(--fl-dock-active-bg)" : "transparent");
           g.appendChild(c);
           const st = document.createElementNS(ns, "text");
-          st.setAttribute("x", cx); st.setAttribute("y", cy - 8);
-          st.setAttribute("text-anchor", "middle"); st.setAttribute("fill", "#94A0B4"); st.setAttribute("font-size", "10");
+          st.setAttribute("x", cx); st.setAttribute("y", cy - 9);
+          st.setAttribute("text-anchor", "middle"); st.setAttribute("fill", "var(--fl-muted)"); st.setAttribute("font-size", "11.5"); st.setAttribute("font-weight", "600");
           st.textContent = String(signNum);
           g.appendChild(st);
           const pl = document.createElementNS(ns, "text");
-          pl.setAttribute("x", cx); pl.setAttribute("y", cy + 8);
-          pl.setAttribute("text-anchor", "middle"); pl.setAttribute("fill", "#E5C57B"); pl.setAttribute("font-weight", "500"); pl.setAttribute("font-size", "10");
+          pl.setAttribute("x", cx); pl.setAttribute("y", cy + 9);
+          pl.setAttribute("text-anchor", "middle"); pl.setAttribute("fill", "var(--fl-kundali-planet)"); pl.setAttribute("font-weight", "600"); pl.setAttribute("font-size", "12.5");
           pl.textContent = (byHouse[h] || []).map(x => PLANET_SHORT[x] || x.slice(0, 2)).join(" ");
           g.appendChild(pl);
         }
       } else {
         const coords = { 11:[0,0],0:[1,0],1:[2,0],2:[3,0],10:[0,1],3:[3,1],9:[0,2],4:[3,2],8:[0,3],7:[1,3],6:[2,3],5:[3,3] };
         const s = 71;
-        add("rect", { x: 8, y: 8, width: 284, height: 284, fill: "#0B0F17", stroke: "#E5C57B", "stroke-width": 1.2 });
+        add("rect", { x: 8, y: 8, width: 284, height: 284, fill: "var(--fl-kundali-fill)", stroke: "var(--fl-kundali-stroke)", "stroke-width": 1.4 });
         Object.entries(coords).forEach(([siStr, [gx, gy]]) => {
           const si = Number(siStr);
           const h = ((si - lagnaIdx + 12) % 12) + 1;
@@ -1881,32 +1996,36 @@
           g.addEventListener("click", () => { WEB_SELECTED_HOUSE = h; renderHousePanel(); renderWebKundali(); });
           const r = document.createElementNS(ns, "rect");
           r.setAttribute("x", x); r.setAttribute("y", y); r.setAttribute("width", s); r.setAttribute("height", s);
-          r.setAttribute("fill", h === WEB_SELECTED_HOUSE ? "rgba(229,197,123,0.14)" : "transparent");
-          r.setAttribute("stroke", "rgba(229,197,123,0.35)");
+          r.setAttribute("fill", h === WEB_SELECTED_HOUSE ? "var(--fl-dock-active-bg)" : "transparent");
+          r.setAttribute("stroke", "var(--fl-kundali-stroke)");
+          r.setAttribute("stroke-opacity", "0.45");
           g.appendChild(r);
           if (si === lagnaIdx) {
             const d1 = document.createElementNS(ns, "line");
             d1.setAttribute("x1", x); d1.setAttribute("y1", y + 14); d1.setAttribute("x2", x + 14); d1.setAttribute("y2", y);
-            d1.setAttribute("stroke", "#E5C57B"); d1.setAttribute("stroke-width", "1.3");
+            d1.setAttribute("stroke", "var(--fl-kundali-lagna)"); d1.setAttribute("stroke-width", "1.4");
             g.appendChild(d1);
             const d2 = document.createElementNS(ns, "line");
             d2.setAttribute("x1", x); d2.setAttribute("y1", y + 20); d2.setAttribute("x2", x + 20); d2.setAttribute("y2", y);
-            d2.setAttribute("stroke", "rgba(229,197,123,0.65)"); d2.setAttribute("stroke-width", "1");
+            d2.setAttribute("stroke", "var(--fl-kundali-lagna)"); d2.setAttribute("stroke-opacity", "0.65"); d2.setAttribute("stroke-width", "1");
             g.appendChild(d2);
           }
           const t1 = document.createElementNS(ns, "text");
-          t1.setAttribute("x", x + (si === lagnaIdx ? 18 : 6)); t1.setAttribute("y", y + 15); t1.setAttribute("fill", si === lagnaIdx ? "#E5C57B" : "#94A0B4"); t1.setAttribute("font-size", "9");
+          t1.setAttribute("x", x + (si === lagnaIdx ? 18 : 6)); t1.setAttribute("y", y + 16); t1.setAttribute("fill", si === lagnaIdx ? "var(--fl-kundali-lagna)" : "var(--fl-muted)"); t1.setAttribute("font-size", "10.5"); t1.setAttribute("font-weight", "600");
           t1.textContent = si === lagnaIdx ? `${SIGNS[si].slice(0, 3)} · La` : SIGNS[si].slice(0, 3);
           g.appendChild(t1);
           const t2 = document.createElementNS(ns, "text");
-          t2.setAttribute("x", x + s / 2); t2.setAttribute("y", y + 40); t2.setAttribute("text-anchor", "middle"); t2.setAttribute("fill", "#E5C57B"); t2.setAttribute("font-size", "10");
+          t2.setAttribute("x", x + s / 2); t2.setAttribute("y", y + 44); t2.setAttribute("text-anchor", "middle"); t2.setAttribute("fill", "var(--fl-kundali-planet)"); t2.setAttribute("font-size", "12.5"); t2.setAttribute("font-weight", "600");
           t2.textContent = (byHouse[h] || []).map(p => PLANET_SHORT[p] || p.slice(0, 2)).join(" ");
           g.appendChild(t2);
         });
-        add("text", { x: 150, y: 154, "text-anchor": "middle", fill: "#E5C57B", "font-size": 12, "font-weight": 500 }, WEB_VARGA);
+        add("text", { x: 150, y: 154, "text-anchor": "middle", fill: "var(--fl-kundali-lagna)", "font-size": 14, "font-weight": 600 }, WEB_VARGA);
       }
       clearEl(box);
       box.appendChild(svg);
+      if (ignitePlasma && window.GajkesariWebGL && window.GajkesariWebGL.playKundaliPlasmaLoader) {
+        window.GajkesariWebGL.playKundaliPlasmaLoader(box, { style: WEB_STYLE, durationMs: 1150 });
+      }
       if (window.GajkesariKundali && window.GajkesariKundali.renderChartGuide) {
         window.GajkesariKundali.renderChartGuide(document.getElementById("wkChartGuide"), ACTIVE_CHART, WEB_STYLE);
       }
@@ -1980,45 +2099,62 @@
       });
     }
 
+    let WP_STREAM = null;
+    let WP_TRACKER = null;
+    let WP_VIEW_MODE = "focused";
+
+    function applyWpViewMode(mode) {
+      WP_VIEW_MODE = mode || "focused";
+      const orig = document.getElementById("wpOrigImg");
+      const foc = document.getElementById("wpFocusImg");
+      const enh = document.getElementById("wpEnhImg");
+      const msk = document.getElementById("wpMaskImg");
+      const svg = document.getElementById("wpOverlaySvg");
+      const vp = document.getElementById("wpViewport");
+
+      const hasFocus = foc && foc.getAttribute("src");
+      const hasEnh = enh && enh.getAttribute("src");
+      const hasMask = msk && msk.getAttribute("src");
+      let activeMode = WP_VIEW_MODE;
+      if (activeMode === "focused" && !hasFocus) activeMode = "original";
+      if (activeMode === "enhanced" && !hasEnh) activeMode = "original";
+      if (activeMode === "mask" && !hasMask) activeMode = hasEnh ? "enhanced" : "original";
+
+      if (orig) orig.classList.toggle("hidden", activeMode !== "original");
+      if (foc) foc.classList.toggle("hidden", activeMode !== "focused");
+      if (enh) enh.classList.toggle("hidden", activeMode !== "enhanced");
+      if (msk) msk.classList.toggle("hidden", activeMode !== "mask");
+
+      document.querySelectorAll("[data-wp-view]").forEach(btn => {
+        const isAct = btn.getAttribute("data-wp-view") === activeMode;
+        btn.classList.toggle("is-active", isAct);
+        btn.setAttribute("aria-selected", isAct ? "true" : "false");
+      });
+
+      const activeImg = activeMode === "focused" ? foc : activeMode === "enhanced" ? enh : activeMode === "mask" ? msk : orig;
+      if (window.GajkesariPalmStudio && activeImg) {
+        window.GajkesariPalmStudio.syncOverlayToMedia(activeImg, svg, vp);
+      }
+    }
+
     function renderPalmOverlay(scan) {
       const svg = document.getElementById("wpOverlaySvg");
       const legend = document.getElementById("wpLineLegend");
-      clearEl(svg); clearEl(legend);
-      const lines = scan && (scan.overlay_lines || (scan.overlays && scan.overlays.lines));
-      if (!lines) return;
-      svg.classList.toggle("hidden", !WP_SHOW_LINES);
-      Object.entries(lines).forEach(([name, info]) => {
-        if (!info || !Array.isArray(info.points) || !info.points.length) return;
-        const col = LINE_COLORS[name] || "#E5C57B";
-        const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-        pl.setAttribute("points", info.points.map(([x, y]) => `${(x * 100).toFixed(1)},${(y * 100).toFixed(1)}`).join(" "));
-        pl.setAttribute("fill", "none");
-        pl.setAttribute("stroke", col);
-        pl.setAttribute("stroke-width", "1.4");
-        pl.setAttribute("stroke-linecap", "round");
-        pl.setAttribute("data-line", name);
-        svg.appendChild(pl);
-        const pill = document.createElement("button");
-        pill.type = "button";
-        pill.className = "bento-well px-2.5 py-1 text-[11px] cursor-pointer";
-        pill.style.borderColor = col;
-        pill.style.color = col;
-        pill.textContent = name.replace("_", " ");
-        pill.onclick = () => {
-          svg.querySelectorAll("polyline").forEach(el => {
-            const match = el.getAttribute("data-line") === name;
-            el.setAttribute("stroke-width", match ? "2.6" : "1.1");
-            el.setAttribute("opacity", match ? "1" : "0.4");
-          });
-          document.getElementById("wpStatus").textContent = `${name}: arc ${info.arc_px || "—"}px · angle ${info.angle_deg || "—"}°`;
-        };
-        legend.appendChild(pill);
-      });
+      if (window.GajkesariPalmStudio) {
+        window.GajkesariPalmStudio.renderCosmicOverlay(svg, legend, scan, {
+          showLines: WP_SHOW_LINES,
+          onSelect: (name, info) => {
+            document.getElementById("wpStatus").textContent = `${window.GajkesariPalmStudio.LINE_LABELS[name] || name}: ${info.arc_px || "—"}px length · curve ${info.curvature || "—"} · angle ${info.angle_deg || "—"}°`;
+          }
+        });
+      }
     }
 
-    let WP_STREAM = null;
-
     function stopWpWebcam() {
+      if (WP_TRACKER) {
+        WP_TRACKER.stop();
+        WP_TRACKER = null;
+      }
       if (WP_STREAM) {
         WP_STREAM.getTracks().forEach(t => t.stop());
         WP_STREAM = null;
@@ -2028,19 +2164,38 @@
         vid.srcObject = null;
         vid.classList.add("hidden");
       }
+      const lc = document.getElementById("wpLiveCanvas");
+      if (lc) lc.classList.add("hidden");
+      const lctrl = document.getElementById("wpLiveControls");
+      if (lctrl) lctrl.classList.add("hidden");
       const btnCam = document.getElementById("wpBtnWebcam");
       const btnCap = document.getElementById("wpBtnCapture");
       if (btnCam) btnCam.textContent = "Use Webcam";
       if (btnCap) btnCap.classList.add("hidden");
     }
 
-    async function runWebPalmScan(dataUrl, frames = null) {
+    async function runWebPalmScan(dataUrl, frames = null, landmarks = null, handedness = null) {
+      const vp = document.getElementById("wpViewport");
+      const diagBox = document.getElementById("wpDiagBox");
       document.getElementById("wpEmptyHint").classList.add("hidden");
       const orig = document.getElementById("wpOrigImg");
+      const foc = document.getElementById("wpFocusImg");
+      const enh = document.getElementById("wpEnhImg");
+      const msk = document.getElementById("wpMaskImg");
+      const svg = document.getElementById("wpOverlaySvg");
       orig.src = dataUrl;
+      foc.removeAttribute("src");
+      enh.removeAttribute("src");
+      msk.removeAttribute("src");
+      [foc, enh, msk, svg].forEach(el => el && el.classList.add("hidden"));
       orig.classList.remove("hidden");
-      document.getElementById("wpEnhImg").classList.add("hidden");
-      document.getElementById("wpStatus").textContent = "Analyzing creases in RAM...";
+      if (window.GajkesariPalmStudio) {
+        window.GajkesariPalmStudio.setScanningLaser(vp, true);
+        orig.onload = () => window.GajkesariPalmStudio.syncOverlayToMedia(orig, svg, vp);
+      }
+      document.getElementById("wpStatus").textContent = landmarks
+        ? "Aligning locked 21 point palm & tracing inner creases strictly inside skin..."
+        : "Analyzing palm silhouette & checking clarity in RAM...";
       try {
         const body = {
           image: dataUrl,
@@ -2048,6 +2203,8 @@
           existing_palms: loadPalms(),
           return_enhanced: true
         };
+        if (Array.isArray(landmarks) && landmarks.length === 21) body.landmarks = landmarks;
+        if (handedness) body.handedness = handedness;
         if (Array.isArray(frames) && frames.length) body.frames = frames;
         const resp = await fetch("/api/palm/scan", {
           method: "POST",
@@ -2055,22 +2212,39 @@
           body: JSON.stringify(body)
         });
         const scan = await resp.json();
+        if (window.GajkesariPalmStudio) window.GajkesariPalmStudio.setScanningLaser(vp, false);
         if (!resp.ok) {
           document.getElementById("wpStatus").textContent = scan.error || "Scan failed.";
+          if (window.GajkesariPalmStudio) {
+            window.GajkesariPalmStudio.renderDiagnostics(diagBox, {
+              quality: "retake",
+              issues: [scan.error || "Unable to decode uploaded image."],
+              retake_advice: "Upload a clear JPG, PNG, or WebP photo of an open palm.",
+              quality_details: { checks: {} }
+            });
+          }
           return;
         }
         LAST_PALM_SCAN = scan;
-        WP_SHOW_ENH = false;
-        if (scan.enhanced_preview) {
-          document.getElementById("wpEnhImg").src = scan.enhanced_preview;
-          const tBtn = document.getElementById("wpToggleEnh");
-          tBtn.classList.remove("hidden");
-          tBtn.textContent = "Enhanced View";
+        if (scan.side === "left" || scan.side === "right") {
+          document.getElementById("wpSide").value = scan.side;
         }
-        document.getElementById("wpToggleLines").classList.remove("hidden");
+        if (scan.focused_preview) foc.src = scan.focused_preview;
+        if (scan.enhanced_preview) enh.src = scan.enhanced_preview;
+        if (scan.palm_mask_preview) msk.src = scan.palm_mask_preview;
+        const vBar = document.getElementById("wpViewBar");
+        if (vBar) vBar.classList.toggle("hidden", scan.quality === "retake");
+        document.getElementById("wpToggleLines").classList.toggle("hidden", scan.quality === "retake");
+        applyWpViewMode(scan.focused_preview ? "focused" : "original");
+        if (window.GajkesariPalmStudio) {
+          window.GajkesariPalmStudio.renderDiagnostics(diagBox, scan);
+        }
         renderPalmOverlay(scan);
-        const burstInfo = (Array.isArray(frames) && frames.length > 1) ? ` · best of ${frames.length} frames` : "";
-        document.getElementById("wpStatus").textContent = `Quality: ${scan.quality} · ${(scan.findings || []).length} detections${burstInfo}`;
+        const lineCnt = Object.keys(scan.overlay_lines || {}).length;
+        const lockLabel = scan.engine === "landmarks_v3" ? "21 Point Locked" : "Fallback";
+        document.getElementById("wpStatus").textContent = scan.quality === "retake"
+          ? (scan.retake_advice || "Could not lock onto a clear open palm.")
+          : `${lockLabel} · ${lineCnt} major crease(s) traced strictly inside palm · ${scan.side} hand`;
         const mb = document.getElementById("wpMatchBanner");
         if (scan.match_result && scan.match_result.match_pct) {
           mb.textContent = `${scan.match_result.verdict_label}: ${scan.match_result.label} (${scan.match_result.match_pct}% match)`;
@@ -2078,10 +2252,54 @@
           mb.textContent = `New Palm ID: ${scan.biometric_signature.signature_hash}. Click Remember to save descriptor.`;
           document.getElementById("wpSaveBar").classList.remove("hidden");
         }
+        if (scan.quality !== "retake" && (scan.findings || []).length) {
+          const btnAn = document.getElementById("wpBtnAnalyze");
+          if (btnAn) btnAn.click();
+        }
       } catch (_) {
+        if (window.GajkesariPalmStudio) window.GajkesariPalmStudio.setScanningLaser(vp, false);
         document.getElementById("wpStatus").textContent = "Could not scan image. Ensure server is reachable.";
       }
     }
+
+    async function captureCurrentWpFrame(preDetected) {
+      const vid = document.getElementById("wpVideo");
+      const canvas = document.getElementById("wpCanvas");
+      if (!WP_STREAM || !vid.videoWidth) {
+        document.getElementById("wpStatus").textContent = "Wait a moment for webcam video to start.";
+        return;
+      }
+      canvas.width = vid.videoWidth;
+      canvas.height = vid.videoHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+      let lm = preDetected && preDetected.landmarks;
+      let hd = preDetected && preDetected.handedness;
+      if (!lm && WP_TRACKER) {
+        const latest = WP_TRACKER.getLatestDetection();
+        lm = latest.landmarks;
+        hd = latest.handedness;
+      }
+      stopWpWebcam();
+      if (!lm && window.GajkesariPalmLandmarks) {
+        const det = await window.GajkesariPalmLandmarks.detectImage(canvas);
+        lm = det.landmarks;
+        hd = det.handedness;
+      }
+      await runWebPalmScan(dataUrl, null, lm, hd);
+    }
+
+    document.querySelectorAll("[data-wp-view]").forEach(btn => {
+      btn.addEventListener("click", () => applyWpViewMode(btn.getAttribute("data-wp-view")));
+    });
+
+    document.getElementById("wpBlurBgToggle").addEventListener("change", (e) => {
+      if (WP_TRACKER) WP_TRACKER.setBlurBg(e.target.checked);
+    });
+    document.getElementById("wpAutoCapToggle").addEventListener("change", (e) => {
+      if (WP_TRACKER) WP_TRACKER.setAutoCapture(e.target.checked);
+    });
 
     document.getElementById("wpBtnWebcam").addEventListener("click", async () => {
       if (WP_STREAM) {
@@ -2098,55 +2316,123 @@
           video: { width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         });
+        if (window.GajkesariPalmLandmarks) {
+          window.GajkesariPalmLandmarks.applyContinuousFocus(WP_STREAM);
+        }
         const vid = document.getElementById("wpVideo");
+        const lc = document.getElementById("wpLiveCanvas");
         vid.srcObject = WP_STREAM;
-        vid.classList.remove("hidden");
+        await vid.play().catch(() => {});
         document.getElementById("wpEmptyHint").classList.add("hidden");
-        document.getElementById("wpOrigImg").classList.add("hidden");
-        document.getElementById("wpEnhImg").classList.add("hidden");
-        document.getElementById("wpOverlaySvg").classList.add("hidden");
+        ["wpOrigImg", "wpFocusImg", "wpEnhImg", "wpMaskImg", "wpOverlaySvg", "wpViewBar"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.add("hidden");
+        });
         document.getElementById("wpBtnWebcam").textContent = "Stop Webcam";
         document.getElementById("wpBtnCapture").classList.remove("hidden");
-        document.getElementById("wpStatus").textContent = "Hold your open palm flat in even light, then click Capture Palm.";
+        document.getElementById("wpLiveControls").classList.remove("hidden");
+        if (window.GajkesariPalmLandmarks && lc) {
+          vid.classList.add("hidden");
+          lc.classList.remove("hidden");
+          const lockPill = document.getElementById("wpLockPill");
+          WP_TRACKER = window.GajkesariPalmLandmarks.startLiveTracking(vid, lc, {
+            blurBg: document.getElementById("wpBlurBgToggle").checked,
+            autoCapture: document.getElementById("wpAutoCapToggle").checked,
+            mirror: true,
+            onState: (st) => {
+              if (!lockPill) return;
+              if (st.trackerError) {
+                lockPill.textContent = "Manual capture ready";
+                lockPill.classList.remove("is-locked");
+                return;
+              }
+              if (!st.trackerLoaded) {
+                lockPill.textContent = "Loading on device hand focus...";
+              } else if (!st.handFound) {
+                lockPill.textContent = "Show an open palm inside the oval";
+                lockPill.classList.remove("is-locked");
+              } else if (!st.openPalm) {
+                lockPill.textContent = "Open all 5 fingers flat";
+                lockPill.classList.remove("is-locked");
+              } else if (!st.insideFrame || !st.wellSized) {
+                lockPill.textContent = "Center palm comfortably in frame";
+                lockPill.classList.remove("is-locked");
+              } else {
+                lockPill.textContent = st.steadyPct >= 0.85 ? "Locked sharp! Capturing..." : "Palm focused — hold steady...";
+                lockPill.classList.add("is-locked");
+              }
+            },
+            onSteadyLock: (det) => {
+              captureCurrentWpFrame(det);
+            }
+          });
+        } else {
+          vid.classList.remove("hidden");
+        }
+        document.getElementById("wpStatus").textContent = "Background blurs automatically once your open palm is centered.";
       } catch (_) {
         document.getElementById("wpStatus").textContent = "Camera permission denied or no webcam found. You can upload a photo instead.";
       }
     });
 
-    document.getElementById("wpBtnCapture").addEventListener("click", async () => {
-      const vid = document.getElementById("wpVideo");
-      const canvas = document.getElementById("wpCanvas");
-      if (!WP_STREAM || !vid.videoWidth) {
-        document.getElementById("wpStatus").textContent = "Wait a moment for webcam video to start.";
-        return;
+    // Gender-inclusive cosmic palm idle artwork toggle (computer vision analyzes every hand identically)
+    const PALM_ART_KEY = "gajkesari_palm_art_pref_v1";
+    function applyWpPalmArt(choice) {
+      const val = choice === "male" ? "male" : "female";
+      try { localStorage.setItem(PALM_ART_KEY, val); } catch (_) {}
+      const img = document.getElementById("wpHeroArtImg");
+      if (img) {
+        img.src = val === "male"
+          ? "/static/assets/sanctum/palm_cosmic_hero.webp"
+          : "/static/assets/sanctum/palm_cosmic_hero_female.webp";
       }
-      canvas.width = vid.videoWidth;
-      canvas.height = vid.videoHeight;
-      const ctx = canvas.getContext("2d");
-      const frames = [];
-      for (let i = 0; i < 3; i++) {
-        ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-        frames.push(canvas.toDataURL("image/jpeg", 0.78));
-        if (i < 2) await new Promise(r => setTimeout(r, 120));
-      }
-      stopWpWebcam();
-      await runWebPalmScan(frames[0], frames);
+      document.querySelectorAll("[data-wp-art]").forEach(btn => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-wp-art") === val);
+      });
+    }
+    try { applyWpPalmArt(localStorage.getItem(PALM_ART_KEY) || "female"); } catch (_) {}
+    document.querySelectorAll("[data-wp-art]").forEach(btn => {
+      btn.addEventListener("click", () => applyWpPalmArt(btn.getAttribute("data-wp-art")));
     });
 
-    document.getElementById("wpFileInput").addEventListener("change", (e) => {
+    document.getElementById("wpBtnCapture").addEventListener("click", () => captureCurrentWpFrame(null));
+
+    document.getElementById("wpFileInput").addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       stopWpWebcam();
-      const reader = new FileReader();
-      reader.onload = () => { runWebPalmScan(reader.result, null); };
-      reader.readAsDataURL(file);
-    });
-
-    document.getElementById("wpToggleEnh").addEventListener("click", (e) => {
-      WP_SHOW_ENH = !WP_SHOW_ENH;
-      document.getElementById("wpEnhImg").classList.toggle("hidden", !WP_SHOW_ENH);
-      document.getElementById("wpOrigImg").classList.toggle("hidden", WP_SHOW_ENH);
-      e.currentTarget.textContent = WP_SHOW_ENH ? "Original View" : "Enhanced View";
+      try {
+        const prep = window.GajkesariPalmStudio
+          ? await window.GajkesariPalmStudio.prepareImageForUpload(file, 1280, 0.88)
+          : { dataUrl: await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }), canvas: null };
+        let lm = null, hd = "unknown";
+        if (window.GajkesariPalmLandmarks && prep.canvas) {
+          document.getElementById("wpEmptyHint").classList.add("hidden");
+          document.getElementById("wpStatus").textContent = "Running on device 21 point hand detection...";
+          const det = await window.GajkesariPalmLandmarks.detectImage(prep.canvas);
+          lm = det.landmarks;
+          hd = det.handedness;
+          if (!lm && !det.error) {
+            const orig = document.getElementById("wpOrigImg");
+            orig.src = prep.dataUrl;
+            orig.classList.remove("hidden");
+            if (window.GajkesariPalmStudio) {
+              window.GajkesariPalmStudio.renderDiagnostics(document.getElementById("wpDiagBox"), {
+                quality: "retake",
+                engine: "landmarks_v3",
+                issues: ["No clear open human palm detected in this image."],
+                retake_advice: "Upload a clear photo showing one open palm facing the camera (avoid cropped or distant shots).",
+                quality_details: { checks: { hand_detected: false, focus_ok: false, lighting_ok: false, framing_ok: false } }
+              });
+            }
+            document.getElementById("wpStatus").textContent = "No open palm found — please choose a clearer palm photo.";
+            return;
+          }
+        }
+        await runWebPalmScan(prep.dataUrl, null, lm, hd);
+      } catch (err) {
+        document.getElementById("wpStatus").textContent = (err && err.message) || "Could not prepare palm photo.";
+      }
     });
     document.getElementById("wpToggleLines").addEventListener("click", (e) => {
       WP_SHOW_LINES = !WP_SHOW_LINES;
@@ -2221,23 +2507,14 @@
           })
         });
         const data = await resp.json();
-        clearEl(out);
-        if (data.question_answer) {
-          const qa = document.createElement("div");
-          qa.className = "bento-well p-4 space-y-1";
-          qa.innerHTML = `<div class="gold font-medium">Direct Answer</div><div>${escapeHtml(data.question_answer)}</div>`;
-          out.appendChild(qa);
-        }
-        (data.palms || []).forEach(pm => {
-          (pm.readings || []).slice(0, 6).forEach(r => {
-            const c = document.createElement("div");
-            c.className = "bento-well p-3.5 space-y-1";
-            c.innerHTML = `<div class="font-medium gold">${escapeHtml(r.title || r.rule_name || "Observation")}</div><div class="muted">${escapeHtml(r.interpretation || r.text || "")}</div>`;
-            out.appendChild(c);
+        if (window.GajkesariPalmStudio) {
+          window.GajkesariPalmStudio.renderStructuredReport(out, data, LAST_PALM_SCAN, (lineKey) => {
+            const svg = document.getElementById("wpOverlaySvg");
+            if (svg && typeof svg._gkHighlightLine === "function") svg._gkHighlightLine(lineKey);
           });
-        });
-        if (!out.childElementCount) {
-          out.innerHTML = `<div class="bento-well p-4 muted">No high confidence findings yet. Upload a clear palm image or select a manual line option above.</div>`;
+        } else {
+          clearEl(out);
+          out.innerHTML = `<div class="bento-well p-4 muted">Loaded Hastarekha observations.</div>`;
         }
       } catch (_) {
         out.innerHTML = `<div class="bento-well p-4" style="color: var(--warn);">Could not reach palm analysis endpoint.</div>`;
@@ -2276,7 +2553,9 @@
     async function evaluateVastu() {
       const hd = Number(document.getElementById("wvRange").value) || 0;
       const item = document.getElementById("wvItem").value || "work_chair";
-      document.getElementById("wvNeedleGroup").setAttribute("transform", `rotate(${hd} 120 120)`);
+      const isBrass = document.getElementById("wvCompassSvg")?.getAttribute("data-vc-ready") === "1";
+      const cx = isBrass ? 160 : 120, cy = isBrass ? 160 : 120, arcR = isBrass ? 100 : 90;
+      document.getElementById("wvNeedleGroup").setAttribute("transform", `rotate(${hd} ${cx} ${cy})`);
       try {
         const resp = await fetch("/api/vastu", {
           method: "POST",
@@ -2287,6 +2566,13 @@
         const v = await resp.json();
         const z = v.zone_16 || {};
         const p = v.pada_32 || {};
+        const elPill = document.getElementById("wvElementPill");
+        if (elPill && window.GajkesariVastuCosmic) {
+          const em = window.GajkesariVastuCosmic.getElementMeta(z.code || "");
+          elPill.textContent = em.el;
+          elPill.style.color = em.col;
+          elPill.title = em.note;
+        }
         document.getElementById("wvHeadingLabel").textContent = `${hd}° ${z.code || ""}`;
         document.getElementById("wvZonePadaPill").textContent = `${z.code || ""} · ${p.code || ""} (${p.deity || ""})`;
         document.getElementById("wvVerdictTitle").textContent = v.status === "locked" ? "Favorable Alignment" : (v.status === "avoid_warning" ? "Avoid Zone Warning" : "Directional Guidance");
@@ -2295,10 +2581,10 @@
         document.getElementById("wvGuidance").textContent = (WEB_REGISTER === "shastra" ? v.shastra_guidance : v.saral_guidance) || "";
         document.getElementById("wvMeasureHint").textContent = [v.stand_instruction, v.hold_instruction].filter(Boolean).join(" ");
         if (v.target_azimuths_deg && v.target_azimuths_deg.length) {
-          document.getElementById("wvTargetArc").setAttribute("d", arcPath(120, 120, 90, v.target_azimuths_deg[0], 32));
+          document.getElementById("wvTargetArc").setAttribute("d", arcPath(cx, cy, arcR, v.target_azimuths_deg[0], 32));
         }
         if (v.avoid_azimuths_deg && v.avoid_azimuths_deg.length) {
-          document.getElementById("wvAvoidArc").setAttribute("d", arcPath(120, 120, 90, v.avoid_azimuths_deg[0], 26));
+          document.getElementById("wvAvoidArc").setAttribute("d", arcPath(cx, cy, arcR, v.avoid_azimuths_deg[0], 26));
         } else {
           document.getElementById("wvAvoidArc").setAttribute("d", "");
         }
@@ -2684,9 +2970,6 @@
     document.querySelectorAll(".nav-rail-btn[data-wtab]").forEach(btn => {
       btn.addEventListener("click", () => setWebTab(btn.getAttribute("data-wtab")));
     });
-    document.getElementById("btnToggleRightRail").addEventListener("click", () => {
-      document.getElementById("workspaceShell").classList.toggle("right-collapsed");
-    });
     document.getElementById("btnShowGateway").addEventListener("click", showGateway);
     document.getElementById("btnGwSkip").addEventListener("click", enterWorkspace);
 
@@ -2744,12 +3027,14 @@
       WEB_REGISTER = "saral";
       document.getElementById("webBtnSaral").classList.add("is-active");
       document.getElementById("webBtnShastra").classList.remove("is-active");
+      if (window.GajkesariMilan) window.GajkesariMilan.setRegisterAll("saral");
       refreshRegisterViews();
     });
     document.getElementById("webBtnShastra").addEventListener("click", () => {
       WEB_REGISTER = "shastra";
       document.getElementById("webBtnShastra").classList.add("is-active");
       document.getElementById("webBtnSaral").classList.remove("is-active");
+      if (window.GajkesariMilan) window.GajkesariMilan.setRegisterAll("shastra");
       refreshRegisterViews();
     });
 
@@ -2762,7 +3047,7 @@
       const hit = Object.keys(map).find(k => ql === k || ql === `open ${k}`);
       if (hit) setWebTab(map[hit]);
       else {
-        document.getElementById("workspaceShell").classList.remove("right-collapsed");
+        toggleGuruDrawer(true);
         askGuru(q, true);
       }
       document.getElementById("webQuickSearch").value = "";
@@ -2789,9 +3074,23 @@
       document.getElementById("wkInlineFormWrap").classList.add("hidden");
       renderWkFamilyBar();
     });
-    document.getElementById("wkNorth").addEventListener("click", () => { WEB_STYLE = "north"; document.getElementById("wkNorth").classList.add("is-active"); document.getElementById("wkSouth").classList.remove("is-active"); renderWebKundali(); });
-    document.getElementById("wkSouth").addEventListener("click", () => { WEB_STYLE = "south"; document.getElementById("wkSouth").classList.add("is-active"); document.getElementById("wkNorth").classList.remove("is-active"); renderWebKundali(); });
-    document.getElementById("wkVarga").addEventListener("change", (e) => { WEB_VARGA = e.target.value; renderWebKundali(); });
+    document.getElementById("wkNorth").addEventListener("click", () => { WEB_STYLE = "north"; document.getElementById("wkNorth").classList.add("is-active"); document.getElementById("wkSouth").classList.remove("is-active"); renderWebKundali(true); });
+    document.getElementById("wkSouth").addEventListener("click", () => { WEB_STYLE = "south"; document.getElementById("wkSouth").classList.add("is-active"); document.getElementById("wkNorth").classList.remove("is-active"); renderWebKundali(true); });
+    document.getElementById("wkVarga").addEventListener("change", (e) => { WEB_VARGA = e.target.value; renderWebKundali(true); });
+
+    // Omnipresent Floating 3D Guru Ji Orb <-> Slide-Over Companion Drawer toggle
+    function toggleGuruDrawer(forceOpen) {
+      const rail = document.getElementById("rightCompanionRail");
+      const fab = document.getElementById("webGuruFab");
+      if (!rail) return;
+      const next = typeof forceOpen === "boolean" ? forceOpen : !rail.classList.contains("is-drawer-open");
+      rail.classList.toggle("is-drawer-open", next);
+      if (fab) fab.setAttribute("aria-expanded", next ? "true" : "false");
+    }
+    const guruFabBtn = document.getElementById("webGuruFab");
+    if (guruFabBtn) guruFabBtn.addEventListener("click", () => toggleGuruDrawer());
+    const rightToggleBtn = document.getElementById("btnToggleRightRail");
+    if (rightToggleBtn) rightToggleBtn.addEventListener("click", () => toggleGuruDrawer());
 
     document.getElementById("wvRange").addEventListener("input", evaluateVastu);
     document.getElementById("wvItem").addEventListener("change", evaluateVastu);
@@ -2963,6 +3262,46 @@
       const activeId = localStorage.getItem(ACTIVE_PROFILE_KEY);
       const act = profs.find(p => p.id === activeId) || profs[0];
       if (act) activateWebProfile(act);
+      // Wire My Chart | Kundali Milan segmented studio
+      const wkModeChart = document.getElementById("wkModeChart");
+      const wkModeMilan = document.getElementById("wkModeMilan");
+      const wkSinglePane = document.getElementById("wkSingleChartPane");
+      const wkMilanPane = document.getElementById("wkMilanPane");
+      function setWebKundaliMode(mode) {
+        const isMilan = mode === "milan";
+        if (wkSinglePane) wkSinglePane.classList.toggle("hidden", isMilan);
+        if (wkMilanPane) wkMilanPane.classList.toggle("hidden", !isMilan);
+        if (wkModeChart) {
+          wkModeChart.classList.toggle("is-active", !isMilan);
+          wkModeChart.setAttribute("aria-selected", !isMilan ? "true" : "false");
+        }
+        if (wkModeMilan) {
+          wkModeMilan.classList.toggle("is-active", isMilan);
+          wkModeMilan.setAttribute("aria-selected", isMilan ? "true" : "false");
+        }
+        if (isMilan && window.GajkesariMilan) window.GajkesariMilan.refreshProfilesAll();
+      }
+      window.setWebKundaliMode = setWebKundaliMode;
+      if (wkModeChart) wkModeChart.addEventListener("click", () => setWebKundaliMode("chart"));
+      if (wkModeMilan) wkModeMilan.addEventListener("click", () => setWebKundaliMode("milan"));
+      if (wkMilanPane && window.GajkesariMilan) {
+        window.GajkesariMilan.mount(wkMilanPane, {
+          register: WEB_REGISTER,
+          getProfiles: () => (AUTH_STATE.authenticated && AUTH_STATE.profiles.length) ? AUTH_STATE.profiles : loadProfiles(),
+          onAskGuru: (promptText) => {
+            setWebTab("guruji");
+            const inp = document.getElementById("wgInput");
+            const form = document.getElementById("wgForm");
+            if (inp) inp.value = promptText;
+            if (form) form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+          },
+          onConsultAcharya: (prefillText) => {
+            setWebTab("acharyas");
+            const qBox = document.getElementById("waConsultQ") || document.querySelector("#wtab-acharyas textarea, #wtab-acharyas input[type='text']");
+            if (qBox && prefillText) qBox.value = prefillText;
+          },
+        });
+      }
       if (authErrCode && !AUTH_STATE.authenticated) {
         showGateway();
       } else if (AUTH_STATE.authenticated || profs.length || loadJSON(WEB_SKIP_KEY, 0) === 1) {

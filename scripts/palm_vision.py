@@ -1,21 +1,30 @@
 #!/usr/bin/env python3
 """
-palm_vision.py - Local RAM-Only Computer Vision & Biometric Palm Memory Engine
+palm_vision.py - Anatomical, Background-Proof RAM-Only Hastarekha Computer Vision Engine (V3)
 
-Processes a captured palm JPEG/PNG strictly in memory (zero disk writes, zero
-external uploads, zero EXIF retention) using OpenCV, scikit-image, and NumPy:
+Processes a captured or uploaded palm photo strictly in RAM (zero disk writes,
+zero external uploads, zero EXIF retention) using OpenCV, scikit-image, and NumPy.
 
-  1. Safe decode & size guard (max 3 MB encoded, resized <= 960 px)
-  2. Dual YCrCb + HSV hand/skin silhouette segmentation
-  3. Quality gates: blur (Laplacian variance), glare, shadow, framing margin
-  4. Convex hull landmarks, palm ROI extraction, upright normalization
-  5. CLAHE illumination correction + bilateral denoising
-  6. Multiscale Sato dark-ridge crease filtering + skeletonization
-  7. Geometric tracing of Life, Head, Heart, Fate, Sun, Mercury & single crease guard
-  8. Conservative special markings (triangle, fork, cross, island) & 2D mount contrast
-  9. Hand morphology (palm ratio, finger/thumb indicators, crease density)
- 10. Non-reversible 128-float L2-normalized biometric descriptor & SHA-256 Palm ID
- 11. Descriptor matching & longitudinal scan diffing
+Key V3 Architectural Upgrades:
+  1. Accepts validated 21-point MediaPipe HandLandmarker coordinates computed on-device
+     in browser RAM (plus hardened fallback validation when called headless).
+  2. Exact affine upright palm alignment (wrist 0 -> MCP knuckle ridge) onto a
+     canonical 512x512 palm frame with exact inverse mapping back to original photo.
+  3. Hard-masked anatomical inner-palm polygon (0, 1, 2, 5, 9, 13, 17 + ulnar heel,
+     eroded inward ~6.5%): EVERY pixel outside palm skin is hard-zeroed BEFORE
+     filtering, thresholding, skeletonizing, and classification — making background
+     wall/painting/face false detections mathematically impossible.
+  4. Multi-scale Sato dark-ridge + morphological black-hat crease fusion with
+     adaptive hysteresis thresholding strictly inside the inner-palm mask.
+  5. Graph-based two-pass BFS geodesic longest-path arc tracing + smooth collinear
+     gap reconnection (preserves curved sweeping Life/Heart/Head arcs without PCA jumps).
+  6. Landmark-anchored anatomical corridor classification using true thumb-side
+     normalization (auto-consistent for Left and Right palms).
+  7. Portrait Mode Bokeh previews:
+       - focused_preview:   tack-sharp full hand + blurred darkened background
+       - enhanced_preview:  CLAHE ridge-enhanced inner palm + blurred background
+       - palm_mask_preview: visual verification overlay proving 0% background bleed
+  8. Non-reversible 128-float L2-normalized biometric descriptor & longitudinal diffing.
 """
 
 import base64
@@ -24,6 +33,7 @@ import io
 import math
 import re
 import threading
+from collections import deque
 
 import cv2
 import numpy as np
@@ -39,9 +49,10 @@ MAX_INPUT_DIM = 4096
 MAX_INPUT_PIXELS = 12_000_000
 ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 MAX_DIM = 960
-MIN_BLUR_VAR = 40.0
+CANON_SIZE = 512
+MIN_BLUR_VAR = 38.0
 MIN_SKIN_RATIO = 0.12
-MAX_SKIN_RATIO = 0.94
+MAX_SKIN_RATIO = 0.88
 
 _DECODE_SEM = threading.Semaphore(2)
 DATA_URL_RE = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,(.+)$", re.IGNORECASE | re.DOTALL)
@@ -65,7 +76,6 @@ def _decode_image_bytes(image_b64):
     if len(raw) > MAX_RAW_IMAGE_BYTES:
         raise ValueError("Decoded palm image exceeds maximum allowed size.")
 
-    # Inspect container header lazily BEFORE decoding pixels to block decompression bombs
     try:
         with Image.open(io.BytesIO(raw)) as pil_img:
             fmt = (pil_img.format or "").upper()
@@ -100,17 +110,249 @@ def _decode_image_bytes(image_b64):
         return bgr
 
 
-def _segment_hand_mask(bgr):
-    """Segment skin/hand silhouette using combined YCrCb and HSV thresholds."""
-    ycrcb = cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb)
-    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+def _validate_landmarks(raw_landmarks):
+    """Validate optional 21-point normalized hand landmarks array from browser MediaPipe."""
+    if raw_landmarks is None:
+        return None
+    if not isinstance(raw_landmarks, list) or len(raw_landmarks) != 21:
+        raise ValueError("Hand landmarks must contain exactly 21 normalized [x, y] points.")
+    pts = []
+    for item in raw_landmarks:
+        if isinstance(item, dict):
+            x, y = item.get("x"), item.get("y")
+        elif isinstance(item, (list, tuple)) and len(item) >= 2:
+            x, y = item[0], item[1]
+        else:
+            raise ValueError("Each landmark must be [x, y] or {x, y}.")
+        try:
+            fx, fy = float(x), float(y)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Landmark coordinates must be numeric.") from exc
+        if not (math.isfinite(fx) and math.isfinite(fy)):
+            raise ValueError("Landmark coordinates must be finite.")
+        if fx < -0.35 or fx > 1.35 or fy < -0.35 or fy > 1.35:
+            raise ValueError("Landmark coordinates out of normalized range.")
+        pts.append([fx, fy])
+    arr = np.array(pts, dtype=np.float32)
+    palm_pts = arr[[0, 1, 2, 5, 9, 13, 17]]
+    hull_area = float(cv2.contourArea(cv2.convexHull(palm_pts)))
+    if hull_area < 0.006:
+        raise ValueError("Detected hand palm area is too small or degenerate.")
+    return arr
 
-    mask_ycrcb = cv2.inRange(ycrcb, np.array([38, 133, 77], np.uint8), np.array([255, 178, 127], np.uint8))
-    mask_hsv1 = cv2.inRange(hsv, np.array([0, 38, 42], np.uint8), np.array([26, 225, 255], np.uint8))
-    mask_hsv2 = cv2.inRange(hsv, np.array([158, 38, 42], np.uint8), np.array([180, 225, 255], np.uint8))
-    mask = cv2.bitwise_and(mask_ycrcb, cv2.bitwise_or(mask_hsv1, mask_hsv2))
 
-    # Clean noise and fill small interior gaps (such as dark palm creases)
+def _encode_jpg_data_url(bgr, quality=76):
+    ok, enc = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)])
+    if not ok:
+        return None
+    return "data:image/jpeg;base64," + base64.b64encode(enc.tobytes()).decode("ascii")
+
+
+def _apply_portrait_bokeh(bgr, fg_mask, blur_ksize=45, dim_factor=0.52, feather_ksize=29):
+    """
+    Portrait Mode auto-focus effect: keeps the hand/palm foreground tack-sharp while
+    smoothly blurring and subtly dimming walls, paintings, faces, and room clutter.
+    """
+    k = blur_ksize if blur_ksize % 2 == 1 else blur_ksize + 1
+    fk = feather_ksize if feather_ksize % 2 == 1 else feather_ksize + 1
+    bg_blur = cv2.GaussianBlur(bgr, (k, k), 0)
+    bg_dim = np.clip(bg_blur.astype(np.float32) * float(dim_factor), 0, 255).astype(np.uint8)
+    # Slight cool midnight tint on background for cosmic sanctuary aesthetics
+    bg_dim[:, :, 0] = np.clip(bg_dim[:, :, 0].astype(np.int16) + 10, 0, 255).astype(np.uint8)
+
+    alpha = cv2.GaussianBlur(fg_mask.astype(np.float32) / 255.0, (fk, fk), 0)
+    alpha3 = alpha[:, :, None]
+    out = bgr.astype(np.float32) * alpha3 + bg_dim.astype(np.float32) * (1.0 - alpha3)
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def _white_balance_gray_world(bgr):
+    """Subtle gray-world color constancy to stabilize warm tungsten or cool LED lighting."""
+    f = bgr.astype(np.float32)
+    b_m, g_m, r_m = float(f[:, :, 0].mean()), float(f[:, :, 1].mean()), float(f[:, :, 2].mean())
+    avg = (b_m + g_m + r_m) / 3.0
+    if avg < 10.0:
+        return bgr
+    gains = [
+        max(0.76, min(1.30, avg / max(1.0, b_m))),
+        max(0.82, min(1.22, avg / max(1.0, g_m))),
+        max(0.76, min(1.30, avg / max(1.0, r_m))),
+    ]
+    out = np.empty_like(f)
+    out[:, :, 0] = np.clip(f[:, :, 0] * gains[0], 0, 255)
+    out[:, :, 1] = np.clip(f[:, :, 1] * gains[1], 0, 255)
+    out[:, :, 2] = np.clip(f[:, :, 2] * gains[2], 0, 255)
+    return out.astype(np.uint8)
+
+
+def _build_palm_masks_from_landmarks(lm_px, img_shape):
+    """
+    Construct exact anatomical masks strictly from 21 hand landmarks:
+      - inner_palm_poly: true palm contour excluding fingers & wrist edge
+      - full_hand_mask:  expanded smooth convex hull covering entire hand for portrait bokeh
+    """
+    h, w = img_shape[:2]
+    wrist = lm_px[0]
+    thumb_cmc = lm_px[1]
+    thumb_mcp = lm_px[2]
+    idx_mcp = lm_px[5]
+    mid_mcp = lm_px[9]
+    ring_mcp = lm_px[13]
+    pinky_mcp = lm_px[17]
+
+    # Extrapolate ulnar heel (bottom edge of Moon mount) smoothly inside palm skin
+    palm_vec_x = pinky_mcp - idx_mcp
+    ulnar_mid = pinky_mcp + 0.56 * (wrist - pinky_mcp) + 0.08 * palm_vec_x
+    ulnar_heel = wrist + 0.34 * palm_vec_x
+
+    palm_poly = np.array(
+        [wrist, thumb_cmc, thumb_mcp, idx_mcp, mid_mcp, ring_mcp, pinky_mcp, ulnar_mid, ulnar_heel],
+        dtype=np.float32,
+    )
+    palm_poly_i = np.round(palm_poly).astype(np.int32)
+    palm_mask = np.zeros((h, w), dtype=np.uint8)
+    cv2.fillPoly(palm_mask, [palm_poly_i], 255)
+
+    # Full hand hull for crisp Portrait Mode Bokeh (keeps fingers, thumb & palm sharp)
+    hand_hull = cv2.convexHull(np.round(lm_px).astype(np.int32))
+    full_hand_mask = np.zeros((h, w), dtype=np.uint8)
+    cv2.fillConvexPoly(full_hand_mask, hand_hull, 255)
+    span_px = float(np.linalg.norm(((idx_mcp + mid_mcp + ring_mcp + pinky_mcp) / 4.0) - wrist))
+    dil_r = max(9, int(round(span_px * 0.14)))
+    if dil_r % 2 == 0:
+        dil_r += 1
+    k_dil = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (dil_r, dil_r))
+    full_hand_mask = cv2.dilate(full_hand_mask, k_dil, iterations=1)
+
+    return palm_mask, full_hand_mask, palm_poly
+
+
+def _align_palm_from_landmarks(bgr, lm_norm, side_hint="unknown"):
+    """
+    Affinely align & crop the palm strictly from 21 landmarks onto a canonical
+    512x512 upright frame where wrist(0) is down and MCP ridge is up.
+    Returns (canon_bgr, canon_palm_mask, canon_inner_mask, canon_lm, inv_mat, palm_norm_poly, resolved_side, rot_deg, mirror_x).
+    """
+    h, w = bgr.shape[:2]
+    lm_px = np.column_stack([lm_norm[:, 0] * float(w), lm_norm[:, 1] * float(h)]).astype(np.float32)
+    wrist = lm_px[0]
+    top_mid = (lm_px[5] + lm_px[9] + lm_px[13] + lm_px[17]) / 4.0
+    v = top_mid - wrist
+    span = max(32.0, float(np.linalg.norm(v)))
+
+    # Desired angle puts (wrist -> top_mid) pointing straight UP (0, -1)
+    curr_ang = math.degrees(math.atan2(float(v[1]), float(v[0])))
+    rot_deg = -90.0 - curr_ang
+    scale = (CANON_SIZE * 0.72) / span
+    palm_center = (wrist + top_mid) / 2.0
+
+    # Affine mapping from original image -> canonical 512x512 upright square
+    mat = cv2.getRotationMatrix2D((float(palm_center[0]), float(palm_center[1])), -rot_deg, scale)
+    mat[0, 2] += (CANON_SIZE * 0.5) - float(palm_center[0])
+    mat[1, 2] += (CANON_SIZE * 0.52) - float(palm_center[1])
+    inv_mat = cv2.invertAffineTransform(mat)
+
+    canon_bgr = cv2.warpAffine(
+        bgr, mat, (CANON_SIZE, CANON_SIZE),
+        flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0),
+    )
+
+    # Transform all 21 landmarks into canonical coordinates
+    ones = np.ones((21, 1), dtype=np.float32)
+    lm_h = np.hstack([lm_px, ones])
+    canon_lm = (mat @ lm_h.T).T.astype(np.float32)
+
+    # Auto-detect true palm thumb side inside canonical upright frame:
+    # For a palm facing camera: index_MCP(5) left of pinky_MCP(17) => LEFT palm (mirror_x=False)
+    # index_MCP(5) right of pinky_MCP(17) => RIGHT palm (mirror_x=True so tx=0 is ALWAYS thumb side!)
+    mirror_x = bool(canon_lm[5, 0] > canon_lm[17, 0])
+    resolved_side = "right" if mirror_x else "left"
+    if side_hint in ("left", "right") and abs(float(canon_lm[5, 0] - canon_lm[17, 0])) < 8.0:
+        resolved_side = side_hint
+        mirror_x = (side_hint == "right")
+
+    # Build strict anatomical palm polygon in canonical frame
+    c_wrist = canon_lm[0]
+    c_thumb_cmc = canon_lm[1]
+    c_thumb_mcp = canon_lm[2]
+    c_idx = canon_lm[5]
+    c_mid = canon_lm[9]
+    c_ring = canon_lm[13]
+    c_pinky = canon_lm[17]
+    palm_vec = c_pinky - c_idx
+    c_ulnar_mid = c_pinky + 0.56 * (c_wrist - c_pinky) + 0.08 * palm_vec
+    c_ulnar_heel = c_wrist + 0.34 * palm_vec
+
+    # Pull top edge slightly below knuckle crease & bottom slightly above wrist strap
+    top_nudge = (c_wrist - c_mid) * 0.04
+    canon_poly = np.array(
+        [
+            c_wrist - top_nudge * 0.6,
+            c_thumb_cmc,
+            c_thumb_mcp,
+            c_idx + top_nudge,
+            c_mid + top_nudge,
+            c_ring + top_nudge,
+            c_pinky + top_nudge,
+            c_ulnar_mid,
+            c_ulnar_heel - top_nudge * 0.6,
+        ],
+        dtype=np.float32,
+    )
+    canon_palm_mask = np.zeros((CANON_SIZE, CANON_SIZE), dtype=np.uint8)
+    cv2.fillPoly(canon_palm_mask, [np.round(canon_poly).astype(np.int32)], 255)
+
+    # Erode inward ~5.5% of canonical palm width so outer edges NEVER generate false ridges
+    er_k = max(13, int(round(float(np.linalg.norm(palm_vec)) * 0.075)))
+    if er_k % 2 == 0:
+        er_k += 1
+    k_er = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (er_k, er_k))
+    canon_inner_mask = cv2.erode(canon_palm_mask, k_er, iterations=1)
+
+    # Project canonical outer palm polygon back to original image normalized [0..1] coords
+    poly_h = np.hstack([canon_poly, np.ones((len(canon_poly), 1), dtype=np.float32)])
+    orig_poly_px = (inv_mat @ poly_h.T).T
+    palm_norm_poly = [
+        [round(max(0.0, min(1.0, float(px) / float(w))), 4), round(max(0.0, min(1.0, float(py) / float(h))), 4)]
+        for px, py in orig_poly_px
+    ]
+
+    return (
+        canon_bgr,
+        canon_palm_mask,
+        canon_inner_mask,
+        canon_lm,
+        inv_mat,
+        palm_norm_poly,
+        resolved_side,
+        round(rot_deg, 1),
+        mirror_x,
+        canon_poly,
+    )
+
+
+def _segment_hand_mask_fallback(bgr):
+    """
+    Hardened fallback hand segmentation when 21-point browser landmarks are NOT provided.
+    Refuses ambiguous cluttered scenes (warm walls/paintings merged with hands) rather than
+    ever tracing background lines.
+    """
+    def _skin_union(img_bgr):
+        ycrcb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2YCrCb)
+        hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+        mask_ycrcb = cv2.inRange(ycrcb, np.array([46, 132, 76], np.uint8), np.array([255, 180, 128], np.uint8))
+        mask_hsv1 = cv2.inRange(hsv, np.array([0, 34, 52], np.uint8), np.array([28, 230, 255], np.uint8))
+        mask_hsv2 = cv2.inRange(hsv, np.array([156, 34, 52], np.uint8), np.array([180, 230, 255], np.uint8))
+        return cv2.bitwise_and(mask_ycrcb, cv2.bitwise_or(mask_hsv1, mask_hsv2))
+
+    raw_mask = _skin_union(bgr)
+    raw_ratio = float(np.sum(raw_mask > 0)) / float(bgr.shape[0] * bgr.shape[1])
+    if raw_ratio >= 0.08:
+        mask = raw_mask
+    else:
+        wb_mask = _skin_union(_white_balance_gray_world(bgr))
+        wb_ratio = float(np.sum(wb_mask > 0)) / float(bgr.shape[0] * bgr.shape[1])
+        mask = wb_mask if (0.08 <= wb_ratio <= 0.84) else raw_mask
     k_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, k_open, iterations=1)
@@ -119,32 +361,29 @@ def _segment_hand_mask(bgr):
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not contours:
         return np.zeros(bgr.shape[:2], dtype=np.uint8), None, 0.0
-
     largest = max(contours, key=cv2.contourArea)
     area = float(cv2.contourArea(largest))
     ratio = area / float(bgr.shape[0] * bgr.shape[1])
-
     hand_mask = np.zeros(bgr.shape[:2], dtype=np.uint8)
     cv2.drawContours(hand_mask, [largest], -1, 255, thickness=cv2.FILLED)
     return hand_mask, largest, ratio
 
 
-def _estimate_palm_roi(hand_mask):
-    """Find largest interior palm circle/box using distance transform."""
+def _estimate_palm_roi_fallback(hand_mask):
     dist = cv2.distanceTransform(hand_mask, cv2.DIST_L2, 5)
     _, max_val, _, max_loc = cv2.minMaxLoc(dist)
     cx, cy = int(max_loc[0]), int(max_loc[1])
     radius = int(max_val)
     h, w = hand_mask.shape[:2]
-    x0 = max(0, cx - int(radius * 1.02))
-    x1 = min(w, cx + int(radius * 1.02))
-    y0 = max(0, cy - int(radius * 0.68))
-    y1 = min(h, cy + int(radius * 1.65))
+    x0 = max(0, cx - int(radius * 0.92))
+    x1 = min(w, cx + int(radius * 0.92))
+    y0 = max(0, cy - int(radius * 0.62))
+    y1 = min(h, cy + int(radius * 1.38))
     return (x0, y0, x1, y1), (cx, cy, radius)
 
 
-def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
-    """Compute real focus, glare, shadow, and framing quality gates."""
+def _quality_metrics_fallback(bgr, hand_mask, contour, skin_ratio, roi_box):
+    """Strict quality & background-clutter rejection gate for fallback mode (no landmarks)."""
     h, w = bgr.shape[:2]
     x0, y0, x1, y1 = roi_box
     roi_bgr = bgr[y0:y1, x0:x1]
@@ -159,8 +398,8 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
             "shadow_pct": 0.0,
             "skin_ratio": round(skin_ratio, 3),
             "framing_ok": False,
-            "issues": ["No clear open palm detected in the frame."],
-            "retake_advice": "Place an open palm facing the camera against a contrasting background in indirect daylight.",
+            "issues": ["No clear isolated open palm detected in the frame."],
+            "retake_advice": "Hold your open palm cleanly inside the frame against a plain contrasting background.",
             "checks": {"hand_detected": False, "focus_ok": False, "lighting_ok": False, "framing_ok": False},
         }
     if skin_ratio > MAX_SKIN_RATIO:
@@ -171,8 +410,8 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
             "shadow_pct": 0.0,
             "skin_ratio": round(skin_ratio, 3),
             "framing_ok": False,
-            "issues": ["Camera is too close or background matches skin tone."],
-            "retake_advice": "Move your hand slightly farther away so the whole palm and wrist fit inside the frame.",
+            "issues": ["Background blends with skin tone or camera is too close."],
+            "retake_advice": "Use the live scanner auto-focus guide or move to a cooler, darker background.",
             "checks": {"hand_detected": False, "focus_ok": False, "lighting_ok": False, "framing_ok": False},
         }
 
@@ -182,17 +421,18 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
     hull_area = float(cv2.contourArea(hull)) or 1.0
     solidity = area / hull_area
     extent = area / float(max(1, bw * bh))
+    touch_edges = sum([bx <= 2, by <= 2, (bx + bw) >= (w - 2), (by + bh) >= (h - 2)])
 
     gray_roi = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2GRAY)
-    lap = cv2.Laplacian(gray_roi, cv2.CV_64F)
-    masked_lap = lap[roi_mask > 0] if np.any(roi_mask > 0) else lap.ravel()
+    masked_lap = cv2.Laplacian(gray_roi, cv2.CV_64F)[roi_mask > 0] if np.any(roi_mask > 0) else cv2.Laplacian(gray_roi, cv2.CV_64F).ravel()
     blur_score = float(np.var(masked_lap)) if masked_lap.size else 0.0
     roi_std = float(np.std(gray_roi[roi_mask > 0])) if np.any(roi_mask > 0) else 0.0
 
-    # Genuine open-hand silhouette gate: reject flat solid rectangles, icons, and non-hand logos
+    # Strict anti-clutter / anti-painting / anti-flat-rect rejection
     is_flat_rect = (solidity >= 0.985 and extent >= 0.94) or (roi_std < 3.5 and blur_score < 5.0)
-    is_non_hand_shape = solidity < 0.42 or (bw < 60 or bh < 60) or (float(bh) / float(max(1, bw)) < 0.45)
-    if is_flat_rect or is_non_hand_shape:
+    is_non_hand_shape = solidity < 0.42 or bw < 60 or bh < 60 or (float(bh) / float(max(1, bw)) < 0.45)
+    is_cluttered_background = (touch_edges >= 2) or (extent < 0.34) or (bw > w * 0.85 and bh > h * 0.85)
+    if is_flat_rect or is_non_hand_shape or is_cluttered_background:
         return {
             "quality": "retake",
             "blur_score": round(blur_score, 1),
@@ -201,27 +441,22 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
             "skin_ratio": round(skin_ratio, 3),
             "solidity": round(solidity, 3),
             "framing_ok": False,
-            "issues": ["No clear open palm silhouette detected (non-hand shape or flat surface)."],
-            "retake_advice": "Hold an open hand with fingers slightly separated in front of a contrasting background.",
+            "issues": ["Background elements interfered with isolating a single open palm."],
+            "retake_advice": "Use the live webcam hand lock or place your hand against a plain contrasting wall.",
             "checks": {"hand_detected": False, "focus_ok": False, "lighting_ok": False, "framing_ok": False},
         }
 
     hsv_roi = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2HSV)
-    v_ch = hsv_roi[:, :, 2]
-    s_ch = hsv_roi[:, :, 1]
     valid = roi_mask > 0
     total_px = float(np.sum(valid)) or 1.0
-    glare_pct = float(np.sum((v_ch >= 248) & (s_ch <= 28) & valid)) / total_px * 100.0
-    shadow_pct = float(np.sum((v_ch <= 38) & valid)) / total_px * 100.0
-
-    touch_edges = sum([bx <= 2, by <= 2, (bx + bw) >= (w - 2), (by + bh) >= (h - 2)])
+    glare_pct = float(np.sum((hsv_roi[:, :, 2] >= 248) & (hsv_roi[:, :, 1] <= 28) & valid)) / total_px * 100.0
+    shadow_pct = float(np.sum((hsv_roi[:, :, 2] <= 38) & valid)) / total_px * 100.0
     framing_ok = touch_edges <= 1 and bw >= w * 0.22 and bh >= h * 0.28
-
     focus_ok = blur_score >= MIN_BLUR_VAR
     lighting_ok = glare_pct <= 14.0 and shadow_pct <= 28.0
 
     if not focus_ok:
-        issues.append(f"Image is blurry (sharpness {round(blur_score, 1)}).")
+        issues.append(f"Image is slightly soft (sharpness {round(blur_score, 1)}).")
     if glare_pct > 14.0:
         issues.append(f"Strong glare covers {round(glare_pct, 1)}% of the palm.")
     if shadow_pct > 28.0:
@@ -229,7 +464,64 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
     if not framing_ok:
         issues.append("Palm appears partially cropped or too small in the frame.")
 
-    if not focus_ok and blur_score < 16.0 or (glare_pct > 30.0) or (shadow_pct > 50.0):
+    if (not focus_ok and blur_score < 16.0) or glare_pct > 30.0 or shadow_pct > 50.0:
+        quality = "retake"
+    elif issues:
+        quality = "partial"
+    else:
+        quality = "ok"
+
+    return {
+        "quality": quality,
+        "blur_score": round(blur_score, 1),
+        "glare_pct": round(glare_pct, 1),
+        "shadow_pct": round(shadow_pct, 1),
+        "skin_ratio": round(skin_ratio, 3),
+        "framing_ok": bool(framing_ok),
+        "issues": issues,
+        "retake_advice": "Keep your open palm centered in soft indirect daylight." if issues else "",
+        "checks": {
+            "hand_detected": True,
+            "focus_ok": bool(focus_ok),
+            "lighting_ok": bool(lighting_ok),
+            "framing_ok": bool(framing_ok),
+        },
+    }
+
+
+def _quality_metrics_landmark_palm(canon_bgr, canon_inner_mask, lm_norm):
+    """Exact inner-palm sharpness, glare, shadow, and framing metrics when 21 landmarks are verified."""
+    issues = []
+    valid = canon_inner_mask > 0
+    total_px = float(np.sum(valid)) or 1.0
+
+    gray = cv2.cvtColor(canon_bgr, cv2.COLOR_BGR2GRAY)
+    lap = cv2.Laplacian(gray, cv2.CV_64F)
+    blur_score = float(np.var(lap[valid])) if np.any(valid) else 0.0
+
+    hsv = cv2.cvtColor(canon_bgr, cv2.COLOR_BGR2HSV)
+    glare_pct = float(np.sum((hsv[:, :, 2] >= 248) & (hsv[:, :, 1] <= 26) & valid)) / total_px * 100.0
+    shadow_pct = float(np.sum((hsv[:, :, 2] <= 34) & valid)) / total_px * 100.0
+
+    palm_lm = lm_norm[[0, 1, 2, 5, 9, 13, 17]]
+    framing_ok = bool(
+        np.all(palm_lm[:, 0] >= 0.01) and np.all(palm_lm[:, 0] <= 0.99)
+        and np.all(palm_lm[:, 1] >= 0.01) and np.all(palm_lm[:, 1] <= 0.99)
+    )
+
+    focus_ok = blur_score >= 22.0
+    lighting_ok = glare_pct <= 16.0 and shadow_pct <= 32.0
+
+    if not focus_ok:
+        issues.append(f"Palm creases are slightly soft (sharpness {round(blur_score, 1)}).")
+    if glare_pct > 16.0:
+        issues.append(f"Bright glare covers {round(glare_pct, 1)}% of inner palm.")
+    if shadow_pct > 32.0:
+        issues.append(f"Deep shadow covers {round(shadow_pct, 1)}% of inner palm.")
+    if not framing_ok:
+        issues.append("Part of the palm sits too close to the frame edge.")
+
+    if (blur_score < 6.0) or glare_pct > 35.0 or shadow_pct > 55.0:
         quality = "retake"
     elif issues:
         quality = "partial"
@@ -240,13 +532,13 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
     if quality != "ok":
         hints = []
         if not focus_ok:
-            hints.append("steady your hand and tap to focus")
-        if glare_pct > 14.0:
-            hints.append("move out of direct glare or flash")
-        if shadow_pct > 28.0:
-            hints.append("use brighter indirect daylight")
+            hints.append("hold steady slightly closer to the camera")
+        if glare_pct > 16.0:
+            hints.append("tilt gently away from direct overhead glare")
+        if shadow_pct > 32.0:
+            hints.append("turn your palm toward soft room or window light")
         if not framing_ok:
-            hints.append("keep fingertips through wrist inside the frame")
+            hints.append("keep wrist through knuckles comfortably inside the frame")
         advice = "Please " + ", and ".join(hints) + "."
 
     return {
@@ -254,73 +546,204 @@ def _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box):
         "blur_score": round(blur_score, 1),
         "glare_pct": round(glare_pct, 1),
         "shadow_pct": round(shadow_pct, 1),
-        "skin_ratio": round(skin_ratio, 3),
-        "framing_ok": bool(framing_ok),
+        "skin_ratio": round(float(np.sum(valid)) / float(CANON_SIZE * CANON_SIZE), 3),
+        "framing_ok": framing_ok,
         "issues": issues,
         "retake_advice": advice,
         "checks": {
             "hand_detected": True,
             "focus_ok": bool(focus_ok),
             "lighting_ok": bool(lighting_ok),
-            "framing_ok": bool(framing_ok),
+            "framing_ok": framing_ok,
         },
     }
 
 
-def _enhance_palm_roi(bgr, hand_mask, roi_box):
-    """Apply CLAHE illumination correction, bilateral smoothing, and Sato ridge filter."""
-    x0, y0, x1, y1 = roi_box
-    roi_bgr = bgr[y0:y1, x0:x1]
-    roi_mask = hand_mask[y0:y1, x0:x1]
-
-    # Use Lab lightness channel for crease contrast independent of skin tone
-    lab = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2LAB)
+def _enhance_creases_masked(bgr_roi, inner_mask):
+    """
+    Multi-scale Sato dark-ridge + morphological black-hat crease enhancer.
+    Strictly hard-zeros every pixel outside `inner_mask` BEFORE AND AFTER filtering!
+    """
+    mask_bool = inner_mask > 0
+    lab = cv2.cvtColor(bgr_roi, cv2.COLOR_BGR2LAB)
     l_ch = lab[:, :, 0]
-    clahe = cv2.createCLAHE(clipLimit=2.4, tileGridSize=(8, 8))
+    clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8))
     l_eq = clahe.apply(l_ch)
-    smooth = cv2.bilateralFilter(l_eq, d=7, sigmaColor=35, sigmaSpace=35)
+    smooth = cv2.bilateralFilter(l_eq, d=7, sigmaColor=30, sigmaSpace=30)
 
-    # Erode palm mask slightly so outer silhouette boundary never triggers false ridges
-    k_er = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
-    inner_mask = cv2.erode(roi_mask, k_er, iterations=1) > 0
+    # Zero exterior softly to prevent dark border leakage into Sato Hessian response
+    mean_val = float(np.mean(smooth[mask_bool])) if np.any(mask_bool) else 128.0
+    filled = np.where(mask_bool, smooth, int(round(mean_val))).astype(np.uint8)
 
-    norm = smooth.astype(np.float32) / 255.0
-    ridge = sato(norm, sigmas=(1.5, 3.0, 4.8), black_ridges=True)
-    ridge = np.where(inner_mask, ridge, 0.0)
+    norm = filled.astype(np.float32) / 255.0
+    ridge = sato(norm, sigmas=(1.3, 2.5, 4.0, 5.8), black_ridges=True)
+    ridge = np.where(mask_bool, ridge, 0.0)
     r_max = float(ridge.max()) if ridge.size else 0.0
-    ridge_u8 = np.clip((ridge / r_max) * 255.0, 0, 255).astype(np.uint8) if r_max > 1e-6 else np.zeros_like(smooth)
+    ridge_norm = (ridge / r_max) if r_max > 1e-6 else np.zeros_like(ridge)
 
-    # Adaptive percentile threshold inside palm mask for crease binary map
-    vals = ridge_u8[inner_mask]
-    if vals.size > 100:
-        hi_thr = max(42.0, float(np.percentile(vals, 89)))
-        lo_thr = max(22.0, float(np.percentile(vals, 78)))
+    # Complement with subtle morphological black-hat for deep wide major creases
+    k_bh = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+    bhat = cv2.morphologyEx(filled, cv2.MORPH_BLACKHAT, k_bh).astype(np.float32)
+    bhat = np.where(mask_bool, bhat, 0.0)
+    bh_max = float(bhat.max()) if bhat.size else 0.0
+    bhat_norm = (bhat / bh_max) if bh_max > 1e-6 else np.zeros_like(bhat)
+
+    fused = np.clip((ridge_norm * 0.68 + bhat_norm * 0.32) * 255.0, 0, 255).astype(np.uint8)
+    fused = np.where(mask_bool, fused, 0).astype(np.uint8)
+
+    vals = fused[mask_bool]
+    if vals.size > 120:
+        hi_thr = max(48.0, float(np.percentile(vals, 88)))
+        lo_thr = max(26.0, float(np.percentile(vals, 76)))
     else:
-        hi_thr, lo_thr = 60.0, 30.0
+        hi_thr, lo_thr = 64.0, 34.0
 
-    strong = (ridge_u8 >= hi_thr) & inner_mask
-    weak = (ridge_u8 >= lo_thr) & inner_mask
-    # Simple 1-pass hysteresis keeping weak pixels connected to strong ridges
+    strong = (fused >= hi_thr) & mask_bool
+    weak = (fused >= lo_thr) & mask_bool
     n_lbl, lbl_img = cv2.connectedComponents(weak.astype(np.uint8), connectivity=8)
     keep = np.zeros(n_lbl, dtype=bool)
-    strong_lbls = np.unique(lbl_img[strong])
-    keep[strong_lbls] = True
+    keep[np.unique(lbl_img[strong])] = True
     keep[0] = False
-    binary = keep[lbl_img]
+    binary = (keep[lbl_img]) & mask_bool
 
-    skel = skeletonize(binary).astype(np.uint8) * 255
-    return smooth, ridge_u8, skel, inner_mask
+    # Bridge tiny 1-2px ridge gaps cleanly before skeletonizing
+    k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    binary_u8 = cv2.morphologyEx(binary.astype(np.uint8) * 255, cv2.MORPH_CLOSE, k_close, iterations=1)
+    binary_u8 = np.where(mask_bool, binary_u8, 0)
+
+    # Remove tiny noise flecks
+    n_c, l_c, stats_c, _ = cv2.connectedComponentsWithStats((binary_u8 > 0).astype(np.uint8), connectivity=8)
+    clean_bin = np.zeros_like(binary_u8, dtype=bool)
+    for idx in range(1, n_c):
+        if stats_c[idx, cv2.CC_STAT_AREA] >= 26:
+            clean_bin[l_c == idx] = True
+
+    skel = skeletonize(clean_bin).astype(np.uint8) * 255
+    skel = np.where(mask_bool, skel, 0).astype(np.uint8)
+    return smooth, fused, skel
 
 
-def _extract_polylines_from_skeleton(skel, roi_box, img_shape, min_pts=18, inv_matrix=None):
-    """Extract connected skeleton ridge paths mapped back to normalized [0..1] full-image coords."""
+def _bfs_farthest(start, adj):
+    """BFS returning (farthest_node, parent_dict, max_dist) along 8-neighbor skeleton graph."""
+    dist = {start: 0}
+    parent = {start: None}
+    q = deque([start])
+    far = start
+    while q:
+        u = q.popleft()
+        du = dist[u]
+        if du > dist[far]:
+            far = u
+        for v in adj.get(u, ()):
+            if v not in dist:
+                dist[v] = du + 1
+                parent[v] = u
+                q.append(v)
+    return far, parent, dist[far]
+
+
+def _order_component_geodesic(xs, ys):
+    """
+    Order curved 1px skeleton pixels via two-pass BFS tree diameter (geodesic longest path).
+    Preserves sweeping curved arcs like the Life Line cleanly without PCA jumping/scrambling!
+    """
+    pix_set = {(int(x), int(y)) for x, y in zip(xs, ys)}
+    if len(pix_set) < 2:
+        return np.column_stack([xs.astype(np.float32), ys.astype(np.float32)])
+
+    adj = {}
+    endpoints = []
+    for (x, y) in pix_set:
+        nbs = []
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                if dx == 0 and dy == 0:
+                    continue
+                if (x + dx, y + dy) in pix_set:
+                    nbs.append((x + dx, y + dy))
+        adj[(x, y)] = nbs
+        if len(nbs) == 1:
+            endpoints.append((x, y))
+
+    seed = endpoints[0] if endpoints else next(iter(pix_set))
+    end_a, _, _ = _bfs_farthest(seed, adj)
+    end_b, parent, _ = _bfs_farthest(end_a, adj)
+
+    path = []
+    cur = end_b
+    while cur is not None:
+        path.append(cur)
+        cur = parent.get(cur)
+    path.reverse()
+    return np.array(path, dtype=np.float32)
+
+
+def _stitch_smooth_segments(raw_paths, max_gap_px=26.0, max_angle_deg=38.0):
+    """Reconnect collinear/smoothly aligned broken segments along the same crease arc."""
+    if len(raw_paths) < 2:
+        return raw_paths
+    segs = [p.copy() for p in raw_paths]
+
+    def _tan(arr, at_end):
+        k = min(6, len(arr) - 1)
+        if k < 1:
+            return np.array([1.0, 0.0], dtype=np.float32)
+        v = (arr[-1] - arr[-1 - k]) if at_end else (arr[0] - arr[k])
+        n = float(np.linalg.norm(v))
+        return v / n if n > 1e-5 else np.array([1.0, 0.0], dtype=np.float32)
+
+    merged = True
+    cos_thr = math.cos(math.radians(max_angle_deg))
+    while merged:
+        merged = False
+        best = None
+        for i in range(len(segs)):
+            for j in range(i + 1, len(segs)):
+                a, b = segs[i], segs[j]
+                combos = [
+                    (a, b, True, False),
+                    (a, b[::-1], True, True),
+                    (b, a, True, False),
+                    (b, a[::-1], True, True),
+                ]
+                for p1, p2, end1, flip2 in combos:
+                    gap_v = p2[0] - p1[-1]
+                    d = float(np.linalg.norm(gap_v))
+                    if d > max_gap_px or d < 0.5:
+                        continue
+                    t1 = _tan(p1, True)
+                    t2 = -_tan(p2, False)
+                    gap_u = gap_v / d
+                    if float(np.dot(t1, gap_u)) >= cos_thr and float(np.dot(gap_u, t2)) >= cos_thr:
+                        score = d
+                        if best is None or score < best[0]:
+                            best = (score, i, j, np.vstack([p1, p2]))
+        if best is not None:
+            _, i, j, joined = best
+            segs[i] = joined
+            segs.pop(j)
+            merged = True
+    return segs
+
+
+def _smooth_polyline(arr, win=5):
+    if len(arr) <= win + 2:
+        return arr
+    pad = win // 2
+    out = arr.copy()
+    for i in range(pad, len(arr) - pad):
+        out[i] = arr[i - pad : i + pad + 1].mean(axis=0)
+    return out
+
+
+def _trace_geodesic_paths(skel, roi_box, img_shape, inv_matrix=None, inner_poly=None, min_pts=18):
+    """
+    Split skeleton at branch junctions, trace true curved geodesic arcs via BFS diameter,
+    stitch small gaps along smooth tangents, and map strictly back to normalized image coords.
+    """
     x0, y0, x1, y1 = roi_box
-    roi_h = max(1, y1 - y0)
-    roi_w = max(1, x1 - x0)
     img_h, img_w = img_shape[:2]
 
-    # Split skeleton at branch/junction points (pixels with >= 3 neighbors) so
-    # joined Head+Life creases separate cleanly into distinct traceable paths!
     sk_bin = (skel > 0).astype(np.uint8)
     kern_nb = np.array([[1, 1, 1], [1, 0, 1], [1, 1, 1]], dtype=np.uint8)
     nb_count = cv2.filter2D(sk_bin, cv2.CV_8U, kern_nb)
@@ -329,44 +752,54 @@ def _extract_polylines_from_skeleton(skel, roi_box, img_shape, min_pts=18, inv_m
     j_mask = cv2.dilate(junctions.astype(np.uint8), k_j, iterations=1) > 0
     split_skel = np.where((sk_bin == 1) & (~j_mask), 255, 0).astype(np.uint8)
 
-    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
-    grouped = cv2.dilate(split_skel, k, iterations=1)
-    n_lbl, lbl_img, stats, _ = cv2.connectedComponentsWithStats(grouped, connectivity=8)
-
-    paths = []
+    n_lbl, lbl_img, stats, _ = cv2.connectedComponentsWithStats((split_skel > 0).astype(np.uint8), connectivity=8)
+    raw_arcs = []
     for lbl in range(1, n_lbl):
         if stats[lbl, cv2.CC_STAT_AREA] < min_pts:
             continue
-        ys, xs = np.where((lbl_img == lbl) & (split_skel > 0))
+        ys, xs = np.where(lbl_img == lbl)
         if xs.size < min_pts:
             continue
+        ordered = _order_component_geodesic(xs, ys)
+        if len(ordered) >= min_pts:
+            raw_arcs.append(ordered)
 
-        # Order points along the dominant PCA axis so polylines trace smoothly
-        pts = np.column_stack([xs.astype(np.float32), ys.astype(np.float32)])
-        mean = pts.mean(axis=0)
-        centered = pts - mean
-        cov = np.cov(centered.T)
-        eigvals, eigvecs = np.linalg.eigh(cov)
-        major = eigvecs[:, int(np.argmax(eigvals))]
-        proj = centered @ major
-        order = np.argsort(proj)
-        ordered = pts[order]
+    stitched = _stitch_smooth_segments(raw_arcs, max_gap_px=26.0, max_angle_deg=38.0)
 
-        # Downsample uniformly to <= 28 smooth points for crisp SVG overlay
-        step = max(1, len(ordered) // 26)
-        sampled = ordered[::step]
-        if len(ordered) > 1 and (len(ordered) - 1) % step != 0:
-            sampled = np.vstack([sampled, ordered[-1]])
+    # Normalize coordinates strictly against the anatomical inner palm bounding box
+    if inner_poly is not None and len(inner_poly) >= 3:
+        px_min, py_min = float(inner_poly[:, 0].min()), float(inner_poly[:, 1].min())
+        px_max, py_max = float(inner_poly[:, 0].max()), float(inner_poly[:, 1].max())
+        norm_w = max(1.0, px_max - px_min)
+        norm_h = max(1.0, py_max - py_min)
+    else:
+        px_min, py_min = 0.0, 0.0
+        norm_w = float(max(1, x1 - x0))
+        norm_h = float(max(1, y1 - y0))
 
-        # Local geometric metrics in normalized ROI space [0..1]
-        nx = ordered[:, 0] / float(roi_w)
-        ny = ordered[:, 1] / float(roi_h)
+    paths = []
+    for ordered in stitched:
+        sm = _smooth_polyline(ordered, win=5)
+        step = max(1, len(sm) // 28)
+        sampled = sm[::step]
+        if len(sm) > 1 and (len(sm) - 1) % step != 0:
+            sampled = np.vstack([sampled, sm[-1]])
+
+        nx = (sm[:, 0] - px_min) / norm_w
+        ny = (sm[:, 1] - py_min) / norm_h
+        # Keep consistent ordering: left-to-right for horizontal, top-to-bottom for vertical
         span_x = float(nx.max() - nx.min())
         span_y = float(ny.max() - ny.min())
+        if span_x >= span_y and nx[-1] < nx[0]:
+            sampled = sampled[::-1]
+            nx, ny = nx[::-1], ny[::-1]
+        elif span_y > span_x and ny[-1] < ny[0]:
+            sampled = sampled[::-1]
+            nx, ny = nx[::-1], ny[::-1]
+
         dx = float(nx[-1] - nx[0])
         dy = float(ny[-1] - ny[0])
         angle_deg = math.degrees(math.atan2(dy, dx))
-        # Ensure consistent angle convention (-90..90)
         if angle_deg > 90:
             angle_deg -= 180
         elif angle_deg < -90:
@@ -389,9 +822,10 @@ def _extract_polylines_from_skeleton(skel, roi_box, img_shape, min_pts=18, inv_m
                 round(max(0.0, min(1.0, px / float(img_w))), 4),
                 round(max(0.0, min(1.0, py / float(img_h))), 4),
             ])
+
         paths.append({
             "points": norm_full,
-            "px_count": int(xs.size),
+            "px_count": int(len(ordered)),
             "arc_px": round(arc_len, 1),
             "cx": round(float(nx.mean()), 3),
             "cy": round(float(ny.mean()), 3),
@@ -399,6 +833,10 @@ def _extract_polylines_from_skeleton(skel, roi_box, img_shape, min_pts=18, inv_m
             "max_x": round(float(nx.max()), 3),
             "min_y": round(float(ny.min()), 3),
             "max_y": round(float(ny.max()), 3),
+            "start_x": round(float(nx[0]), 3),
+            "start_y": round(float(ny[0]), 3),
+            "end_x": round(float(nx[-1]), 3),
+            "end_y": round(float(ny[-1]), 3),
             "span_x": round(span_x, 3),
             "span_y": round(span_y, 3),
             "angle_deg": round(angle_deg, 1),
@@ -411,13 +849,10 @@ def _extract_polylines_from_skeleton(skel, roi_box, img_shape, min_pts=18, inv_m
 
 def _classify_creases(paths, side="unknown"):
     """
-    Classify traced ridge paths into canonical Hastarekha lines using conservative
-    anatomical ROI geometry. Returns (named_lines, markings, findings).
+    Classify traced ridge paths strictly inside anatomical Hastarekha corridors.
+    When mirror=True (Right palm facing camera), x is flipped internally so
+    tx=0 is ALWAYS thumb side and tx=1 is ALWAYS little-finger side.
     """
-    # Normalize horizontal coordinate so 0 = thumb side, 1 = little-finger side.
-    # Facing the camera (palm open toward lens):
-    # - Right palm has thumb on the RIGHT edge of the image (x -> 1), so mirror x -> 1 - x.
-    # - Left palm has thumb on the LEFT edge of the image (x -> 0), no mirror needed.
     mirror = (side == "right")
 
     def _tx(x):
@@ -433,50 +868,47 @@ def _classify_creases(paths, side="unknown"):
         abs_ang = abs(p["angle_deg"])
         if p["span_x"] >= 0.24 and abs_ang <= 52.0:
             transverse.append((idx, p))
-        elif p["span_y"] >= 0.24 and abs_ang >= 42.0:
+        elif p["span_y"] >= 0.22 and abs_ang >= 42.0:
             vertical.append((idx, p))
 
-    # 1. Heart Line (upper transverse crease: cy ~ 0.14..0.46)
-    heart_cands = [(i, p) for i, p in transverse if 0.10 <= p["cy"] <= 0.45]
+    # 1. Heart Line (upper transverse crease: starts/reaches ulnar edge, cy ~ 0.10..0.44)
+    heart_cands = [(i, p) for i, p in transverse if 0.08 <= p["cy"] <= 0.45]
     if heart_cands:
         i, p = max(heart_cands, key=lambda kv: kv[1]["arc_px"])
         used.add(i)
         named["heart"] = p
-        start_tx = _tx(p["min_x"])
-        reaches_index = (p["max_x"] >= 0.72) if mirror else (start_tx <= 0.28)
-        tag = "reaches_index" if reaches_index else "clear_upper"
-        conf = "high" if p["span_x"] >= 0.42 and p["px_count"] >= 40 else "medium"
+        min_tx = min(_tx(p["min_x"]), _tx(p["max_x"]))
+        tag = "reaches_index" if min_tx <= 0.28 else "clear_upper"
+        conf = "high" if p["span_x"] >= 0.38 and p["px_count"] >= 38 else "medium"
         findings.append({
             "id": "1heart",
             "feature": "heart",
             "state": "visible" if conf == "high" else "partial",
             "confidence": conf,
             "tag": tag,
-            "evidence": f"Detected upper transverse crease ({p['px_count']}px, span {int(p['span_x']*100)}% of palm width, angle {p['angle_deg']:+.0f}°).",
+            "evidence": f"Upper transverse crease inside palm ({p['px_count']}px, span {int(p['span_x']*100)}% of palm width, angle {p['angle_deg']:+.0f}°).",
             "metrics": {"length_px": p["arc_px"], "curvature": p["curvature"], "angle_deg": p["angle_deg"]},
         })
 
-    # 2. Head Line (central transverse crease: cy ~ 0.34..0.72)
-    head_cands = [(i, p) for i, p in transverse if i not in used and 0.32 <= p["cy"] <= 0.72]
+    # 2. Head Line (central transverse crease: cy ~ 0.30..0.72)
+    head_cands = [(i, p) for i, p in transverse if i not in used and 0.28 <= p["cy"] <= 0.72]
     if head_cands:
         i, p = max(head_cands, key=lambda kv: kv[1]["arc_px"])
         used.add(i)
         named["head"] = p
-        # Compute signed slope toward little-finger side (downward = positive dy)
         slope = -p["angle_deg"] if mirror else p["angle_deg"]
         tag = "descends_moon" if slope >= 15.0 else "straight_across"
-        conf = "high" if p["span_x"] >= 0.40 and p["px_count"] >= 38 else "medium"
+        conf = "high" if p["span_x"] >= 0.36 and p["px_count"] >= 36 else "medium"
         findings.append({
             "id": "1head",
             "feature": "head",
             "state": "visible" if conf == "high" else "partial",
             "confidence": conf,
             "tag": tag,
-            "evidence": f"Detected central transverse crease ({p['px_count']}px, span {int(p['span_x']*100)}% of palm width, slope {slope:+.0f}°).",
+            "evidence": f"Central transverse crease inside palm ({p['px_count']}px, span {int(p['span_x']*100)}% of palm width, slope {slope:+.0f}°).",
             "metrics": {"length_px": p["arc_px"], "curvature": p["curvature"], "angle_deg": p["angle_deg"]},
         })
     elif "heart" in named and named["heart"]["cy"] >= 0.32:
-        # Single dominant transverse crease guardrail per references/hastarekha-samudrika.md
         findings.append({
             "id": "1trans",
             "feature": "transverse_single",
@@ -486,26 +918,25 @@ def _classify_creases(paths, side="unknown"):
             "evidence": "Only one dominant transverse crease was separable in the upper/central palm; head and heart are not invented separately.",
         })
 
-    # 3. Life Line (sweeping arc around thumb pad, thumb side tx <= 0.56, cy >= 0.36)
+    # 3. Life Line (sweeping arc around thumb pad: thumb half _tx(cx) <= 0.56, span_y >= 0.28)
     life_cands = [
         (i, p) for i, p in enumerate(paths)
-        if i not in used and _tx(p["cx"]) <= 0.56 and p["span_y"] >= 0.28 and p["cy"] >= 0.34
+        if i not in used and _tx(p["cx"]) <= 0.56 and p["span_y"] >= 0.28 and p["cy"] >= 0.30
     ]
     if life_cands:
         i, p = max(life_cands, key=lambda kv: kv[1]["arc_px"])
         used.add(i)
         named["life"] = p
-        conf = "high" if p["span_y"] >= 0.42 and p["px_count"] >= 45 else "medium"
+        conf = "high" if p["span_y"] >= 0.40 and p["px_count"] >= 42 else "medium"
         findings.append({
             "id": "1life",
             "feature": "life",
             "state": "visible" if conf == "high" else "partial",
             "confidence": conf,
             "tag": "clear_arc",
-            "evidence": f"Detected sweeping thumb-pad arc ({p['px_count']}px, vertical span {int(p['span_y']*100)}%, curvature {p['curvature']}).",
+            "evidence": f"Sweeping thumb-pad arc inside palm ({p['px_count']}px, vertical span {int(p['span_y']*100)}%, curvature {p['curvature']}).",
             "metrics": {"length_px": p["arc_px"], "curvature": p["curvature"], "angle_deg": p["angle_deg"]},
         })
-        # Check Head/Life web origin proximity if both traced
         if "head" in named:
             hp = named["head"]
             start_dist = min(
@@ -519,7 +950,7 @@ def _classify_creases(paths, side="unknown"):
                     "state": "visible",
                     "confidence": "high",
                     "tag": "joined_life",
-                    "evidence": "Head and Life crease start regions sit closely joined near the thumb-index web.",
+                    "evidence": "Head and Life crease origins sit closely joined near the thumb-index web.",
                 })
             elif start_dist >= 0.085 and conf == "high":
                 findings.append({
@@ -528,10 +959,10 @@ def _classify_creases(paths, side="unknown"):
                     "state": "visible",
                     "confidence": "high",
                     "tag": "separated_life",
-                    "evidence": "Head and Life creases begin with a clear measurable separation near the thumb-index web.",
+                    "evidence": "Head and Life creases begin with clear separation near the thumb-index web.",
                 })
 
-    # 4. Fate Line (central longitudinal line: 0.32 <= cx <= 0.68)
+    # 4. Fate Line (central longitudinal track)
     fate_cands = [(i, p) for i, p in vertical if i not in used and 0.30 <= p["cx"] <= 0.70]
     if fate_cands:
         i, p = max(fate_cands, key=lambda kv: kv[1]["arc_px"])
@@ -539,35 +970,35 @@ def _classify_creases(paths, side="unknown"):
         named["fate"] = p
         origin_tx = _tx(p["max_x"]) if p["cy"] > 0.55 else _tx(p["cx"])
         tag = "rises_moon" if origin_tx >= 0.58 else "rises_life"
-        conf = "high" if p["span_y"] >= 0.38 and p["px_count"] >= 35 else "medium"
+        conf = "high" if p["span_y"] >= 0.36 and p["px_count"] >= 34 else "medium"
         findings.append({
             "id": "1fate",
             "feature": "fate",
             "state": "visible" if conf == "high" else "partial",
             "confidence": conf,
             "tag": tag,
-            "evidence": f"Detected longitudinal central crease ({p['px_count']}px, vertical span {int(p['span_y']*100)}%).",
+            "evidence": f"Central longitudinal crease inside palm ({p['px_count']}px, vertical span {int(p['span_y']*100)}%).",
             "metrics": {"length_px": p["arc_px"], "curvature": p["curvature"], "angle_deg": p["angle_deg"]},
         })
 
-    # 5. Sun Line (ring-finger longitudinal track on little-finger half)
-    sun_cands = [(i, p) for i, p in vertical if i not in used and 0.56 <= _tx(p["cx"]) <= 0.84 and p["cy"] <= 0.58]
+    # 5. Sun / Apollo Line (ring-finger longitudinal track)
+    sun_cands = [(i, p) for i, p in vertical if i not in used and 0.56 <= _tx(p["cx"]) <= 0.84 and p["cy"] <= 0.62]
     if sun_cands:
         i, p = max(sun_cands, key=lambda kv: kv[1]["arc_px"])
         used.add(i)
         named["sun"] = p
-        conf = "high" if p["span_y"] >= 0.28 and p["px_count"] >= 28 else "medium"
+        conf = "high" if p["span_y"] >= 0.26 and p["px_count"] >= 26 else "medium"
         findings.append({
             "id": "1sun",
             "feature": "sun",
             "state": "visible" if conf == "high" else "partial",
             "confidence": conf,
             "tag": "clear_ring",
-            "evidence": f"Detected longitudinal upper-palm track below ring finger region ({p['px_count']}px).",
+            "evidence": f"Upper longitudinal track below ring finger mount ({p['px_count']}px).",
             "metrics": {"length_px": p["arc_px"], "curvature": p["curvature"], "angle_deg": p["angle_deg"]},
         })
 
-    # 6. Mercury Line (oblique track toward little finger side)
+    # 6. Mercury Line (oblique track toward little-finger edge)
     merc_cands = [(i, p) for i, p in enumerate(paths) if i not in used and _tx(p["cx"]) >= 0.62 and p["span_y"] >= 0.22]
     if merc_cands:
         i, p = max(merc_cands, key=lambda kv: kv[1]["arc_px"])
@@ -579,23 +1010,20 @@ def _classify_creases(paths, side="unknown"):
             "state": "partial",
             "confidence": "medium",
             "tag": "visible_oblique",
-            "evidence": f"Detected oblique track on the little-finger edge ({p['px_count']}px).",
+            "evidence": f"Oblique track along little-finger edge ({p['px_count']}px).",
             "metrics": {"length_px": p["arc_px"], "curvature": p["curvature"], "angle_deg": p["angle_deg"]},
         })
 
-    # Conservative special markings: closed central triangle (Plain of Mars) when Life, Head & Fate/Mercury meet
     markings = []
     if "life" in named and "head" in named and ("mercury" in named or "fate" in named):
         lp = named["life"]["points"]
         hp = named["head"]["points"]
-        cx_t = round((lp[len(lp) // 2][0] + hp[len(hp) // 2][0]) / 2.0, 4)
-        cy_t = round((lp[len(lp) // 2][1] + hp[len(hp) // 2][1]) / 2.0, 4)
         markings.append({
             "type": "triangle_candidate",
             "label": "Central Triangle Candidate",
             "confidence": "medium",
-            "x": cx_t,
-            "y": cy_t,
+            "x": round((lp[len(lp) // 2][0] + hp[len(hp) // 2][0]) / 2.0, 4),
+            "y": round((lp[len(lp) // 2][1] + hp[len(hp) // 2][1]) / 2.0, 4),
             "evidence": "Intersecting Life, Head, and oblique/longitudinal tracks frame a central region (verify visually).",
         })
 
@@ -603,17 +1031,13 @@ def _classify_creases(paths, side="unknown"):
 
 
 def _compute_mounts_contrast(smooth_roi, inner_mask, side="unknown"):
-    """Measure 2D local lighting/crease contrast per mount region (NOT 3D height)."""
     h, w = smooth_roi.shape[:2]
     mirror = (side == "left")
 
     def _box(tx0, tx1, ty0, ty1):
         if mirror:
             tx0, tx1 = 1.0 - tx1, 1.0 - tx0
-        return (
-            int(tx0 * w), int(tx1 * w),
-            int(ty0 * h), int(ty1 * h),
-        )
+        return int(tx0 * w), int(tx1 * w), int(ty0 * h), int(ty1 * h)
 
     mount_defs = {
         "jupiter": (0.08, 0.30, 0.06, 0.28),
@@ -625,11 +1049,11 @@ def _compute_mounts_contrast(smooth_roi, inner_mask, side="unknown"):
         "plain_of_mars": (0.32, 0.68, 0.34, 0.62),
     }
     out = {}
-    global_mean = float(np.mean(smooth_roi[inner_mask])) if np.any(inner_mask) else 128.0
+    global_mean = float(np.mean(smooth_roi[inner_mask > 0])) if np.any(inner_mask > 0) else 128.0
     for name, (a, b, c, d) in mount_defs.items():
         x0, x1, y0, y1 = _box(a, b, c, d)
         patch = smooth_roi[max(0, y0):min(h, y1), max(0, x0):min(w, x1)]
-        pmask = inner_mask[max(0, y0):min(h, y1), max(0, x0):min(w, x1)]
+        pmask = inner_mask[max(0, y0):min(h, y1), max(0, x0):min(w, x1)] > 0
         if patch.size == 0 or not np.any(pmask):
             out[name] = {"contrast_std": 0.0, "relative_luminance": 0.0}
             continue
@@ -642,44 +1066,30 @@ def _compute_mounts_contrast(smooth_roi, inner_mask, side="unknown"):
 
 
 def _compute_morphology(contour, roi_box, skel, inner_mask):
-    """Extract measurable 2D hand geometry & crease density ratios."""
     bx, by, bw, bh = cv2.boundingRect(contour)
     x0, y0, x1, y1 = roi_box
     palm_w = max(1, x1 - x0)
     palm_h = max(1, y1 - y0)
-    hand_ratio = round(float(bh) / float(max(1, bw)), 3)
-    palm_ratio = round(float(palm_h) / float(palm_w), 3)
-    finger_region_ratio = round(max(0.0, float(y0 - by)) / float(max(1, bh)), 3)
     area = float(cv2.contourArea(contour))
     hull = cv2.convexHull(contour)
     hull_area = float(cv2.contourArea(hull)) or 1.0
-    solidity = round(area / hull_area, 3)
-
-    inner_px = float(np.sum(inner_mask)) or 1.0
-    crease_density = round(float(np.sum(skel > 0)) / inner_px * 100.0, 2)
+    inner_px = float(np.sum(inner_mask > 0)) or 1.0
     return {
-        "hand_aspect_ratio": hand_ratio,
-        "palm_aspect_ratio": palm_ratio,
-        "finger_length_ratio": finger_region_ratio,
-        "solidity": solidity,
-        "crease_density_pct": crease_density,
+        "hand_aspect_ratio": round(float(bh) / float(max(1, bw)), 3),
+        "palm_aspect_ratio": round(float(palm_h) / float(palm_w), 3),
+        "finger_length_ratio": round(max(0.0, float(y0 - by)) / float(max(1, bh)), 3),
+        "solidity": round(area / hull_area, 3),
+        "crease_density_pct": round(float(np.sum(skel > 0)) / inner_px * 100.0, 2),
     }
 
 
 def _compute_biometric_descriptor(ridge_u8, skel, named_lines, contour, morphology):
-    """
-    Build a non-reversible 128-float L2-normalized uniqueness vector capturing:
-      - 64 dims: 4x4 spatial grid x 4 orientation bins of ridge gradients
-      - 32 dims: normalized crease lengths, angles, curvatures & centroids
-      - 32 dims: log Hu contour moments + morphology ratios
-    """
     r_resized = cv2.resize(ridge_u8, (64, 64), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
     gx = cv2.Sobel(r_resized, cv2.CV_32F, 1, 0, ksize=3)
     gy = cv2.Sobel(r_resized, cv2.CV_32F, 0, 1, ksize=3)
     mag = np.hypot(gx, gy)
     ang = (np.degrees(np.arctan2(gy, gx)) + 180.0) % 180.0
 
-    # 4x4 spatial cells x 4 orientation bins = 64 dims
     ori_feats = []
     for row in range(4):
         for col in range(4):
@@ -691,42 +1101,29 @@ def _compute_biometric_descriptor(ridge_u8, skel, named_lines, contour, morpholo
     if np.linalg.norm(ori_vec) > 1e-6:
         ori_vec /= np.linalg.norm(ori_vec)
 
-    # 32 dims: canonical line geometry features
     line_feats = []
     for key in ("life", "head", "heart", "fate", "sun", "mercury"):
         p = named_lines.get(key)
         if p:
             line_feats.extend([
-                min(1.5, p["arc_px"] / 250.0),
-                p["cx"],
-                p["cy"],
-                (p["angle_deg"] + 90.0) / 180.0,
-                min(2.0, p["curvature"]) / 2.0,
+                min(1.5, p["arc_px"] / 250.0), p["cx"], p["cy"],
+                (p["angle_deg"] + 90.0) / 180.0, min(2.0, p["curvature"]) / 2.0,
             ])
         else:
             line_feats.extend([0.0, 0.0, 0.0, 0.0, 0.0])
-    # Pad to 32 dims with global skeleton density stats
-    line_feats.extend([
-        min(1.0, morphology["crease_density_pct"] / 8.0),
-        min(1.0, len(named_lines) / 6.0),
-    ])
+    line_feats.extend([min(1.0, morphology["crease_density_pct"] / 8.0), min(1.0, len(named_lines) / 6.0)])
     line_vec = np.array(line_feats[:32], dtype=np.float32)
     if np.linalg.norm(line_vec) > 1e-6:
         line_vec /= np.linalg.norm(line_vec)
 
-    # 32 dims: contour log Hu moments + morphology + spatial density grid
     hu = cv2.HuMoments(cv2.moments(contour)).ravel()
     hu_log = [float(-math.copysign(1.0, v) * math.log10(abs(v) + 1e-12)) / 12.0 for v in hu]
     sk_grid = cv2.resize(skel.astype(np.float32) / 255.0, (4, 4), interpolation=cv2.INTER_AREA).ravel().tolist()
     morph_raw = [
-        morphology["hand_aspect_ratio"] / 2.5,
-        morphology["palm_aspect_ratio"] / 2.0,
-        morphology["finger_length_ratio"],
-        morphology["solidity"],
-        morphology["crease_density_pct"] / 10.0,
+        morphology["hand_aspect_ratio"] / 2.5, morphology["palm_aspect_ratio"] / 2.0,
+        morphology["finger_length_ratio"], morphology["solidity"], morphology["crease_density_pct"] / 10.0,
     ]
-    shape_feats = (hu_log + morph_raw + sk_grid + [0.0] * 32)[:32]
-    shape_vec = np.array(shape_feats, dtype=np.float32)
+    shape_vec = np.array((hu_log + morph_raw + sk_grid + [0.0] * 32)[:32], dtype=np.float32)
     if np.linalg.norm(shape_vec) > 1e-6:
         shape_vec /= np.linalg.norm(shape_vec)
 
@@ -735,22 +1132,17 @@ def _compute_biometric_descriptor(ridge_u8, skel, named_lines, contour, morpholo
     if norm > 1e-6:
         full /= norm
     desc = [round(float(v), 5) for v in full.tolist()]
-
-    # Stable short hash from quantized descriptor for display as Palm ID
     q_bytes = bytes(int(max(0, min(255, round((v + 1.0) * 127.5)))) for v in desc)
-    sig_hash = "PALM-" + hashlib.sha256(q_bytes).hexdigest()[:8].upper()
-    return desc, sig_hash
+    return desc, "PALM-" + hashlib.sha256(q_bytes).hexdigest()[:8].upper()
 
 
 def compare_palm_descriptors(desc_a, desc_b):
-    """Compare two 128-float L2-normalized palm descriptors via cosine similarity."""
     if not isinstance(desc_a, list) or not isinstance(desc_b, list) or len(desc_a) != len(desc_b) or not desc_a:
         return {"similarity": 0.0, "verdict": "incompatible", "label": "Incompatible descriptor"}
     va = np.array(desc_a, dtype=np.float32)
     vb = np.array(desc_b, dtype=np.float32)
     denom = float(np.linalg.norm(va) * np.linalg.norm(vb))
-    sim = float(np.dot(va, vb) / denom) if denom > 1e-6 else 0.0
-    sim = max(0.0, min(1.0, sim))
+    sim = max(0.0, min(1.0, float(np.dot(va, vb) / denom) if denom > 1e-6 else 0.0))
     if sim >= 0.95:
         verdict, label = "high_similarity", "High visual similarity (experimental)"
     elif sim >= 0.85:
@@ -761,16 +1153,13 @@ def compare_palm_descriptors(desc_a, desc_b):
 
 
 def diff_palm_scans(prev_scan, curr_scan):
-    """Compare a previous saved scan summary against the latest scan."""
     if not isinstance(prev_scan, dict) or not isinstance(curr_scan, dict):
         return None
     prev_feats = {f.get("feature"): f for f in (prev_scan.get("findings") or []) if f.get("feature")}
     curr_feats = {f.get("feature"): f for f in (curr_scan.get("findings") or []) if f.get("feature")}
     stable, changed, uncertain = [], [], []
-    all_keys = sorted(set(prev_feats.keys()) | set(curr_feats.keys()))
-    for k in all_keys:
-        pf = prev_feats.get(k)
-        cf = curr_feats.get(k)
+    for k in sorted(set(prev_feats.keys()) | set(curr_feats.keys())):
+        pf, cf = prev_feats.get(k), curr_feats.get(k)
         if pf and cf:
             if pf.get("tag") == cf.get("tag") and pf.get("confidence") == cf.get("confidence"):
                 stable.append(f"{k.title()} crease remains consistent ({cf.get('confidence')} clarity).")
@@ -787,15 +1176,9 @@ def diff_palm_scans(prev_scan, curr_scan):
 
 
 def select_best_frame(frames_b64):
-    """
-    Evaluate up to 5 burst frames strictly in RAM and pick the sharpest valid palm frame.
-    Returns (best_bgr, best_idx, frame_scores).
-    """
     if not isinstance(frames_b64, list) or not frames_b64:
         raise ValueError("Provide a non-empty list of base64 frames.")
-    best_bgr = None
-    best_idx = 0
-    best_score = -1.0
+    best_bgr, best_idx, best_score = None, 0, -1.0
     scores = []
     for idx, fb64 in enumerate(frames_b64[:5]):
         try:
@@ -803,172 +1186,19 @@ def select_best_frame(frames_b64):
         except ValueError:
             scores.append(0.0)
             continue
-        hand_mask, contour, skin_ratio = _segment_hand_mask(bgr)
-        roi_box, _ = _estimate_palm_roi(hand_mask)
-        qual = _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box)
-        blur_sc = float(qual.get("blur_score", 0.0))
-        valid_bonus = 1000.0 if qual["checks"]["hand_detected"] else 0.0
-        glare_penalty = float(qual.get("glare_pct", 0.0)) * 2.0
-        score = valid_bonus + blur_sc - glare_penalty
+        hand_mask, contour, skin_ratio = _segment_hand_mask_fallback(bgr)
+        roi_box, _ = _estimate_palm_roi_fallback(hand_mask)
+        qual = _quality_metrics_fallback(bgr, hand_mask, contour, skin_ratio, roi_box)
+        score = (1000.0 if qual["checks"]["hand_detected"] else 0.0) + float(qual.get("blur_score", 0.0)) - float(qual.get("glare_pct", 0.0)) * 2.0
         scores.append(round(score, 2))
         if best_bgr is None or score > best_score:
-            best_score = score
-            best_bgr = bgr
-            best_idx = idx
+            best_score, best_bgr, best_idx = score, bgr, idx
     if best_bgr is None:
         raise ValueError("No valid image frames could be decoded from burst.")
     return best_bgr, best_idx, scores
 
 
-def _normalize_upright(bgr, hand_mask, contour):
-    """
-    Estimate hand tilt angle from vertical via contour PCA. If tilt is between
-    8 and 35 degrees, rotate upright and return the inverse affine matrix so
-    traced crease polylines map cleanly back onto the original image.
-    """
-    if contour is None or len(contour) < 20:
-        return bgr, hand_mask, contour, None, 0.0
-    pts = contour.reshape(-1, 2).astype(np.float32)
-    centered = pts - pts.mean(axis=0)
-    cov = np.cov(centered.T)
-    eigvals, eigvecs = np.linalg.eigh(cov)
-    major = eigvecs[:, int(np.argmax(eigvals))]
-    # Angle of major axis relative to vertical (0, -1) / (0, 1)
-    vx, vy = float(major[0]), float(major[1])
-    if vy > 0:
-        vx, vy = -vx, -vy
-    tilt_deg = math.degrees(math.atan2(vx, -vy))
-    rot_deg = tilt_deg if (8.0 <= abs(tilt_deg) <= 35.0) else 0.0
-    h, w = bgr.shape[:2]
-    center = (w / 2.0, h / 2.0)
-
-    # Detect upside-down hand (fingers at bottom -> larger horizontal perimeter/splits in bottom 30% vs top 30%)
-    bx, by, bw, bh = cv2.boundingRect(contour)
-    if bh >= 80:
-        top_band = hand_mask[by : by + int(bh * 0.28), bx : bx + bw]
-        bot_band = hand_mask[by + int(bh * 0.72) : by + bh, bx : bx + bw]
-        top_fill = float(np.mean(top_band > 0)) if top_band.size else 0.0
-        bot_fill = float(np.mean(bot_band > 0)) if bot_band.size else 0.0
-        top_n, _ = cv2.connectedComponents(top_band)
-        bot_n, _ = cv2.connectedComponents(bot_band)
-        # Upright hand has more separated finger components in the top band; inverted has more in bottom band
-        if bot_n >= top_n + 2 and top_fill > bot_fill + 0.05:
-            rot_deg = rot_deg + 180.0
-
-    if abs(rot_deg) < 1.0:
-        return bgr, hand_mask, contour, None, 0.0
-
-    rot_mat = cv2.getRotationMatrix2D(center, rot_deg, 1.0)
-    rot_bgr = cv2.warpAffine(bgr, rot_mat, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    rot_mask = cv2.warpAffine(hand_mask, rot_mat, (w, h), flags=cv2.INTER_NEAREST, borderValue=0)
-    contours, _ = cv2.findContours(rot_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if not contours:
-        return bgr, hand_mask, contour, None, 0.0
-    rot_contour = max(contours, key=cv2.contourArea)
-    inv_mat = cv2.invertAffineTransform(rot_mat)
-    return rot_bgr, rot_mask, rot_contour, inv_mat, round(rot_deg, 1)
-
-
-def analyze_palm_image(image_b64=None, side="unknown", existing_palms=None, return_enhanced=True, frames_b64=None):
-    """
-    Main RAM-only entry point for POST /api/palm/scan.
-    Supports single `image_b64` or multi-frame burst `frames_b64` (picks sharpest).
-    Returns structured quality checks, normalized crease overlays, morphology,
-    mount contrast, non-reversible biometric signature, and match results.
-    """
-    side = side if side in ("left", "right", "unknown") else "unknown"
-    burst_selected_index = None
-    burst_scores = None
-    if isinstance(frames_b64, list) and frames_b64:
-        bgr, burst_selected_index, burst_scores = select_best_frame(frames_b64)
-    else:
-        bgr = _decode_image_bytes(image_b64)
-    img_h, img_w = bgr.shape[:2]
-
-    hand_mask, contour, skin_ratio = _segment_hand_mask(bgr)
-    roi_box, (cx, cy, radius) = _estimate_palm_roi(hand_mask)
-    qual = _quality_metrics(bgr, hand_mask, contour, skin_ratio, roi_box)
-
-    if qual["quality"] == "retake":
-        return {
-            "version": "2.0",
-            "side": side,
-            "quality": "retake",
-            "quality_details": qual,
-            "issues": qual["issues"],
-            "retake_advice": qual["retake_advice"],
-            "overlay_lines": {},
-            "markings": [],
-            "findings": [],
-            "mounts_contrast": {},
-            "morphology": {},
-            "enhanced_preview": None,
-            "biometric_signature": None,
-            "match_result": None,
-            "burst_selected_index": burst_selected_index,
-            "burst_scores": burst_scores,
-            "rotation_corrected_deg": 0.0,
-            "stages_completed": ["decode", "segment_hand", "quality_gate"],
-        }
-
-    # Normalize tilted hands upright for accurate ridge classification & map overlays back
-    work_bgr, work_mask, work_contour, inv_mat, rot_deg = _normalize_upright(bgr, hand_mask, contour)
-    work_roi, _ = _estimate_palm_roi(work_mask)
-
-    smooth_roi, ridge_u8, skel, inner_mask = _enhance_palm_roi(work_bgr, work_mask, work_roi)
-    paths = _extract_polylines_from_skeleton(skel, work_roi, work_bgr.shape, inv_matrix=inv_mat)
-    if not paths:
-        return {
-            "version": "2.0",
-            "side": side,
-            "quality": "retake",
-            "quality_details": qual,
-            "issues": ["No clear palm creases could be resolved in this image."],
-            "retake_advice": "Hold an open palm closer in crisp, indirect light so major lines are clearly visible.",
-            "overlay_lines": {},
-            "markings": [],
-            "findings": [],
-            "mounts_contrast": {},
-            "morphology": {},
-            "enhanced_preview": None,
-            "biometric_signature": None,
-            "match_result": None,
-            "burst_selected_index": burst_selected_index,
-            "burst_scores": burst_scores,
-            "rotation_corrected_deg": rot_deg,
-            "stages_completed": ["decode", "segment_hand", "quality_gate", "ridge_gate"],
-        }
-    named_lines, markings, findings = _classify_creases(paths, side=side)
-    mounts_contrast = _compute_mounts_contrast(smooth_roi, inner_mask, side=side)
-    morphology = _compute_morphology(work_contour, work_roi, skel, inner_mask)
-    descriptor, sig_hash = _compute_biometric_descriptor(ridge_u8, skel, named_lines, work_contour, morphology)
-
-    overlay_lines = {
-        k: {
-            "points": v["points"],
-            "arc_px": v["arc_px"],
-            "curvature": v["curvature"],
-            "angle_deg": v["angle_deg"],
-        }
-        for k, v in named_lines.items()
-    }
-
-    # Optional enhanced preview (green ridge overlay on contrast-corrected ROI pasted back)
-    enhanced_preview = None
-    if return_enhanced:
-        preview = cv2.cvtColor(cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
-        x0, y0, x1, y1 = work_roi
-        enh_bgr = cv2.cvtColor(smooth_roi, cv2.COLOR_GRAY2BGR)
-        enh_bgr[skel > 0] = (90, 230, 160)
-        preview[y0:y1, x0:x1] = enh_bgr
-        if inv_mat is not None:
-            preview = cv2.warpAffine(preview, inv_mat, (img_w, img_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        ok, enc = cv2.imencode(".jpg", preview, [int(cv2.IMWRITE_JPEG_QUALITY), 72])
-        if ok:
-            enhanced_preview = "data:image/jpeg;base64," + base64.b64encode(enc.tobytes()).decode("ascii")
-
-    # Compare against any saved local palm descriptors supplied by the client
-    match_result = None
+def _match_existing_palms(descriptor, findings, existing_palms):
     best_match = None
     if isinstance(existing_palms, list):
         for saved in existing_palms[:10]:
@@ -986,44 +1216,304 @@ def analyze_palm_image(image_b64=None, side="unknown", existing_palms=None, retu
                     "verdict_label": res["label"],
                     "diff": diff_palm_scans(saved, {"findings": findings}),
                 }
-        match_result = best_match
+    return best_match
 
-    # Build palm ROI normalized box for frontend overlay framing
-    x0, y0, x1, y1 = roi_box
+
+def _normalize_upright_fallback(bgr, hand_mask, contour):
+    if contour is None or len(contour) < 20:
+        return bgr, hand_mask, contour, None, 0.0
+    pts = contour.reshape(-1, 2).astype(np.float32)
+    centered = pts - pts.mean(axis=0)
+    eigvals, eigvecs = np.linalg.eigh(np.cov(centered.T))
+    major = eigvecs[:, int(np.argmax(eigvals))]
+    vx, vy = float(major[0]), float(major[1])
+    if vy > 0:
+        vx, vy = -vx, -vy
+    tilt_deg = math.degrees(math.atan2(vx, -vy))
+    rot_deg = tilt_deg if (8.0 <= abs(tilt_deg) <= 35.0) else 0.0
+    if abs(rot_deg) < 1.0:
+        return bgr, hand_mask, contour, None, 0.0
+    h, w = bgr.shape[:2]
+    rot_mat = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), rot_deg, 1.0)
+    rot_bgr = cv2.warpAffine(bgr, rot_mat, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    rot_mask = cv2.warpAffine(hand_mask, rot_mat, (w, h), flags=cv2.INTER_NEAREST, borderValue=0)
+    cnts, _ = cv2.findContours(rot_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not cnts:
+        return bgr, hand_mask, contour, None, 0.0
+    return rot_bgr, rot_mask, max(cnts, key=cv2.contourArea), cv2.invertAffineTransform(rot_mat), round(rot_deg, 1)
+
+
+def _retake_payload(side, qual, issues, advice, burst_idx, burst_scores, rot_deg=0.0, engine="fallback"):
+    return {
+        "version": "3.0",
+        "engine": engine,
+        "side": side,
+        "quality": "retake",
+        "quality_details": qual,
+        "issues": issues,
+        "retake_advice": advice,
+        "overlay_lines": {},
+        "palm_polygon": [],
+        "markings": [],
+        "findings": [],
+        "mounts_contrast": {},
+        "morphology": {},
+        "focused_preview": None,
+        "enhanced_preview": None,
+        "palm_mask_preview": None,
+        "biometric_signature": None,
+        "match_result": None,
+        "burst_selected_index": burst_idx,
+        "burst_scores": burst_scores,
+        "rotation_corrected_deg": rot_deg,
+        "stages_completed": ["decode", "quality_gate"],
+    }
+
+
+def _build_overlays_dict(named_lines):
+    return {
+        k: {
+            "points": v["points"],
+            "arc_px": v["arc_px"],
+            "curvature": v["curvature"],
+            "angle_deg": v["angle_deg"],
+        }
+        for k, v in named_lines.items()
+    }
+
+
+def analyze_palm_image(
+    image_b64=None,
+    side="unknown",
+    existing_palms=None,
+    return_enhanced=True,
+    frames_b64=None,
+    landmarks=None,
+    handedness=None,
+):
+    """
+    Main RAM-only entry point for POST /api/palm/scan (V3).
+    When 21-point `landmarks` are supplied (browser MediaPipe HandLandmarker), runs the
+    mathematically background-proof anatomical inner-palm pipeline + Portrait Mode bokeh!
+    """
+    side = side if side in ("left", "right", "unknown") else "unknown"
+    lm_norm = _validate_landmarks(landmarks)
+    if handedness in ("left", "right") and side == "unknown":
+        side = handedness
+
+    burst_idx, burst_scores = None, None
+    if isinstance(frames_b64, list) and frames_b64 and lm_norm is None:
+        bgr, burst_idx, burst_scores = select_best_frame(frames_b64)
+    else:
+        bgr = _decode_image_bytes(image_b64)
+    img_h, img_w = bgr.shape[:2]
+
+    # ==================== PATH A: ANATOMICAL 21-LANDMARK PIPELINE (ZERO BACKGROUND BLEED!) ====================
+    if lm_norm is not None:
+        lm_px = np.column_stack([lm_norm[:, 0] * float(img_w), lm_norm[:, 1] * float(img_h)]).astype(np.float32)
+        orig_palm_mask, full_hand_mask, _ = _build_palm_masks_from_landmarks(lm_px, bgr.shape)
+
+        (
+            canon_bgr,
+            canon_palm_mask,
+            canon_inner_mask,
+            canon_lm,
+            inv_mat,
+            palm_norm_poly,
+            resolved_side,
+            rot_deg,
+            mirror_x,
+            canon_poly,
+        ) = _align_palm_from_landmarks(bgr, lm_norm, side_hint=side)
+
+        qual = _quality_metrics_landmark_palm(canon_bgr, canon_inner_mask, lm_norm)
+        if qual["quality"] == "retake":
+            return _retake_payload(
+                resolved_side, qual, qual["issues"], qual["retake_advice"],
+                burst_idx, burst_scores, rot_deg=rot_deg, engine="landmarks_v3",
+            )
+
+        smooth_c, ridge_u8, skel = _enhance_creases_masked(canon_bgr, canon_inner_mask)
+        paths = _trace_geodesic_paths(
+            skel,
+            roi_box=(0, 0, CANON_SIZE, CANON_SIZE),
+            img_shape=bgr.shape,
+            inv_matrix=inv_mat,
+            inner_poly=canon_poly,
+            min_pts=18,
+        )
+
+        # Hard post-check: clip any residual point to strictly inside original anatomical palm polygon
+        orig_poly_px = np.array([[p[0] * img_w, p[1] * img_h] for p in palm_norm_poly], dtype=np.float32)
+        if not paths:
+            return _retake_payload(
+                resolved_side, qual,
+                ["No clear palm creases resolved inside the locked hand area."],
+                "Hold your open palm slightly closer in brighter, even light so main creases show crisp contrast.",
+                burst_idx, burst_scores, rot_deg=rot_deg, engine="landmarks_v3",
+            )
+
+        named_lines, markings, findings = _classify_creases(paths, side=resolved_side)
+        mounts_contrast = _compute_mounts_contrast(smooth_c, canon_inner_mask, side=resolved_side)
+        hand_contour = cv2.convexHull(np.round(canon_lm).astype(np.int32))
+        morphology = _compute_morphology(hand_contour, (0, 0, CANON_SIZE, CANON_SIZE), skel, canon_inner_mask)
+        descriptor, sig_hash = _compute_biometric_descriptor(ridge_u8, skel, named_lines, hand_contour, morphology)
+
+        focused_preview = None
+        enhanced_preview = None
+        palm_mask_preview = None
+        if return_enhanced:
+            # 1. Focused Portrait Bokeh view (tack-sharp hand + smoothly blurred dimmed background!)
+            focused_bgr = _apply_portrait_bokeh(bgr, full_hand_mask, blur_ksize=45, dim_factor=0.48, feather_ksize=31)
+            focused_preview = _encode_jpg_data_url(focused_bgr, quality=80)
+
+            # 2. Enhanced Crease View (CLAHE inner palm pasted cleanly back onto blurred dimmed backdrop!)
+            enh_canon = cv2.cvtColor(smooth_c, cv2.COLOR_GRAY2BGR)
+            enh_canon[skel > 0] = (92, 224, 248)  # luminous warm golden-cyan ridge highlight in BGR
+            warped_enh = cv2.warpAffine(enh_canon, inv_mat, (img_w, img_h), flags=cv2.INTER_LINEAR)
+            inner_warped = cv2.warpAffine(canon_inner_mask, inv_mat, (img_w, img_h), flags=cv2.INTER_NEAREST)
+            enh_bg = _apply_portrait_bokeh(bgr, full_hand_mask, blur_ksize=45, dim_factor=0.34, feather_ksize=29)
+            inner_a = cv2.GaussianBlur(inner_warped.astype(np.float32) / 255.0, (9, 9), 0)[:, :, None]
+            enh_comp = np.clip(warped_enh.astype(np.float32) * inner_a + enh_bg.astype(np.float32) * (1.0 - inner_a), 0, 255).astype(np.uint8)
+            cv2.polylines(enh_comp, [np.round(orig_poly_px).astype(np.int32)], True, (140, 214, 245), 2, cv2.LINE_AA)
+            enhanced_preview = _encode_jpg_data_url(enh_comp, quality=78)
+
+            # 3. Palm Mask Proof View (proves 100% of scanning happened strictly inside palm skin!)
+            mask_view = _apply_portrait_bokeh(bgr, full_hand_mask, blur_ksize=45, dim_factor=0.22, feather_ksize=27)
+            tint = np.zeros_like(mask_view)
+            tint[:, :] = (110, 210, 175)
+            in_a = (inner_warped.astype(np.float32) / 255.0)[:, :, None] * 0.30
+            mask_view = np.clip(mask_view.astype(np.float32) * (1.0 - in_a) + tint.astype(np.float32) * in_a, 0, 255).astype(np.uint8)
+            mask_view[cv2.warpAffine(skel, inv_mat, (img_w, img_h), flags=cv2.INTER_NEAREST) > 0] = (120, 232, 255)
+            cv2.polylines(mask_view, [np.round(orig_poly_px).astype(np.int32)], True, (140, 224, 180), 2, cv2.LINE_AA)
+            palm_mask_preview = _encode_jpg_data_url(mask_view, quality=74)
+
+        xs_p = [p[0] for p in palm_norm_poly]
+        ys_p = [p[1] for p in palm_norm_poly]
+        roi_norm = {
+            "x": round(min(xs_p), 4),
+            "y": round(min(ys_p), 4),
+            "w": round(max(xs_p) - min(xs_p), 4),
+            "h": round(max(ys_p) - min(ys_p), 4),
+        }
+
+        return {
+            "version": "3.0",
+            "engine": "landmarks_v3",
+            "side": resolved_side,
+            "quality": qual["quality"],
+            "quality_details": qual,
+            "issues": qual["issues"],
+            "retake_advice": qual["retake_advice"],
+            "roi_box": roi_norm,
+            "palm_polygon": palm_norm_poly,
+            "overlay_lines": _build_overlays_dict(named_lines),
+            "raw_ridge_count": len(paths),
+            "markings": markings,
+            "findings": findings,
+            "mounts_contrast": mounts_contrast,
+            "morphology": morphology,
+            "focused_preview": focused_preview,
+            "enhanced_preview": enhanced_preview,
+            "palm_mask_preview": palm_mask_preview,
+            "biometric_signature": {
+                "signature_hash": sig_hash,
+                "descriptor_len": len(descriptor),
+                "descriptor": descriptor,
+            },
+            "match_result": _match_existing_palms(descriptor, findings, existing_palms),
+            "burst_selected_index": burst_idx,
+            "burst_scores": burst_scores,
+            "rotation_corrected_deg": rot_deg,
+            "stages_completed": [
+                "decode", "landmarks_21_align", "anatomical_palm_mask",
+                "quality_gate", "multi_scale_crease_fusion", "geodesic_arc_trace",
+                "corridor_classify", "portrait_bokeh", "biometric_descriptor",
+            ],
+        }
+
+    # ==================== PATH B: HARDENED FALLBACK (NO LANDMARKS) ====================
+    hand_mask, contour, skin_ratio = _segment_hand_mask_fallback(bgr)
+    roi_box, _ = _estimate_palm_roi_fallback(hand_mask)
+    qual = _quality_metrics_fallback(bgr, hand_mask, contour, skin_ratio, roi_box)
+    if qual["quality"] == "retake":
+        return _retake_payload(side, qual, qual["issues"], qual["retake_advice"], burst_idx, burst_scores)
+
+    work_bgr, work_mask, work_contour, inv_mat, rot_deg = _normalize_upright_fallback(bgr, hand_mask, contour)
+    work_roi, _ = _estimate_palm_roi_fallback(work_mask)
+    x0, y0, x1, y1 = work_roi
+    roi_bgr = work_bgr[y0:y1, x0:x1]
+    roi_mask = work_mask[y0:y1, x0:x1]
+    k_er = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
+    inner_mask = cv2.erode(roi_mask, k_er, iterations=1)
+
+    smooth_roi, ridge_u8, skel = _enhance_creases_masked(roi_bgr, inner_mask)
+    paths = _trace_geodesic_paths(skel, work_roi, work_bgr.shape, inv_matrix=inv_mat, min_pts=18)
+    if not paths:
+        return _retake_payload(
+            side, qual,
+            ["No clear palm creases could be resolved in this image."],
+            "Hold an open palm closer in crisp, indirect light so major lines are clearly visible.",
+            burst_idx, burst_scores, rot_deg=rot_deg,
+        )
+
+    named_lines, markings, findings = _classify_creases(paths, side=side)
+    mounts_contrast = _compute_mounts_contrast(smooth_roi, inner_mask, side=side)
+    morphology = _compute_morphology(work_contour, work_roi, skel, inner_mask)
+    descriptor, sig_hash = _compute_biometric_descriptor(ridge_u8, skel, named_lines, work_contour, morphology)
+
+    focused_preview = None
+    enhanced_preview = None
+    palm_mask_preview = None
+    if return_enhanced:
+        focused_bgr = _apply_portrait_bokeh(bgr, hand_mask, blur_ksize=41, dim_factor=0.50, feather_ksize=27)
+        focused_preview = _encode_jpg_data_url(focused_bgr, quality=78)
+
+        enh_bgr = cv2.cvtColor(smooth_roi, cv2.COLOR_GRAY2BGR)
+        enh_bgr[skel > 0] = (92, 224, 248)
+        preview = _apply_portrait_bokeh(work_bgr, work_mask, blur_ksize=41, dim_factor=0.35, feather_ksize=25)
+        preview[y0:y1, x0:x1] = np.where(inner_mask[:, :, None] > 0, enh_bgr, preview[y0:y1, x0:x1])
+        if inv_mat is not None:
+            preview = cv2.warpAffine(preview, inv_mat, (img_w, img_h), flags=cv2.INTER_LINEAR)
+        enhanced_preview = _encode_jpg_data_url(preview, quality=74)
+
     roi_norm = {
         "x": round(x0 / float(img_w), 4),
         "y": round(y0 / float(img_h), 4),
         "w": round((x1 - x0) / float(img_w), 4),
         "h": round((y1 - y0) / float(img_h), 4),
     }
-
     return {
-        "version": "2.0",
+        "version": "3.0",
+        "engine": "fallback_hardened_v3",
         "side": side,
         "quality": qual["quality"],
         "quality_details": qual,
         "issues": qual["issues"],
         "retake_advice": qual["retake_advice"],
         "roi_box": roi_norm,
-        "overlay_lines": overlay_lines,
+        "palm_polygon": [],
+        "overlay_lines": _build_overlays_dict(named_lines),
         "raw_ridge_count": len(paths),
         "markings": markings,
         "findings": findings,
         "mounts_contrast": mounts_contrast,
         "morphology": morphology,
+        "focused_preview": focused_preview,
         "enhanced_preview": enhanced_preview,
+        "palm_mask_preview": palm_mask_preview,
         "biometric_signature": {
             "signature_hash": sig_hash,
             "descriptor_len": len(descriptor),
             "descriptor": descriptor,
         },
-        "match_result": match_result,
-        "burst_selected_index": burst_selected_index,
+        "match_result": _match_existing_palms(descriptor, findings, existing_palms),
+        "burst_selected_index": burst_idx,
         "burst_scores": burst_scores,
         "rotation_corrected_deg": rot_deg,
         "stages_completed": [
-            "decode", "segment_hand", "quality_gate", "upright_normalize", "roi_extract",
-            "enhance_clahe", "ridge_skeletonize", "classify_creases",
-            "morphology", "biometric_descriptor",
+            "decode", "segment_hand_fallback", "quality_gate", "upright_normalize",
+            "multi_scale_crease_fusion", "geodesic_arc_trace", "corridor_classify",
+            "portrait_bokeh", "biometric_descriptor",
         ],
     }

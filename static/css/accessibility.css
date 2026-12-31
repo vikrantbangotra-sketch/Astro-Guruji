@@ -89,6 +89,20 @@ textarea,
   color-scheme: dark;
 }
 
+/* Higher-specificity iOS Safari auto-zoom guard: beat .text-xs / .text-sm utility classes on selects & inputs */
+body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+body select,
+body textarea,
+body select.text-xs,
+body textarea.text-xs,
+body input.text-xs,
+body.sanctum-web select.text-xs,
+body.sanctum-web textarea.text-xs,
+body.sanctum-mobile select.text-xs,
+body.sanctum-mobile textarea.text-xs {
+  font-size: 1rem !important;
+}
+
 /* Keep inline top-bar quick search sleek while preserving 16px font size */
 #webQuickSearchForm {
   min-height: 44px;
@@ -204,13 +218,14 @@ input[type="radio"] {
 }
 
 .gk-info-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  min-height: 26px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
   padding: 0;
   border-radius: 999px;
   background: linear-gradient(160deg, rgba(32, 42, 62, 0.92), rgba(15, 20, 32, 0.95));
@@ -225,6 +240,14 @@ input[type="radio"] {
   flex-shrink: 0;
 }
 
+/* Expand invisible touch hit area to >= 44px without bloating compact header rows */
+.gk-info-btn::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 999px;
+}
+
 .gk-info-btn:hover {
   border-color: rgba(232, 206, 142, 0.78);
   background: rgba(232, 206, 142, 0.16);
@@ -234,6 +257,43 @@ body.ui-soft .gk-info-btn {
   background: rgba(9, 114, 148, 0.12);
   border-color: rgba(9, 114, 148, 0.45);
   color: #054E68;
+}
+
+html[data-sanctum-theme="dawn"] .gk-info-btn {
+  background: var(--fl-glass-strong, rgba(255, 251, 245, 0.94));
+  border-color: var(--fl-hairline-warm, rgba(184, 74, 18, 0.48));
+  color: var(--fl-accent-deep, #8f3508);
+  box-shadow: none;
+}
+
+html[data-sanctum-theme="dawn"] .gk-info-btn:hover {
+  background: rgba(184, 74, 18, 0.14);
+  border-color: var(--fl-accent-deep, #8f3508);
+}
+
+html[data-sanctum-theme="dawn"] .gk-help-tooltip,
+html[data-sanctum-theme="dawn"] .gk-help-sheet-card {
+  background: rgba(255, 252, 247, 0.98);
+  border-color: rgba(184, 74, 18, 0.36);
+  color: #14192b;
+  box-shadow: 0 16px 38px rgba(42, 28, 12, 0.16);
+}
+
+html[data-sanctum-theme="dawn"] .gk-help-tooltip-title,
+html[data-sanctum-theme="dawn"] .gk-help-sheet-title,
+html[data-sanctum-theme="dawn"] .gk-help-sheet-icon {
+  color: #8f3508;
+}
+
+html[data-sanctum-theme="dawn"] .gk-help-tooltip-body,
+html[data-sanctum-theme="dawn"] .gk-help-sheet-body {
+  color: #14192b;
+}
+
+html[data-sanctum-theme="dawn"] .gk-help-sheet-close {
+  background: #b84a12;
+  border-color: #b84a12;
+  color: #fffdf9;
 }
 
 .gk-help-sheet-backdrop {
@@ -850,4 +910,17 @@ body.ui-soft .gk-ask-yoga-btn {
 
 body.ui-soft .gk-notice-link {
   color: #054E68;
+}
+
+html[data-sanctum-theme="dawn"] .gk-notice-link,
+html[data-sanctum-theme="dawn"] .gk-guide-toggle:hover,
+html[data-sanctum-theme="dawn"] .gk-show-more-btn:hover {
+  color: var(--fl-accent-deep, #8f3508);
+}
+
+html[data-sanctum-theme="dawn"] .gk-notice-bar,
+html[data-sanctum-theme="dawn"] .gk-guide-toggle,
+html[data-sanctum-theme="dawn"] .gk-show-more-btn {
+  color: #464e64;
+  border-color: rgba(138, 86, 14, 0.24);
 }

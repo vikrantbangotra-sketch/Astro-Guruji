@@ -152,6 +152,39 @@ MCP_TOOLS = [
             },
         },
     },
+    {
+        "name": "compute_matchmaking",
+        "description": "Compute deterministic Vedic Kundali Milan (North Indian 36 Guna Ashtakoota, Manglik Kuja Dosha with Parihara cancellations, D1/D9 synastry, and 5 pillar Life Together breakdown) for a Bride and Groom.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "bride": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "date": {"type": "string"},
+                        "time": {"type": "string"},
+                        "city": {"type": "string"},
+                        "tz": {"type": "number"},
+                    },
+                    "required": ["date", "time"],
+                },
+                "groom": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "date": {"type": "string"},
+                        "time": {"type": "string"},
+                        "city": {"type": "string"},
+                        "tz": {"type": "number"},
+                    },
+                    "required": ["date", "time"],
+                },
+                "ayanamsa": {"type": "string", "enum": ["lahiri", "raman", "kp"]},
+            },
+            "required": ["bride", "groom"],
+        },
+    },
 ]
 
 
@@ -428,9 +461,23 @@ def _tool_get_user_context(args, auth_user_id=None):
     return out
 
 
+def _tool_compute_matchmaking(args):
+    from scripts.matchmaking_engine import compute_matchmaking
+    bride = args.get("bride")
+    groom = args.get("groom")
+    if not isinstance(bride, dict) or not isinstance(groom, dict):
+        raise ValueError("compute_matchmaking requires 'bride' and 'groom' dicts with date and time.")
+    return compute_matchmaking(
+        bride=bride,
+        groom=groom,
+        ayanamsa=str(args.get("ayanamsa") or "lahiri"),
+    )
+
+
 TOOL_DISPATCH = {
     "cast_chart": _tool_cast_chart,
     "compute_muhurta": _tool_compute_muhurta,
+    "compute_matchmaking": _tool_compute_matchmaking,
     "evaluate_palm": _tool_evaluate_palm,
     "evaluate_vastu": _tool_evaluate_vastu,
     "compute_gochara": _tool_compute_gochara,
