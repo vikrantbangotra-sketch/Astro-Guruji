@@ -1440,13 +1440,6 @@ body.sanctum-web #webFluidNav .web-fluid-tab-btn .gold {
   color: inherit !important;
 }
 
-body.sanctum-web #webFluidNav .web-fluid-tab-btn svg {
-  width: clamp(30px, 2.0vw, 36px) !important;
-  height: clamp(30px, 2.0vw, 36px) !important;
-  flex-shrink: 0;
-  transition: transform 200ms ease, filter 200ms ease;
-}
-
 body.sanctum-web #webFluidNav .web-fluid-tab-btn:hover svg,
 body.sanctum-web #webFluidNav .web-fluid-tab-btn.is-active svg {
   transform: scale(1.06);
@@ -2293,6 +2286,12 @@ html[data-sanctum-theme="dawn"] .milan-result-hero-card {
   to { transform: rotate(360deg); }
 }
 
+html[data-motion="calm"] .milan-spin-slow,
+html[data-motion="calm"] .milan-spin-rev,
+html[data-motion="calm"] .milan-orbit-planets {
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .milan-spin-slow,
   .milan-spin-rev,
@@ -2795,25 +2794,56 @@ html[data-sanctum-theme="dawn"] .palm-studio-viewport {
 }
 
 .palm-line-pill {
+  --pl-ink: #f5d68a;
+  --pl-ink-dawn: #7c4f00;
   display: inline-flex;
   align-items: center;
   padding: 5px 12px;
   border-radius: 9999px;
   font-size: 0.88rem;
   font-weight: 600;
+  color: var(--pl-ink);
   background: rgba(16, 18, 28, 0.72);
-  border: 1px solid currentColor;
+  border: 1px solid var(--pl-ink);
   cursor: pointer;
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
 html[data-sanctum-theme="dawn"] .palm-line-pill {
-  background: rgba(255, 252, 247, 0.92);
+  background: rgba(255, 252, 247, 0.94);
+  color: var(--pl-ink-dawn);
+  border-color: var(--pl-ink-dawn);
 }
 
 .palm-line-pill.is-selected {
   transform: translateY(-1px);
   box-shadow: 0 0 14px currentColor;
+}
+
+.palm-reading-title,
+.palm-line-ink {
+  --pl-ink: #f5d68a;
+  --pl-ink-dawn: #7c4f00;
+  color: var(--pl-ink);
+}
+
+html[data-sanctum-theme="dawn"] .palm-reading-title,
+html[data-sanctum-theme="dawn"] .palm-line-ink {
+  color: var(--pl-ink-dawn);
+}
+
+.palm-western-label {
+  color: #8ad8ff;
+}
+
+html[data-sanctum-theme="dawn"] .palm-western-label {
+  color: #0c5478;
+}
+
+.palm-notice-card {
+  color: var(--fl-ink);
+  border-color: var(--fl-hairline-warm);
+  background: var(--fl-glass);
 }
 
 .palm-reading-card {
@@ -2830,7 +2860,7 @@ html[data-sanctum-theme="dawn"] .palm-line-pill {
   align-items: center;
   padding: 3px 10px;
   border-radius: 9999px;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--fl-hairline);
@@ -3074,6 +3104,8 @@ html[data-sanctum-theme="dawn"] .vastu-kalachakra-bg {
 }
 
 .vastu-element-pill {
+  --el-ink: var(--fl-ink);
+  --el-ink-dawn: #1e5f1e;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3081,12 +3113,50 @@ html[data-sanctum-theme="dawn"] .vastu-kalachakra-bg {
   border-radius: 9999px;
   font-size: 0.9rem;
   font-weight: 600;
+  color: var(--el-ink);
   background: rgba(16, 18, 28, 0.72);
-  border: 1px solid currentColor;
+  border: 1px solid var(--el-ink);
+}
+
+.vastu-element-pill[data-element="water"],
+.vastu-element-pill[style*="#67d2f5" i],
+.vastu-element-pill[style*="103, 210, 245"] {
+  --el-ink: #67d2f5;
+  --el-ink-dawn: #0c5478;
+}
+
+.vastu-element-pill[data-element="air"],
+.vastu-element-pill[style*="#9ce07a" i],
+.vastu-element-pill[style*="156, 224, 122"] {
+  --el-ink: #9ce07a;
+  --el-ink-dawn: #1e5f1e;
+}
+
+.vastu-element-pill[data-element="fire"],
+.vastu-element-pill[style*="#f59c5b" i],
+.vastu-element-pill[style*="245, 156, 91"] {
+  --el-ink: #f59c5b;
+  --el-ink-dawn: #9a3412;
+}
+
+.vastu-element-pill[data-element="earth"],
+.vastu-element-pill[style*="#e0b36a" i],
+.vastu-element-pill[style*="224, 179, 106"] {
+  --el-ink: #e0b36a;
+  --el-ink-dawn: #6e440c;
+}
+
+.vastu-element-pill[data-element="space"],
+.vastu-element-pill[style*="#c4b5fd" i],
+.vastu-element-pill[style*="196, 181, 253"] {
+  --el-ink: #c4b5fd;
+  --el-ink-dawn: #4c2a99;
 }
 
 html[data-sanctum-theme="dawn"] .vastu-element-pill {
   background: rgba(255, 252, 247, 0.94);
+  color: var(--el-ink-dawn) !important;
+  border-color: var(--el-ink-dawn) !important;
 }
 
 /* Harmonized Multi-Page Highlight Nav Bar for Acharya & Legal Pages */
@@ -3277,6 +3347,26 @@ html[data-sanctum-theme="dawn"] .gk-brand-wordmark {
   to { transform: scale(1.08); opacity: 1; }
 }
 
+html[data-motion="calm"] .kf-wheel-spin,
+html[data-motion="calm"] .kf-nebula-backdrop,
+html[data-motion="calm"] .palm-hero-img,
+html[data-motion="calm"] .palm-scan-laser,
+html[data-motion="calm"] .vastu-kala-spin-slow,
+html[data-motion="calm"] .vastu-kala-spin-rev,
+html[data-motion="calm"] .vastu-bokeh-orb,
+html[data-motion="calm"] .gk-vortex-spin-a,
+html[data-motion="calm"] .gk-vortex-spin-b,
+html[data-motion="calm"] .gk-brand-nebula-glow,
+html[data-motion="calm"] .gk-brand-wordmark {
+  animation: none !important;
+}
+
+html[data-motion="calm"] .vc-needle-magnetic,
+html[data-motion="calm"] .kf-stage-3d,
+html[data-motion="calm"] .kf-constellation-lock {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kf-wheel-spin,
   .kf-nebula-backdrop,
@@ -3291,7 +3381,19 @@ html[data-sanctum-theme="dawn"] .gk-brand-wordmark {
   .gk-brand-wordmark {
     animation: none !important;
   }
-  .vc-needle-magnetic {
+  .vc-needle-magnetic,
+  .kf-stage-3d,
+  .kf-constellation-lock {
     transition: none !important;
   }
+}
+
+/* Scoped hidden guards for components with explicit display rules (never use bare .hidden !important with Tailwind responsive classes) */
+#gatewayView.hidden,
+#webTopBar.hidden,
+#webFluidNav.hidden,
+#webGuruFab.hidden,
+#waConsultModal.hidden,
+#mobAcharyaPrefillBox.hidden {
+  display: none !important;
 }

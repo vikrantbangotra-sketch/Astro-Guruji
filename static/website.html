@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gajkesari · thegajakesari.com</title>
   <meta name="description" content="Gajkesari desktop workspace for Vedic Astrology, Panchang Muhurat, Hastarekha Palmistry, and Vastu Shastra." />
-  <link rel="stylesheet" href="/static/css/tailwind.min.css" />
-  <link rel="stylesheet" href="/static/css/accessibility.css" />
-  <link rel="stylesheet" href="/static/css/sanctum.css" />
-  <link rel="stylesheet" href="/static/css/fluidic_sanctum.css?v=20261231q" />
+  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261231r" />
+  <link rel="stylesheet" href="/static/css/accessibility.css?v=20261231r" />
+  <link rel="stylesheet" href="/static/css/sanctum.css?v=20261231r" />
+  <link rel="stylesheet" href="/static/css/fluidic_sanctum.css?v=20261231s" />
   <style>
     :root {
       --bg-canvas: #0B0E14;
@@ -902,6 +902,9 @@
             <div id="wpReportOut" class="space-y-3.5 text-base">
               <div class="bento-well p-4 muted">Upload or capture a clear open palm photo to automatically trace major creases and generate your classical Hastarekha reading.</div>
             </div>
+            <div id="wpStaticDisclaimer" class="bento-well px-3.5 py-2.5 text-xs muted leading-relaxed">
+              Traditional cultural symbolism for reflection and entertainment. Palm lines cannot establish personality, health, lifespan, or predict future events.
+            </div>
 
             <details class="bento-well p-4 text-sm">
               <summary class="cursor-pointer font-semibold">Manual Line Corrections (Optional)</summary>
@@ -1301,23 +1304,23 @@
     </div>
   </div>
 
-  <script src="/static/vendor/gsap.min.js"></script>
-  <script src="/static/vendor/Flip.min.js"></script>
-  <script src="/static/vendor/DrawSVGPlugin.min.js"></script>
-  <script src="/static/vendor/celestial_icons.js?v=20261231m"></script>
-  <script src="/static/vendor/sanctum_webgl.js"></script>
-  <script src="/static/vendor/muhurat_elastic_clock.js?v=20261231h"></script>
-  <script src="/static/vendor/help_tips.js"></script>
-  <script src="/static/vendor/muhurat_clock.js"></script>
-  <script src="/static/vendor/kundali_clarity.js"></script>
-  <script src="/static/vendor/kundali_formation.js?v=20261231m"></script>
-  <script src="/static/vendor/milan_cosmic_stage.js?v=20261231m"></script>
-  <script src="/static/vendor/kundali_milan.js?v=20261231m"></script>
-  <script src="/static/vendor/palm_landmarks.js?v=20261231p"></script>
-  <script src="/static/vendor/palm_studio.js?v=20261231p"></script>
-  <script src="/static/vendor/vastu_cosmic.js?v=20261231p"></script>
-  <script src="/static/vendor/gajkesari_brand.js?v=20261231q"></script>
-  <script src="/static/vendor/cosmic_canvas.js"></script>
+  <script src="/static/vendor/gsap.min.js?v=20261231r"></script>
+  <script src="/static/vendor/Flip.min.js?v=20261231r"></script>
+  <script src="/static/vendor/DrawSVGPlugin.min.js?v=20261231r"></script>
+  <script src="/static/vendor/celestial_icons.js?v=20261231r"></script>
+  <script src="/static/vendor/sanctum_webgl.js?v=20261231r"></script>
+  <script src="/static/vendor/muhurat_elastic_clock.js?v=20261231r"></script>
+  <script src="/static/vendor/help_tips.js?v=20261231r"></script>
+  <script src="/static/vendor/muhurat_clock.js?v=20261231r"></script>
+  <script src="/static/vendor/kundali_clarity.js?v=20261231r"></script>
+  <script src="/static/vendor/kundali_formation.js?v=20261231r"></script>
+  <script src="/static/vendor/milan_cosmic_stage.js?v=20261231r"></script>
+  <script src="/static/vendor/kundali_milan.js?v=20261231r"></script>
+  <script src="/static/vendor/palm_landmarks.js?v=20261231r"></script>
+  <script src="/static/vendor/palm_studio.js?v=20261231r"></script>
+  <script src="/static/vendor/vastu_cosmic.js?v=20261231r"></script>
+  <script src="/static/vendor/gajkesari_brand.js?v=20261231r"></script>
+  <script src="/static/vendor/cosmic_canvas.js?v=20261231r"></script>
   <script>
     const SACRED_SVG = {
       home: '<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none"/><path d="M12 2.4v2.3M12 19.3v2.3M2.4 12h2.3M19.3 12h2.3M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/>',
@@ -3297,8 +3300,9 @@
           },
           onConsultAcharya: (prefillText) => {
             setWebTab("acharyas");
-            const qBox = document.getElementById("waConsultQ") || document.querySelector("#wtab-acharyas textarea, #wtab-acharyas input[type='text']");
-            if (qBox && prefillText) qBox.value = prefillText;
+            const qBox = document.getElementById("wcmQuestion");
+            if (qBox && prefillText) qBox.value = String(prefillText);
+            openConsultModal(null, "", false);
           },
         });
       }
@@ -3306,6 +3310,19 @@
         showGateway();
       } else if (AUTH_STATE.authenticated || profs.length || loadJSON(WEB_SKIP_KEY, 0) === 1) {
         enterWorkspace();
+        let handoffPrefill = "";
+        try {
+          handoffPrefill = sessionStorage.getItem("gk_acharya_prefill") || "";
+          if (handoffPrefill) sessionStorage.removeItem("gk_acharya_prefill");
+        } catch (_) {}
+        if (window.location.hash === "#acharyas") {
+          setWebTab("acharyas");
+          if (handoffPrefill) {
+            const qBox = document.getElementById("wcmQuestion");
+            if (qBox) qBox.value = handoffPrefill;
+            openConsultModal(null, "", false);
+          }
+        }
       } else {
         showGateway();
       }

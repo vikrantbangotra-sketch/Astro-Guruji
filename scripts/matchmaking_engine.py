@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import math
 from typing import Any
 
 from scripts.cast_chart import (
@@ -1267,6 +1268,12 @@ def _resolve_city_and_tz(
         city_s = cleaned.split(",")[0].strip()
     elif lat_val is not None and lon_val is not None:
         lat_out, lon_out = float(lat_val), float(lon_val)
+        if not (math.isfinite(lat_out) and math.isfinite(lon_out)):
+            raise ValueError("Latitude and longitude must be finite numbers.")
+        if not (-90.0 <= lat_out <= 90.0):
+            raise ValueError("Latitude must be between -90 and +90 degrees.")
+        if not (-180.0 <= lon_out <= 180.0):
+            raise ValueError("Longitude must be between -180 and +180 degrees.")
         city_s = cleaned
     else:
         warning = (
@@ -1279,8 +1286,8 @@ def _resolve_city_and_tz(
     # Resolve timezone: explicit numeric tz if supplied, else auto-detect exact historical/DST offset for city!
     if tz_supplied is not None and str(tz_supplied).strip() != "":
         tz_val = float(tz_supplied)
-        if abs(tz_val) > 14.0:
-            raise ValueError("Time zone offset must be between -14 and +14 hours.")
+        if not math.isfinite(tz_val) or abs(tz_val) > 14.0:
+            raise ValueError("Time zone offset must be a finite number between -14 and +14 hours.")
     else:
         try:
             y, m, d = [int(x) for x in date_s.split("-")]

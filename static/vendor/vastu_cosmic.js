@@ -10,23 +10,31 @@
 (function (global) {
   "use strict";
 
+  const ELEMENT_DAWN_INK = {
+    Air: "#1e5f1e",
+    Water: "#0c5478",
+    Space: "#4c2a99",
+    Earth: "#6e440c",
+    Fire: "#9a3412",
+  };
+
   const ZONE_ELEMENT = {
-    N: { el: "Water", col: "#67d2f5", note: "Flow, opportunity & clarity" },
-    NNE: { el: "Water", col: "#67d2f5", note: "Vitality & recovery" },
-    NE: { el: "Water", col: "#67d2f5", note: "Stillness, wisdom & devotion" },
-    ENE: { el: "Air", col: "#9ce07a", note: "Fresh joy & social warmth" },
-    E: { el: "Air", col: "#9ce07a", note: "Growth, networks & morning vigor" },
-    ESE: { el: "Air", col: "#9ce07a", note: "Discernment & calm processing" },
-    SE: { el: "Fire", col: "#f59c5b", note: "Energy, nourishment & cashflow" },
-    SSE: { el: "Fire", col: "#f59c5b", note: "Confidence & purposeful action" },
-    S: { el: "Fire", col: "#f59c5b", note: "Rest, poise & recognition" },
-    SSW: { el: "Earth", col: "#e0b36a", note: "Letting go & light grounding" },
-    SW: { el: "Earth", col: "#e0b36a", note: "Stability, mastery & family anchor" },
-    WSW: { el: "Space", col: "#c4b5fd", note: "Study, reflection & saving" },
-    W: { el: "Space", col: "#c4b5fd", note: "Gains, fulfillment & harvest" },
-    WNW: { el: "Space", col: "#c4b5fd", note: "Release & emotional lightness" },
-    NW: { el: "Air", col: "#9ce07a", note: "Support, travel & collaboration" },
-    NNW: { el: "Water", col: "#67d2f5", note: "Attraction & warm connection" },
+    N: { el: "Water", col: "#67d2f5", colDawn: ELEMENT_DAWN_INK.Water, note: "Flow, opportunity & clarity" },
+    NNE: { el: "Water", col: "#67d2f5", colDawn: ELEMENT_DAWN_INK.Water, note: "Vitality & recovery" },
+    NE: { el: "Water", col: "#67d2f5", colDawn: ELEMENT_DAWN_INK.Water, note: "Stillness, wisdom & devotion" },
+    ENE: { el: "Air", col: "#9ce07a", colDawn: ELEMENT_DAWN_INK.Air, note: "Fresh joy & social warmth" },
+    E: { el: "Air", col: "#9ce07a", colDawn: ELEMENT_DAWN_INK.Air, note: "Growth, networks & morning vigor" },
+    ESE: { el: "Air", col: "#9ce07a", colDawn: ELEMENT_DAWN_INK.Air, note: "Discernment & calm processing" },
+    SE: { el: "Fire", col: "#f59c5b", colDawn: ELEMENT_DAWN_INK.Fire, note: "Energy, nourishment & cashflow" },
+    SSE: { el: "Fire", col: "#f59c5b", colDawn: ELEMENT_DAWN_INK.Fire, note: "Confidence & purposeful action" },
+    S: { el: "Fire", col: "#f59c5b", colDawn: ELEMENT_DAWN_INK.Fire, note: "Rest, poise & recognition" },
+    SSW: { el: "Earth", col: "#e0b36a", colDawn: ELEMENT_DAWN_INK.Earth, note: "Letting go & light grounding" },
+    SW: { el: "Earth", col: "#e0b36a", colDawn: ELEMENT_DAWN_INK.Earth, note: "Stability, mastery & family anchor" },
+    WSW: { el: "Space", col: "#c4b5fd", colDawn: ELEMENT_DAWN_INK.Space, note: "Study, reflection & saving" },
+    W: { el: "Space", col: "#c4b5fd", colDawn: ELEMENT_DAWN_INK.Space, note: "Gains, fulfillment & harvest" },
+    WNW: { el: "Space", col: "#c4b5fd", colDawn: ELEMENT_DAWN_INK.Space, note: "Release & emotional lightness" },
+    NW: { el: "Air", col: "#9ce07a", colDawn: ELEMENT_DAWN_INK.Air, note: "Support, travel & collaboration" },
+    NNW: { el: "Water", col: "#67d2f5", colDawn: ELEMENT_DAWN_INK.Water, note: "Attraction & warm connection" },
   };
 
   function buildBrassCompassInner() {
@@ -139,10 +147,10 @@
       <text x="269" y="165" text-anchor="middle" fill="#ebddb2" font-family="Georgia, serif" font-size="15" font-weight="700">E</text>
       <text x="160" y="276" text-anchor="middle" fill="#ebddb2" font-family="Georgia, serif" font-size="15" font-weight="700">S</text>
       <text x="51" y="165" text-anchor="middle" fill="#ebddb2" font-family="Georgia, serif" font-size="15" font-weight="700">W</text>
-      <text x="234" y="88" text-anchor="middle" fill="#b79374" font-family="Georgia, serif" font-size="10.5" font-weight="600">NE</text>
-      <text x="234" y="238" text-anchor="middle" fill="#b79374" font-family="Georgia, serif" font-size="10.5" font-weight="600">SE</text>
-      <text x="86" y="238" text-anchor="middle" fill="#b79374" font-family="Georgia, serif" font-size="10.5" font-weight="600">SW</text>
-      <text x="86" y="88" text-anchor="middle" fill="#b79374" font-family="Georgia, serif" font-size="10.5" font-weight="600">NW</text>
+      <text x="234" y="88" text-anchor="middle" fill="#e5cca6" font-family="Georgia, serif" font-size="11.5" font-weight="600">NE</text>
+      <text x="234" y="238" text-anchor="middle" fill="#e5cca6" font-family="Georgia, serif" font-size="11.5" font-weight="600">SE</text>
+      <text x="86" y="238" text-anchor="middle" fill="#e5cca6" font-family="Georgia, serif" font-size="11.5" font-weight="600">SW</text>
+      <text x="86" y="88" text-anchor="middle" fill="#e5cca6" font-family="Georgia, serif" font-size="11.5" font-weight="600">NW</text>
 
       <!-- Rotating 3D Faceted 8-Point Brass Compass Rose Star + Crimson North Needle -->
       <g id="wvNeedleGroup" class="vc-needle-magnetic" transform="rotate(90 160 160)">
@@ -217,12 +225,26 @@
 
   function getElementMeta(zoneName) {
     const k = String(zoneName || "").trim().toUpperCase();
-    return ZONE_ELEMENT[k] || { el: "Space", col: "#c4b5fd", note: "Balanced directional harmony" };
+    return ZONE_ELEMENT[k] || { el: "Space", col: "#c4b5fd", colDawn: ELEMENT_DAWN_INK.Space, note: "Balanced directional harmony" };
+  }
+
+  function applyElementPill(el, zoneName) {
+    if (!el) return null;
+    const meta = getElementMeta(zoneName);
+    el.textContent = meta.el;
+    el.setAttribute("data-element", meta.el.toLowerCase());
+    el.style.setProperty("--el-ink", meta.col);
+    el.style.setProperty("--el-ink-dawn", meta.colDawn);
+    el.style.color = "";
+    el.style.borderColor = "";
+    el.title = meta.note;
+    return meta;
   }
 
   global.GajkesariVastuCosmic = {
     mountCompass,
     mountKalachakraBg,
     getElementMeta,
+    applyElementPill,
   };
 })(window);

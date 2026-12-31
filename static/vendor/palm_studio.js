@@ -27,6 +27,18 @@
     mercury: "#5eead4",
   };
 
+  const LINE_DAWN_COLORS = {
+    heart: "#0c5478",
+    head: "#465b00",
+    life: "#9a3412",
+    fate: "#5b21b6",
+    sun: "#7c4f00",
+    mercury: "#0f5c52",
+  };
+
+  const DEFAULT_LINE_COLOR = "#f5d68a";
+  const DEFAULT_LINE_DAWN_COLOR = "#7c4f00";
+
   const LINE_LABELS = {
     heart: "Heart Line (Hridaya)",
     head: "Head Line (Mastishka)",
@@ -225,8 +237,8 @@
         pill.type = "button";
         pill.className = "palm-line-pill";
         pill.setAttribute("data-line-pill", name);
-        pill.style.borderColor = col;
-        pill.style.color = col;
+        pill.style.setProperty("--pl-ink", col);
+        pill.style.setProperty("--pl-ink-dawn", LINE_DAWN_COLORS[name] || DEFAULT_LINE_DAWN_COLOR);
         pill.textContent = LINE_LABELS[name] || name;
         pill.addEventListener("click", () => {
           highlightLine(name);
@@ -309,11 +321,12 @@
         const trad = r.tradition === "indian" ? "Indian · Samudrika" : "Western · Cheiro";
         const lowName = (title + " " + (r.finding_ids || []).join(" ")).toLowerCase();
         const lineKey = ["heart", "head", "life", "fate", "sun", "mercury"].find((k) => lowName.includes(k)) || "";
-        const col = LINE_COLORS[lineKey] || "#f5d68a";
+        const col = LINE_COLORS[lineKey] || DEFAULT_LINE_COLOR;
+        const colDawn = LINE_DAWN_COLORS[lineKey] || DEFAULT_LINE_DAWN_COLOR;
         parts.push(`
           <div class="palm-reading-card bento-well p-4 space-y-2 ${lineKey ? "cursor-pointer" : ""}" ${lineKey ? `data-report-line="${lineKey}"` : ""}>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="font-semibold text-base" style="color:${col};">${escHtml(title)}</div>
+              <div class="font-semibold text-base palm-reading-title" style="--pl-ink:${col};--pl-ink-dawn:${colDawn};">${escHtml(title)}</div>
               <span class="palm-trad-pill">${escHtml(trad)}</span>
             </div>
             <div class="text-sm leading-relaxed" style="color:var(--fl-ink);">${escHtml(body)}</div>
@@ -323,20 +336,25 @@
       });
     });
 
-    // If zero high-confidence rules fired, show honest medium/partial detected creases instead of blank box!
+    // If zero high confidence rules fired, show honest medium/partial detected creases instead of blank box
     if (!ruleCount && scan && Array.isArray(scan.findings) && scan.findings.length) {
       parts.push(`
         <div class="bento-well p-4 space-y-2">
           <div class="font-semibold text-base gold">Traced Creases Inside Locked Palm</div>
           <div class="text-sm muted">Clearer even lighting unlocks full classical rule interpretations. Here is what was measured inside your palm:</div>
           <ul class="space-y-1.5 text-sm">
-            ${scan.findings.map((f) => `<li><strong style="color:${LINE_COLORS[f.feature] || "#f5d68a"};">${escHtml((f.feature || "").toUpperCase())}:</strong> ${escHtml(f.evidence || "")}</li>`).join("")}
+            ${scan.findings.map((f) => {
+              const fk = String(f.feature || "").toLowerCase();
+              const fCol = LINE_COLORS[fk] || DEFAULT_LINE_COLOR;
+              const fColDawn = LINE_DAWN_COLORS[fk] || DEFAULT_LINE_DAWN_COLOR;
+              return `<li><strong class="palm-line-ink" style="--pl-ink:${fCol};--pl-ink-dawn:${fColDawn};">${escHtml((f.feature || "").toUpperCase())}:</strong> ${escHtml(f.evidence || "")}</li>`;
+            }).join("")}
           </ul>
         </div>
       `);
     }
 
-    // Side-by-side Indian vs Western Tradition Bridge
+    // Side by side Indian vs Western Tradition Bridge
     const comp = Array.isArray(data && data.comparison) ? data.comparison : [];
     if (comp.length) {
       parts.push(`
@@ -346,7 +364,7 @@
             ${comp.map((c) => `
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm pt-2 border-t border-white/10">
                 <div><span class="font-semibold gold">${escHtml(c.feature)} · ${escHtml(c.indian_label || "Indian")}:</span> <span class="muted">${escHtml(c.indian_view || "")}</span></div>
-                <div><span class="font-semibold" style="color:#8ad8ff;">${escHtml(c.feature)} · ${escHtml(c.western_label || "Western")}:</span> <span class="muted">${escHtml(c.western_view || "")}</span></div>
+                <div><span class="font-semibold palm-western-label">${escHtml(c.feature)} · ${escHtml(c.western_label || "Western")}:</span> <span class="muted">${escHtml(c.western_view || "")}</span></div>
               </div>
             `).join("")}
           </div>
@@ -354,11 +372,59 @@
       `);
     }
 
-    if (data && data.combined && data.combined.honesty_note) {
+    // Dual hand comparison (Left vs Right Hand)
+    const dualNotes = Array.isArray(data && data.dual_hand_comparison)
+      ? data.dual_hand_comparison.filter(Boolean)
+      : (data && typeof data.dual_hand_comparison === "string" && data.dual_hand_comparison.trim()
+        ? [data.dual_hand_comparison.trim()]
+        : []);
+    if (dualNotes.length) {
       parts.push(`
-        <div class="bento-well p-4 text-sm space-y-1.5">
-          <div class="font-semibold gold">Combined Palm + Birth Chart (${escHtml(data.combined.lagna || "")})</div>
-          <div class="muted">${escHtml(data.combined.honesty_note)}</div>
+        <div class="bento-well p-4 space-y-2">
+          <div class="text-sm font-semibold gold">Left vs Right Hand Comparison</div>
+          <ul class="space-y-1.5 text-sm muted">
+            ${dualNotes.map((n) => `<li>&bull; ${escHtml(n)}</li>`).join("")}
+          </ul>
+        </div>
+      `);
+    }
+
+    // Combined Palm + Birth Chart (backend keys: combined_status, combined_jyotisha)
+    const comb = data && data.combined_jyotisha;
+    const combStatus = data && data.combined_status;
+    if (combStatus === "ok" && comb) {
+      const corrs = Array.isArray(comb.parallel_correlations) ? comb.parallel_correlations : [];
+      parts.push(`
+        <div class="bento-well p-4 text-sm space-y-2">
+          <div class="font-semibold gold">Combined Palm + Birth Chart &middot; Lagna: ${escHtml(comb.lagna || "—")}${comb.active_dasa ? ` &middot; Dasa: ${escHtml(comb.active_dasa)}` : ""}</div>
+          ${corrs.length ? `
+            <div class="space-y-1.5">
+              ${corrs.map((c) => `
+                <div class="flex flex-wrap items-baseline justify-between gap-2 pt-1.5 border-t border-white/10">
+                  <div><strong class="gold">${escHtml(c.mount || "")} Mount &harr; ${escHtml(c.graha || "")}:</strong> <span class="muted">${escHtml(c.note || "")}</span></div>
+                  ${c.natal_house ? `<span class="palm-trad-pill">House ${escHtml(c.natal_house)}</span>` : ""}
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+          ${comb.honesty_note ? `<div class="muted pt-1">${escHtml(comb.honesty_note)}</div>` : ""}
+        </div>
+      `);
+    } else if (combStatus === "needs_birth_chart") {
+      const msg = (comb && comb.message) || "Add a birth profile to combine with Jyotisha.";
+      parts.push(`
+        <div class="bento-well p-4 text-sm space-y-1">
+          <div class="font-semibold gold">Combined Palm + Birth Chart</div>
+          <div class="muted">${escHtml(msg)}</div>
+        </div>
+      `);
+    }
+
+    // Mandatory cultural symbolism, no lifespan, and no health disclaimer
+    if (data && data.notice) {
+      parts.push(`
+        <div class="palm-notice-card bento-well p-3.5 text-sm leading-relaxed">
+          <strong class="gold">Honesty Notice:</strong> ${escHtml(data.notice)}
         </div>
       `);
     }

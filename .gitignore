@@ -28,4 +28,8 @@ Thumbs.db
 Astrology/*.pdf
 Astrology/From a list of good books/
 Palmistry_Sources.zip
+design inspiration/
+static/preview_space_age.html
+static/vendor/lenis.min.js
+tests/e2e/shot_space_age_p1.mjs
 
